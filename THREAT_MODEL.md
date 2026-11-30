@@ -29,11 +29,17 @@
   superset of the existing [`SECURITY.md`](SECURITY.md) and the published
   [Struts security guidance](https://struts.apache.org/security/); every
   load-bearing claim is tagged for provenance (see §14 for open questions).
-- **Last revised:** 2026-10-31 — added §8.8, output encoding by the framework's own
+- **Last revised:** 2026-11-30 — re-baselined against Security Bulletins **S2-079 …
+  S2-088**, published 2026-11-30. Five of the ten fell outside §8 as it stood: added
+  §8.9 (declared HTTP method restrictions are enforced), §8.10 (one interpretation of the
+  request path) and §8.11 (transaction-token checks accept only issued tokens), widened
+  §8.8 from HTML escaping to escaping for the context the value lands in, and narrowed
+  §9's CSRF disclaimer to match; with the matching §13, §14 and §15 rows and a §16 table.
+  The previous revision, 2026-10-31, added §8.8, output encoding by the framework's own
   tags, which §8 had never stated although the project has CVE'd a failure of it
   (CVE-2011-2087), and which §9's "no output encoding for the application's own data"
   read as if it disclaimed; with the matching §9 cross-reference, §11a non-finding,
-  §14 question and §15 row. The previous revision, 2026-10-05, re-baselined against
+  §14 question and §15 row. Before that, 2026-10-05 re-baselined against
   Security Bulletins **S2-075 … S2-078**, published 2026-10-05. The §12 trigger fired again on both counts:
   7.4.0 / 6.12.0 added default controls (§5a), and S2-076 named a consumption class §8.7
   did not carry — amplification, where a small input drives unbounded output. The pass
@@ -46,7 +52,9 @@
   materially at **7.0** (several hardening knobs flipped to secure-by-default) and
   again at **7.3.0 / 6.11.0** (the first resource-bound controls — §5a) and at
   **7.4.0 / 6.12.0** (a bounded REST body read, and isolation interceptors in the plugin
-  stacks), so the version is itself load-bearing.
+  stacks) and at **7.5.0 / 6.13.0** (action mapping from the container's path; on 7.5.0
+  also HTTP method restrictions in the plugin stacks), so the version is itself
+  load-bearing.
 - **Reporting cross-reference:** §8-property violations → report privately per
   [`SECURITY.md`](SECURITY.md) (`security@struts.apache.org`); §3/§9/§11a findings
   are closed citing this document and the existing `SECURITY.md` "Before
@@ -83,8 +91,8 @@ First, injection containment is not the only thing the framework owes its own
 machinery: it also owes **isolation between concurrently-served requests** and
 **bounds on what a single client can make it allocate or retain** (§8.6, §8.7).
 Second, OGNL remains the highest-*severity* class but is no longer the high-*volume*
-one — of the nine bulletins S2-070 through S2-078, one is OGNL, and it needs an opt-in
-legacy component (§16). A triager who expects every real finding to be OGNL-shaped will misroute the
+one — of the nineteen bulletins S2-070 through S2-088, two are OGNL, and both need an
+opt-in component and, on 7.x, the allowlist disabled (§16). A triager who expects every real finding to be OGNL-shaped will misroute the
 ones that are not.
 
 ## §2 Scope and intended use
@@ -399,8 +407,10 @@ Struts' security work.)*
    §3, and `SECURITY.md`'s paragraph on the linear cases. *(documented — S2-072,
    S2-073, S2-074, S2-076, S2-077.)*
 8. **Output encoding by the framework's own tags.** A value a UI tag renders into the
-   markup it emits — an attribute value, a label, a message — is HTML-escaped by the
-   tag, under every bundled theme and rendering engine, unless the tag's own documented
+   markup it emits — an attribute value, a label, a message — is escaped by the tag for
+   the context it lands in, under every bundled theme and rendering engine: HTML-escaped
+   in markup, and escaped as a string literal where the tag places it in a script it
+   generates, unless the tag's own documented
    attribute turns escaping off (`escape`, `escapeHtmlBody`). URL-valued attributes are
    built by the URL renderer, which URL-encodes and ampersand-escapes them instead. This
    is the framework encoding *its own output*: §9's "no output encoding for the
@@ -408,15 +418,44 @@ Struts' security work.)*
    to a tag. *Violation:* a tag writing a value it was given into HTML unescaped, so
    request-derived data bound to a tag attribute or body lands in the page as markup.
    *Severity:* moderate (XSS through framework-emitted markup), subject to the bulletin
-   rating scale's mitigation clauses. *(documented — CVE-2011-2087 / WW-3597.)*
+   rating scale's mitigation clauses. *(documented — CVE-2011-2087 / WW-3597, S2-083,
+   S2-087.)*
+9. **Enforcement of declared HTTP method restrictions.** Where the `httpMethod`
+   interceptor is in the stack — core's `basicStack`, `paramsPrepareParamsStack` and
+   `defaultStack`, and the REST and Bean Validation plugin stacks since 7.5.0 — an HTTP
+   method restriction the developer declares for an action is enforced for every request
+   mapped to it, whichever way the mapping names the method: an HTTP method annotation
+   such as `@HttpPost` or `@AllowedHttpMethod` on the action class or on the invoked
+   method, or
+   (since 7.5.0) the `http-method` attribute in `struts.xml`. *Violation:* a request using
+   a method the declared restriction excludes reaching the action. *Severity:*
+   low–moderate — a control the developer chose that does not apply; the harm depends on
+   what the restriction was there to protect. *(documented — S2-079, S2-088.)*
+10. **One interpretation of the request path.** The path Struts maps to an action, and
+    the path it compares with `struts.action.excludePattern`, is the servlet path and path
+    info the container reports (for a dispatcher include, the included servlet path) —
+    the path the container, its filters and its security constraints acted on — not a
+    second reading of the raw request URI. *Violation:* a
+    request authorized or excluded under one path and executed by Struts as a different
+    action. *Severity:* high — it bypasses path-based access control in front of Struts
+    (a `security-constraint`, a URL-pattern filter, a proxy rule). *(documented — S2-086;
+    holds since 7.5.0 / 6.13.0.)*
+11. **Transaction-token checks accept only issued tokens.** Where an application applies
+    the Token or the Token Session Interceptor (opt-in; in no default stack), a request
+    passes only with a token the application issued, and no other framework component —
+    the Execute and Wait Interceptor included — can make an unissued token acceptable.
+    *Violation:* a framework component causing a token the application never issued to be
+    accepted. *Severity:* moderate — a CSRF control the application chose that does not
+    apply. *(documented — S2-082, following S2-010.)*
 
 ## §9 Security properties the framework does *not* provide
 
 - **No security mechanism in the general sense.** Struts provides no authentication,
-  authorization, session security, CSRF token store, input sanitisation, or output
+  authorization, session security, CSRF protection, input sanitisation, or output
   encoding *for the application's own data* — "it is just a pure web framework."
   *(documented.)* A value the application hands to a framework tag is the framework's
-  output, and §8.8 covers it.
+  output, and §8.8 covers it. The transaction-token interceptors are a documented CSRF
+  control the application opts into; once it applies them, §8.11 covers them.
   - *False friend:* "Struts has no built-in login/access control" is **by design**,
     not a vulnerability.
 - **No protection against developer anti-patterns or non-default config** — unsafe
@@ -535,15 +574,15 @@ authoritative list; §14 Q12.)*
 - **A published bulletin whose vulnerability class is not already a §8 property** — the
   clearest signal that the model under-describes what the framework actually guarantees,
   and the strongest one, because the PMC has already decided the question by issuing the
-  CVE. S2-070 … S2-074 triggered exactly this re-baseline, and S2-076 triggered it again
-  (§16); the check belongs in the release routine, not in the next report's triage.
+  CVE. S2-070 … S2-074 triggered exactly this re-baseline, S2-076 triggered it again, and
+  S2-079 … S2-088 triggered it a third time (§16); the check belongs in the release routine, not in the next report's triage.
 
 ## §13 Triage dispositions
 
 | Disposition | Meaning | Licensed by |
 | --- | --- | --- |
 | `VALID` | A §8 property breaks via an untrusted HTTP client on a current-version, default-hardened app. | §8, §6, §7 |
-| `VALID: control-not-enforced` | A documented framework limit, filter, or policy does not hold for the inputs it targets. Independent of default-config arguments — the control's own documentation is the claim being broken. | §8 (esp. §8.4, §8.5, §8.7) |
+| `VALID: control-not-enforced` | A documented framework limit, filter, or policy does not hold for the inputs it targets. Independent of default-config arguments — the control's own documentation is the claim being broken. | §8 (esp. §8.4, §8.5, §8.7, §8.9, §8.11) |
 | `VALID-HARDENING` | A §11 misuse is too easy, or a default could be tightened. | §11/§5a |
 | `OUT-OF-MODEL: application-responsibility` | Requires a developer anti-pattern (unsafe setter, raw EL, forced eval, direct JSP) or the app's own authn/authz. | §3/§10 |
 | `OUT-OF-MODEL: non-default-config` | Only manifests with `devMode`, a dev-only plugin, DMI, or a disabled default protection — i.e. a setting the project documents as *unsafe*. **Not** a feature the project documents as optional and an application has enabled (§2). | §5a, §2 |
@@ -615,9 +654,20 @@ so what remains is ratifying the *wording*, not the substance.
   7.3.0/6.11.0? A triager needs to know whether an unbounded structure found elsewhere
   in the framework is `VALID` or `VALID-HARDENING`. (§8.7.)
 - **Q-encoding.** Confirm §8.8 as a framework property: a value handed to a bundled UI
-  tag is HTML-escaped in the markup the tag emits, under every bundled theme and
-  rendering engine, and a tag that writes it raw with escaping left on is `VALID`
-  rather than application responsibility under §9. (§8.8, from CVE-2011-2087.)
+  tag is escaped for the context it lands in — HTML in markup, a string literal in a
+  script the tag generates — under every bundled theme and rendering engine, and a tag
+  that writes it raw with escaping left on is `VALID` rather than application
+  responsibility under §9. (§8.8, from CVE-2011-2087, S2-083, S2-087.)
+- **Q-methods.** Confirm §8.9: a declared HTTP method restriction is a framework control
+  once the `httpMethod` interceptor is in the stack, so a request that bypasses it is
+  `VALID: control-not-enforced`, while a stack the application builds without the
+  interceptor is the application's. (§8.9, from S2-079, S2-088.)
+- **Q-path.** Confirm §8.10: Struts maps and excludes requests on the path the container
+  reports, and any second interpretation of the raw URI that can select a different
+  action is `VALID`. (§8.10, from S2-086.)
+- **Q-token.** Confirm §8.11 and the narrowed §9: the transaction-token interceptors are
+  a framework CSRF control once the application applies them (the S2-010 and S2-082
+  position), while CSRF protection in general stays the application's. (§8.11, §9.)
 
 **Wave 3 — surfaces & false-friends**
 
@@ -652,6 +702,9 @@ sections:
 | Allowlist / excluded classes/packages / expression length (7.0 defaults) | §5a, §8.1 |
 | DMI / Strict Method Invocation | §5a, §8.3 |
 | FetchMetadata / COOP / COEP | §5a, §8.5 |
+| HTTP method annotations / `http-method` attribute / `httpMethod` interceptor | §8.9 |
+| Action mapping and `struts.action.excludePattern` use the container's servlet path | §8.10 |
+| Token / Token Session Interceptor (transaction tokens) | §8.11, §9 |
 | Tags escape what they render; `escape` / `escapeHtmlBody` are the documented opt-outs | §8.8, §9, §11a |
 | OGNL JSM sandbox (modern-JDK limitation) | §5a, §9 |
 | Generic DoS not accepted; non-linear-in-input philosophy | §3, §9 |
@@ -660,7 +713,7 @@ sections:
 | "Before Reporting" duplicate/known-config checks | §3, §11a, §13 (`DUPLICATE`) |
 | Supported versions (2.x EOL) | §5, §13 (`OUT-OF-MODEL: unsupported-version`) |
 
-## §16 Appendix — recent-bulletin back-map (S2-070 … S2-078)
+## §16 Appendix — recent-bulletin back-map (S2-070 … S2-088)
 
 ### S2-070 … S2-074 (published 2026-08-14)
 
@@ -700,3 +753,27 @@ The 2026-08-15 revision would have routed all four correctly except S2-076, whic
 §8.7's read-or-retain wording did not describe. The pass also found §5a and §8.5
 describing the FetchMetadata / COOP / COEP interceptors as opt-in; they have been in
 core's `defaultStack`, enabled, since 6.0.
+
+### S2-079 … S2-088 (published 2026-11-30)
+
+The ten bulletins published on **2026-11-30** are the evidence base for the 2026-11-30
+revision. S2-080 … S2-088 are fixed in 7.5.0, and all but S2-088 in 6.13.0; S2-079, which
+affects 6.9.0 alone, was fixed in 6.10.0. Five fall inside properties §8 already carried;
+the other five drove three new properties and two wording changes.
+
+| Bulletin | Rating | What it establishes for the model | § |
+| --- | --- | --- | --- |
+| **S2-079** (CVE-2026-133649) — HTTP method restriction declared on an action class not enforced in 6.9.0 | Low | A regression confined to one release silently switched off a restriction the developer declared. No §8 property described it — the §12 trigger | §8.9 |
+| **S2-080** (CVE-2026-133636) — Fetch Metadata Interceptor accepts cross-site requests its policy rejects | Low | The §8.5 property as written: a default-stack interceptor not enforcing its documented policy. Described publicly before the fix shipped | §8.5 |
+| **S2-081** (CVE-2026-133637) — validation message evaluated as an expression, Bean Validation plugin | Moderate | The second OGNL bulletin of the nineteen: a provider-produced message carrying the submitted value reached evaluation. Bounded on 7.x by the default allowlist; the 6.x line is affected at its own defaults | §8.1, §5a |
+| **S2-082** (CVE-2026-133638) — Execute and Wait Interceptor lets the Token Interceptor accept an unissued token | Moderate | One framework component voiding a CSRF control the application applied. §9 disclaimed a "CSRF token store" while S2-010 had treated the token interceptors as a control; the bulletin settles it | §8.11, §9 |
+| **S2-083** (CVE-2026-133639) — Javatemplates plugin writes additional tag attributes unescaped | Low | §8.8 under a second rendering engine: the same tag escaped under FreeMarker and not under the plugin | §8.8 |
+| **S2-084** (CVE-2026-133640) — incomplete fix for CVE-2026-104712 (BigDecimal rendering) | Moderate | The S2-076 amplification bound covered the fraction digits and not the integer digits — a fix that did not reach every value of the input it bounded | §8.7 |
+| **S2-085** (CVE-2026-133641) — BigDecimal expansion in the number tag and localized messages | Moderate | The same bound missing on sibling paths that format the value without the converter; the work is done whether or not the output is sent | §8.7 |
+| **S2-086** (CVE-2026-133642) — action mapped from a path other than the one the container authorized | Important | Two readings of one request path: the container's, which its constraints and proxies act on, and Struts' own from the raw URI. No §8 property described it — the §12 trigger | §8.10 |
+| **S2-087** (CVE-2026-133643) — doubleselect tag writes a value into its script without script escaping | Low | A value written into a script the tag generates without the escaping a script context requires; §8.8's "HTML-escaped" did not describe the obligation, which is escaping for the context | §8.8 |
+| **S2-088** (CVE-2026-133644) — HTTP method restriction on an action's default method not enforced | Low | The §8.9 class again, for the implicit default method; fixed in 7.5.0 only, with a workaround on 6.x | §8.9 |
+
+The 2026-10-31 revision would have routed S2-080, S2-081, S2-083, S2-084 and S2-085
+correctly. S2-079, S2-086 and S2-088 had no property to violate, S2-082 contradicted §9's
+wording, and S2-087 sat outside §8.8 as worded.

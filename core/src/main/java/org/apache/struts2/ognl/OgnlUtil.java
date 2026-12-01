@@ -19,6 +19,8 @@
 package org.apache.struts2.ognl;
 
 import ognl.ClassResolver;
+import ognl.Node;
+import ognl.NodeNotAllowedException;
 import ognl.Ognl;
 import ognl.OgnlContext;
 import ognl.OgnlException;
@@ -64,6 +66,7 @@ public class OgnlUtil {
     private TypeConverter defaultConverter;
     @SuppressWarnings("removal") // OgnlGuard stays honoured until it is removed in 8.0.0 (WW-5883)
     private final OgnlGuard ognlGuard;
+    private ParameterNodeGuard parameterNodeGuard;
 
     private boolean devMode;
     private boolean enableExpressionCache = true;
@@ -111,6 +114,11 @@ public class OgnlUtil {
             LOG.warn("Enabling OGNL expression evaluation may introduce security risks " +
                     "(see http://struts.apache.org/release/2.3.x/docs/s2-013.html for further details)");
         }
+    }
+
+    @Inject
+    protected void setParameterNodeGuard(ParameterNodeGuard parameterNodeGuard) {
+        this.parameterNodeGuard = parameterNodeGuard;
     }
 
     @Inject
@@ -369,6 +377,22 @@ public class OgnlUtil {
         ognlSet(name, context, root, value, context, this::checkEvalExpression, this::checkArithmeticExpression);
     }
 
+    /**
+     * Sets a value through a name that came from a request, such as a parameter or cookie name. On top of the checks
+     * of {@link #setValue(String, Map, Object, Object)}, every node of the parsed name has to be allowed by the
+     * {@link ParameterNodeGuard}.
+     *
+     * @param name    the parameter name
+     * @param context context map
+     * @param root    root
+     * @param value   value
+     * @throws OgnlException in case of ognl errors, {@link NodeNotAllowedException} when the guard refuses a node
+     * @since 7.6.0
+     */
+    public void setParameter(final String name, final Map<String, Object> context, final Object root, final Object value) throws OgnlException {
+        ognlSet(name, context, root, value, context, this::checkEvalExpression, this::checkArithmeticExpression, this::checkParameterNodes);
+    }
+
     private boolean isEvalExpression(Object tree, Map<String, Object> context) throws OgnlException {
         if (tree instanceof SimpleNode node) {
             OgnlContext ognlContext = null;
@@ -505,6 +529,19 @@ public class OgnlUtil {
     private void checkArithmeticExpression(Object tree, Map<String, Object> context) throws OgnlException {
         if (isArithmeticExpression(tree, context)) {
             throw new OgnlException("Arithmetic expressions cannot be used as parameter name");
+        }
+    }
+
+    private void checkParameterNodes(Object tree, Map<String, Object> context) throws NodeNotAllowedException {
+        checkParameterNode((Node) tree);
+    }
+
+    private void checkParameterNode(Node node) throws NodeNotAllowedException {
+        if (!parameterNodeGuard.isAllowed(node)) {
+            throw new NodeNotAllowedException(node);
+        }
+        for (int i = 0; i < node.jjtGetNumChildren(); i++) {
+            checkParameterNode(node.jjtGetChild(i));
         }
     }
 

@@ -63,6 +63,7 @@ import org.apache.struts2.ognl.BeanInfoCacheFactory;
 import org.apache.struts2.ognl.ExpressionCacheFactory;
 import org.apache.struts2.ognl.OgnlGuard;
 import org.apache.struts2.ognl.OgnlNodeGuard;
+import org.apache.struts2.ognl.ParameterNodeGuard;
 import org.apache.struts2.ognl.ProxyCacheFactory;
 import org.apache.struts2.ognl.SecurityMemberAccess;
 import org.apache.struts2.ognl.accessor.RootAccessor;
@@ -467,6 +468,7 @@ public class StrutsBeanSelectionProvider extends AbstractBeanSelectionProvider {
         alias(SecurityMemberAccess.class, StrutsConstants.STRUTS_MEMBER_ACCESS, builder, props, Scope.PROTOTYPE);
         alias(OgnlGuard.class, StrutsConstants.STRUTS_OGNL_GUARD, builder, props, Scope.SINGLETON);
         alias(OgnlNodeGuard.class, StrutsConstants.STRUTS_OGNL_NODE_GUARD, builder, props, Scope.SINGLETON);
+        alias(ParameterNodeGuard.class, StrutsConstants.STRUTS_OGNL_PARAMETER_NODE_GUARD, builder, props, Scope.SINGLETON);
 
         alias(QueryStringBuilder.class, StrutsConstants.STRUTS_URL_QUERY_STRING_BUILDER, builder, props, Scope.SINGLETON);
         alias(QueryStringParser.class, StrutsConstants.STRUTS_URL_QUERY_STRING_PARSER, builder, props, Scope.SINGLETON);

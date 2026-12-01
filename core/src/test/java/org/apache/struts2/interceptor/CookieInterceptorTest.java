@@ -34,6 +34,7 @@ import org.apache.struts2.interceptor.parameter.ParameterAllowlister;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizer;
 import org.apache.struts2.interceptor.parameter.StrutsParameter;
 import org.apache.struts2.ognl.ThreadAllowlist;
+import org.apache.struts2.util.ValueStack;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.Collections;
@@ -473,6 +474,20 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
         assertFalse(excludedName.get(sessionCookieName));
         assertFalse(excludedName.get(appCookieName));
         assertFalse(excludedName.get(reqCookieName));
+    }
+
+    public void testCookieIsBoundAsAParameter() {
+        ValueStack stack = createMock(ValueStack.class);
+        stack.setParameter("name", "value");
+        replay(stack);
+        CookieInterceptor interceptor = new CookieInterceptor();
+        disableAuthorizationGate(interceptor);
+        Map<String, String> cookiesMap = new HashMap<>();
+
+        interceptor.populateCookieValueIntoStack("name", "value", cookiesMap, stack, new ActionSupport());
+
+        verify(stack);
+        assertEquals("value", cookiesMap.get("name"));
     }
 
     /**

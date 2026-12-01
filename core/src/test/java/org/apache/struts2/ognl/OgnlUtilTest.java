@@ -21,6 +21,7 @@ package org.apache.struts2.ognl;
 import ognl.InappropriateExpressionException;
 import ognl.MethodFailedException;
 import ognl.NoSuchPropertyException;
+import ognl.NodeNotAllowedException;
 import ognl.NullHandler;
 import ognl.Ognl;
 import ognl.OgnlContext;
@@ -65,6 +66,7 @@ import java.util.Map;
 import static org.apache.struts2.ognl.OgnlCacheFactory.CacheType.BASIC;
 import static org.apache.struts2.ognl.OgnlCacheFactory.CacheType.LRU;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.mockStatic;
 
@@ -1333,6 +1335,33 @@ public class OgnlUtilTest extends XWorkTestCase {
         assertNotNull(expected);
         assertSame(OgnlException.class, expected.getClass());
         assertEquals("Eval expression/chained expressions cannot be used as parameter name", expected.getMessage());
+    }
+
+    public void testSetParameterSetsAPropertyPath() throws Exception {
+        Foo foo = new Foo();
+        foo.setBar(new Bar());
+
+        ognlUtil.setParameter("bar.title", ognlUtil.createDefaultContext(foo), foo, "x");
+
+        assertEquals("x", foo.getBar().getTitle());
+    }
+
+    public void testSetParameterRefusesANodeTheParameterGuardDoesNotAllow() throws Exception {
+        Foo foo = new Foo();
+        OgnlContext context = ognlUtil.createDefaultContext(foo);
+
+        assertThatThrownBy(() -> ognlUtil.setParameter("#foo", context, foo, "x"))
+                .isInstanceOf(NodeNotAllowedException.class);
+        assertNull(context.get("foo"));
+    }
+
+    public void testSetValueIsNotCheckedByTheParameterGuard() throws Exception {
+        Foo foo = new Foo();
+        OgnlContext context = ognlUtil.createDefaultContext(foo);
+
+        ognlUtil.setValue("#foo", context, foo, "x");
+
+        assertEquals("x", context.get("foo"));
     }
 
     public void testCallMethod() {

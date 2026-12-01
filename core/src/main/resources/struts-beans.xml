@@ -180,6 +180,8 @@
     <bean type="org.apache.struts2.ognl.OgnlNodeGuard" name="struts"
           class="org.apache.struts2.ognl.StrutsNodeGuard"/>
     <bean class="org.apache.struts2.ognl.ContextNodeGuard"/>
+    <bean type="org.apache.struts2.ognl.ParameterNodeGuard" name="struts"
+          class="org.apache.struts2.ognl.StrutsParameterNodeGuard"/>
     <bean class="org.apache.struts2.ognl.ProviderAllowlist"/>
     <bean class="org.apache.struts2.ognl.ThreadAllowlist"/>
     <bean class="org.apache.struts2.ognl.SecurityMemberAccessConfig"/>

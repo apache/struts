@@ -32,6 +32,7 @@ import org.apache.struts2.util.reflection.ReflectionContextState;
 import ognl.MethodFailedException;
 import ognl.NoSuchPropertyException;
 import ognl.NodeGuard;
+import ognl.NodeNotAllowedException;
 import ognl.Ognl;
 import ognl.OgnlContext;
 import ognl.OgnlException;
@@ -243,7 +244,7 @@ public class OgnlValueStack implements Serializable, ValueStack, ClearableValueS
      */
     @Override
     public void setParameter(String expr, Object value) {
-        setValue(expr, value, devMode);
+        setValue(expr, value, devMode, ognlUtil::setParameter);
     }
 
     /**
@@ -259,9 +260,13 @@ public class OgnlValueStack implements Serializable, ValueStack, ClearableValueS
      */
     @Override
     public void setValue(String expr, Object value, boolean throwExceptionOnFailure) {
+        setValue(expr, value, throwExceptionOnFailure, ognlUtil::setValue);
+    }
+
+    private void setValue(String expr, Object value, boolean throwExceptionOnFailure, OgnlSetter setter) {
         Map<String, Object> context = getContext();
         try {
-            trySetValue(expr, value, throwExceptionOnFailure, context);
+            trySetValue(expr, value, throwExceptionOnFailure, context, setter);
         } catch (OgnlException e) {
             handleOgnlException(expr, value, throwExceptionOnFailure, e);
         } catch (RuntimeException re) { //XW-281
@@ -271,10 +276,15 @@ public class OgnlValueStack implements Serializable, ValueStack, ClearableValueS
         }
     }
 
-    private void trySetValue(String expr, Object value, boolean throwExceptionOnFailure, Map<String, Object> context) throws OgnlException {
+    private void trySetValue(String expr, Object value, boolean throwExceptionOnFailure, Map<String, Object> context, OgnlSetter setter) throws OgnlException {
         context.put(XWorkConverter.CONVERSION_PROPERTY_FULLNAME, expr);
         context.put(REPORT_ERRORS_ON_NO_PROP, throwExceptionOnFailure || logMissingProperties ? Boolean.TRUE : Boolean.FALSE);
-        ognlUtil.setValue(expr, context, root, value);
+        setter.set(expr, context, root, value);
+    }
+
+    @FunctionalInterface
+    private interface OgnlSetter {
+        void set(String expr, Map<String, Object> context, Object root, Object value) throws OgnlException;
     }
 
     private void cleanUpContext(Map<String, Object> context) {
@@ -297,6 +307,9 @@ public class OgnlValueStack implements Serializable, ValueStack, ClearableValueS
     protected void handleOgnlException(String expr, Object value, boolean throwExceptionOnFailure, OgnlException e) {
         if (e != null && e.getReason() instanceof SecurityException) {
             LOG.error("Could not evaluate this expression due to security constraints: [{}]", expr, e);
+        }
+        if (e instanceof NodeNotAllowedException notAllowed) {
+            LOG.debug("Expression [{}] contains a node of type [{}] which is not allowed", expr, notAllowed.getNodeClass().getName());
         }
         boolean shouldLog = shouldLogMissingPropertyWarning(e);
         String msg = null;

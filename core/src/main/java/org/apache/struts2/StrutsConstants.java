@@ -456,6 +456,14 @@ public final class StrutsConstants {
     public static final String STRUTS_OGNL_NODE_GUARD = "struts.ognl.nodeGuard";
 
     /**
+     * Selects the {@link org.apache.struts2.ognl.ParameterNodeGuard} asked about each node of a parameter or cookie
+     * name before it is bound; when not set, {@link org.apache.struts2.ognl.StrutsParameterNodeGuard} is used
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_OGNL_PARAMETER_NODE_GUARD = "struts.ognl.parameterNodeGuard";
+
+    /**
      * The org.apache.struts2.validator.ActionValidatorManager implementation class
      */
     public static final String STRUTS_ACTIONVALIDATORMANAGER = "struts.actionValidatorManager";

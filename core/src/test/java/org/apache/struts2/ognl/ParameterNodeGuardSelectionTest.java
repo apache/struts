@@ -42,17 +42,30 @@ public class ParameterNodeGuardSelectionTest extends StrutsInternalTestCase {
         return container.getInstance(ValueStackFactory.class).createValueStack();
     }
 
-    public void testDefaultGuardIsSelected() {
-        assertThat(container.getInstance(ParameterNodeGuard.class)).isInstanceOf(StrutsParameterNodeGuard.class);
-    }
-
-    public void testGuardIsSelectedByClassName() {
-        initDispatcher(Map.of(StrutsConstants.STRUTS_OGNL_PARAMETER_NODE_GUARD, VariableReferenceGuard.class.getName()));
+    private void assertVariableReferenceIsBound() {
         ValueStack stack = newStack();
 
         stack.setParameter("#foo", "bar");
 
         assertThat(container.getInstance(ParameterNodeGuard.class)).isInstanceOf(VariableReferenceGuard.class);
         assertThat(stack.getContext()).containsEntry("foo", "bar");
+    }
+
+    public void testDefaultGuardIsSelected() {
+        assertThat(container.getInstance(ParameterNodeGuard.class)).isInstanceOf(StrutsParameterNodeGuard.class);
+    }
+
+    public void testGuardIsSelectedByClassName() {
+        initDispatcher(Map.of(StrutsConstants.STRUTS_OGNL_PARAMETER_NODE_GUARD, VariableReferenceGuard.class.getName()));
+
+        assertVariableReferenceIsBound();
+    }
+
+    public void testGuardIsSelectedByBeanName() {
+        initDispatcher(Map.of(
+                "config", "struts-default.xml,struts-plugin.xml,org/apache/struts2/ognl/struts-parameter-node-guard-bean.xml",
+                StrutsConstants.STRUTS_OGNL_PARAMETER_NODE_GUARD, "variableReference"));
+
+        assertVariableReferenceIsBound();
     }
 }

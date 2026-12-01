@@ -32,10 +32,13 @@ import static java.util.Collections.unmodifiableSet;
 import static org.apache.struts2.util.TextParseUtil.commaDelimitedStringToSet;
 
 /**
- * The {@link NodeGuard} installed on the {@link ognl.OgnlContext} of the value stack and of {@link OgnlUtil}.
- * It refuses the node types listed in {@link StrutsConstants#STRUTS_OGNL_EXCLUDED_NODE_TYPES}, where a node matches
- * only when it is an instance of exactly a listed class, and asks the application's {@link OgnlNodeGuard} about
- * every other node.
+ * Internal to the framework, not an extension point: an application implements {@link OgnlNodeGuard} instead.
+ * <p>
+ * This is the {@link NodeGuard} Struts installs on the {@link ognl.OgnlContext} of the value stack and of
+ * {@link OgnlUtil}. It refuses the node types listed in {@link StrutsConstants#STRUTS_OGNL_EXCLUDED_NODE_TYPES},
+ * where a node matches only when it is an instance of exactly a listed class, and asks the selected
+ * {@link OgnlNodeGuard} about every other node.
+ * </p>
  *
  * @since 7.6.0
  */

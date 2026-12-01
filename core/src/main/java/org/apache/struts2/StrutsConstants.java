@@ -448,7 +448,8 @@ public final class StrutsConstants {
     public static final String STRUTS_OGNL_GUARD = "struts.ognlGuard";
 
     /**
-     * The {@link org.apache.struts2.ognl.OgnlNodeGuard} bean asked about each node of an OGNL expression
+     * Selects the {@link org.apache.struts2.ognl.OgnlNodeGuard} asked about each node of an OGNL expression;
+     * when not set, {@link org.apache.struts2.ognl.StrutsNodeGuard} is used
      *
      * @since 7.6.0
      */

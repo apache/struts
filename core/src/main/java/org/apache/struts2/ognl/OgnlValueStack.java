@@ -31,6 +31,7 @@ import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.util.reflection.ReflectionContextState;
 import ognl.MethodFailedException;
 import ognl.NoSuchPropertyException;
+import ognl.NodeGuard;
 import ognl.Ognl;
 import ognl.OgnlContext;
 import ognl.OgnlException;
@@ -46,6 +47,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+
+import static java.util.Objects.requireNonNull;
 
 /**
  * Ognl implementation of a value stack that allows for dynamic Ognl expressions to be evaluated against it. When evaluating an expression,
@@ -80,8 +83,30 @@ public class OgnlValueStack implements Serializable, ValueStack, ClearableValueS
     private boolean shouldFallbackToContext = true;
 
     /**
-     * @since 6.4.0
+     * @since 7.6.0
      */
+    protected OgnlValueStack(ValueStack vs,
+                             XWorkConverter xworkConverter,
+                             RootAccessor accessor,
+                             TextProvider prov,
+                             SecurityMemberAccess securityMemberAccess,
+                             NodeGuard nodeGuard) {
+        setRoot(xworkConverter,
+                accessor,
+                vs != null ? new CompoundRoot(vs.getRoot()) : new CompoundRoot(),
+                securityMemberAccess,
+                nodeGuard);
+        if (prov != null) {
+            push(prov);
+        }
+    }
+
+    /**
+     * @since 6.4.0
+     * @deprecated since 7.6.0, the context of a stack built this way has no {@link NodeGuard}; use
+     * {@link #OgnlValueStack(ValueStack, XWorkConverter, RootAccessor, TextProvider, SecurityMemberAccess, NodeGuard)}
+     */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     protected OgnlValueStack(ValueStack vs,
                              XWorkConverter xworkConverter,
                              RootAccessor accessor,
@@ -98,14 +123,20 @@ public class OgnlValueStack implements Serializable, ValueStack, ClearableValueS
 
     /**
      * @since 6.4.0
+     * @deprecated since 7.6.0, the context of a stack built this way has no {@link NodeGuard}; use
+     * {@link #OgnlValueStack(ValueStack, XWorkConverter, RootAccessor, TextProvider, SecurityMemberAccess, NodeGuard)}
      */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     protected OgnlValueStack(XWorkConverter xworkConverter, RootAccessor accessor, TextProvider prov, SecurityMemberAccess securityMemberAccess) {
         this(null, xworkConverter, accessor, prov, securityMemberAccess);
     }
 
     /**
      * @since 6.4.0
+     * @deprecated since 7.6.0, the context of a stack built this way has no {@link NodeGuard}; use
+     * {@link #OgnlValueStack(ValueStack, XWorkConverter, RootAccessor, TextProvider, SecurityMemberAccess, NodeGuard)}
      */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     protected OgnlValueStack(ValueStack vs, XWorkConverter xworkConverter, RootAccessor accessor, SecurityMemberAccess securityMemberAccess) {
         this(vs, xworkConverter, accessor, null, securityMemberAccess);
     }
@@ -117,11 +148,26 @@ public class OgnlValueStack implements Serializable, ValueStack, ClearableValueS
 
     /**
      * @since 6.4.0
+     * @deprecated since 7.6.0, the context built this way has no {@link NodeGuard}; use, and override,
+     * {@link #setRoot(XWorkConverter, RootAccessor, CompoundRoot, SecurityMemberAccess, NodeGuard)}, the only one
+     * the framework calls
      */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     protected void setRoot(XWorkConverter xworkConverter, RootAccessor accessor, CompoundRoot compoundRoot, SecurityMemberAccess securityMemberAccess) {
+        initContext(xworkConverter, accessor, compoundRoot, securityMemberAccess, null);
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    protected void setRoot(XWorkConverter xworkConverter, RootAccessor accessor, CompoundRoot compoundRoot, SecurityMemberAccess securityMemberAccess, NodeGuard nodeGuard) {
+        initContext(xworkConverter, accessor, compoundRoot, securityMemberAccess, requireNonNull(nodeGuard));
+    }
+
+    private void initContext(XWorkConverter xworkConverter, RootAccessor accessor, CompoundRoot compoundRoot, SecurityMemberAccess securityMemberAccess, NodeGuard nodeGuard) {
         this.root = compoundRoot;
         this.securityMemberAccess = securityMemberAccess;
-        OgnlContext ognlContext = Ognl.createDefaultContext(this.root, securityMemberAccess, accessor, new OgnlTypeConverterWrapper(xworkConverter));
+        OgnlContext ognlContext = Ognl.createDefaultContext(this.root, securityMemberAccess, accessor, new OgnlTypeConverterWrapper(xworkConverter), nodeGuard);
         this.context = ognlContext;
         this.converter = xworkConverter;
         context.put(VALUE_STACK, this);
@@ -500,9 +546,10 @@ public class OgnlValueStack implements Serializable, ValueStack, ClearableValueS
         RootAccessor accessor = cont.getInstance(RootAccessor.class);
         TextProvider prov = cont.getInstance(TextProvider.class, "system");
         SecurityMemberAccess sma = cont.getInstance(SecurityMemberAccess.class);
-        OgnlValueStack aStack = new OgnlValueStack(xworkConverter, accessor, prov, sma);
+        NodeGuard nodeGuard = cont.getInstance(NodeGuard.class);
+        OgnlValueStack aStack = new OgnlValueStack(null, xworkConverter, accessor, prov, sma, nodeGuard);
         aStack.setOgnlUtil(cont.getInstance(OgnlUtil.class));
-        aStack.setRoot(xworkConverter, accessor, this.root, sma);
+        aStack.setRoot(xworkConverter, accessor, this.root, sma, nodeGuard);
         return aStack;
     }
 

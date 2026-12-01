@@ -19,6 +19,7 @@
 package org.apache.struts2.config;
 
 import ognl.MethodAccessor;
+import ognl.NodeGuard;
 import org.apache.struts2.ActionProxyFactory;
 import org.apache.struts2.FileManager;
 import org.apache.struts2.FileManagerFactory;
@@ -464,6 +465,7 @@ public class StrutsBeanSelectionProvider extends AbstractBeanSelectionProvider {
 
         alias(SecurityMemberAccess.class, StrutsConstants.STRUTS_MEMBER_ACCESS, builder, props, Scope.PROTOTYPE);
         alias(OgnlGuard.class, StrutsConstants.STRUTS_OGNL_GUARD, builder, props, Scope.SINGLETON);
+        alias(NodeGuard.class, StrutsConstants.STRUTS_OGNL_NODE_GUARD, builder, props, Scope.SINGLETON);
 
         alias(QueryStringBuilder.class, StrutsConstants.STRUTS_URL_QUERY_STRING_BUILDER, builder, props, Scope.SINGLETON);
         alias(QueryStringParser.class, StrutsConstants.STRUTS_URL_QUERY_STRING_PARSER, builder, props, Scope.SINGLETON);

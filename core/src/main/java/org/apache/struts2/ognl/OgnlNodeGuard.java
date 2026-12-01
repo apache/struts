@@ -40,7 +40,12 @@ import ognl.NodeGuard;
  * <p>
  * Select the implementation through {@link org.apache.struts2.StrutsConstants#STRUTS_OGNL_NODE_GUARD}, set to its
  * class name, to the name of a {@code <bean type="org.apache.struts2.ognl.OgnlNodeGuard">} declaration, or to an
- * id known to the object factory. An implementation is a singleton and is called from many threads.
+ * id known to the object factory.
+ * </p>
+ * <p>
+ * An implementation is a singleton and is called from many threads. OGNL asks it once per parsed expression and
+ * remembers the answer, so it must give the same answer for the same node every time: decide from the node, its
+ * children and its parents only, never from the request, the user or any other state that changes.
  * </p>
  *
  * @since 7.6.0

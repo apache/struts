@@ -112,6 +112,18 @@ public class OgnlValueStackTest extends XWorkTestCase {
         refreshContainerFields();
     }
 
+    public void testSetParameterRefusesAVariableReference() {
+        vs.setParameter("#foo", "bar");
+
+        assertNull(vs.getContext().get("foo"));
+    }
+
+    public void testSetValueStillSetsAVariableReference() {
+        vs.setValue("#foo", "bar");
+
+        assertEquals("bar", vs.getContext().get("foo"));
+    }
+
     public void testExpOverridesCanStackExpUp() throws Exception {
         Map expr1 = new LinkedHashMap();
         expr1.put("expr1", "'expr1value'");

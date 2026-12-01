@@ -109,7 +109,7 @@ import java.util.Set;
  *     </li>
  *     <li>
  *         populateCookieValueIntoStack(name, value, map, stack) - <em>deprecated since 7.2.0</em>. The legacy
- *         hook that performs the actual {@code stack.setValue}. Existing overrides continue to work and
+ *         hook that performs the actual {@code stack.setParameter}. Existing overrides continue to work and
  *         automatically receive only authorized cookies via the 5-arg default.
  *     </li>
  *     <li>
@@ -389,7 +389,7 @@ public class CookieInterceptor extends AbstractInterceptor {
                     LOG.debug("interceptor is configured to accept any value, cookie with name [{}] with value [{}] will be injected", cookieName, cookieValue);
             }
             cookiesMap.put(cookieName, cookieValue);
-            stack.setValue(cookieName, cookieValue);
+            stack.setParameter(cookieName, cookieValue);
         }
         else {
             // if cookiesValues is specified, the cookie's value must match before we
@@ -398,7 +398,7 @@ public class CookieInterceptor extends AbstractInterceptor {
                 LOG.debug("both configured cookie name and value matched, cookie [{}] with value [{}] will be injected", cookieName, cookieValue);
 
                 cookiesMap.put(cookieName, cookieValue);
-                stack.setValue(cookieName, cookieValue);
+                stack.setParameter(cookieName, cookieValue);
             }
         }
     }

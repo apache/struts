@@ -21,10 +21,27 @@ package org.apache.struts2.ognl;
 import ognl.NodeGuard;
 
 /**
- * Decides which nodes of an OGNL expression may be evaluated, on top of
- * {@link org.apache.struts2.StrutsConstants#STRUTS_OGNL_EXCLUDED_NODE_TYPES}, which always applies. The
- * implementation is selected through {@link org.apache.struts2.StrutsConstants#STRUTS_OGNL_NODE_GUARD}; it may
- * extend {@link ognl.NodeVisitorGuard} to decide per node type.
+ * The extension point for restricting which nodes of an OGNL expression may be evaluated. This is the only type
+ * an application implements; {@link StrutsNodeGuard} is the default and {@link ContextNodeGuard} is internal.
+ * <p>
+ * Implement it when a rule cannot be expressed as a list of node types in
+ * {@link org.apache.struts2.StrutsConstants#STRUTS_OGNL_EXCLUDED_NODE_TYPES}, for example when it depends on the
+ * content of a node. The rule is applied on top of that list, which stays in force. Extending
+ * {@link ognl.NodeVisitorGuard} gives one method per node type:
+ * </p>
+ * <pre>
+ * public class NoArrayCreationGuard extends NodeVisitorGuard implements OgnlNodeGuard {
+ *     &#64;Override
+ *     public Boolean visit(ASTCtor node, Void data) {
+ *         return !node.isArray();
+ *     }
+ * }
+ * </pre>
+ * <p>
+ * Select the implementation through {@link org.apache.struts2.StrutsConstants#STRUTS_OGNL_NODE_GUARD}, set to its
+ * class name, to the name of a {@code <bean type="org.apache.struts2.ognl.OgnlNodeGuard">} declaration, or to an
+ * id known to the object factory. An implementation is a singleton and is called from many threads.
+ * </p>
  *
  * @since 7.6.0
  */

@@ -25,7 +25,12 @@ import ognl.NodeGuard;
  * {@link org.apache.struts2.util.ValueStack#setParameter(String, Object)}. Every node of the parsed name is checked,
  * before any of it is evaluated. {@link StrutsParameterNodeGuard} is the default and admits the property paths that
  * the default accepted-names pattern produces; an application that widens that pattern has to supply a guard that
- * admits the same shapes, selected with {@link org.apache.struts2.StrutsConstants#STRUTS_OGNL_PARAMETER_NODE_GUARD}.
+ * admits the same shapes.
+ * <p>
+ * Select the implementation through {@link org.apache.struts2.StrutsConstants#STRUTS_OGNL_PARAMETER_NODE_GUARD}, set
+ * to its class name, to the name of a {@code <bean type="org.apache.struts2.ognl.ParameterNodeGuard">} declaration,
+ * or to an id known to the object factory. An implementation is a singleton and is called from many threads.
+ * </p>
  *
  * @since 7.6.0
  */

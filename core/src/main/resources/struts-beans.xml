@@ -177,8 +177,9 @@
     <bean name="struts" class="org.apache.struts2.ognl.SecurityMemberAccess" scope="prototype"/>
     <bean type="org.apache.struts2.ognl.OgnlGuard" name="struts"
           class="org.apache.struts2.ognl.StrutsOgnlGuard"/>
-    <bean type="ognl.NodeGuard" name="struts"
+    <bean type="org.apache.struts2.ognl.OgnlNodeGuard" name="struts"
           class="org.apache.struts2.ognl.StrutsNodeGuard"/>
+    <bean class="org.apache.struts2.ognl.ContextNodeGuard"/>
     <bean class="org.apache.struts2.ognl.ProviderAllowlist"/>
     <bean class="org.apache.struts2.ognl.ThreadAllowlist"/>
     <bean class="org.apache.struts2.ognl.SecurityMemberAccessConfig"/>

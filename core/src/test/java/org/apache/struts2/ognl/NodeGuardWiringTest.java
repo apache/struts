@@ -18,7 +18,6 @@
  */
 package org.apache.struts2.ognl;
 
-import ognl.NodeGuard;
 import ognl.NodeNotAllowedException;
 import ognl.Ognl;
 import ognl.OgnlContext;
@@ -42,20 +41,24 @@ public class NodeGuardWiringTest extends XWorkTestCase {
         return container.getInstance(ValueStackFactory.class).createValueStack();
     }
 
-    public void testDefaultGuardIsStrutsNodeGuard() {
-        assertThat(container.getInstance(NodeGuard.class)).isInstanceOf(StrutsNodeGuard.class);
+    public void testDefaultOgnlNodeGuardIsStrutsNodeGuard() {
+        assertThat(container.getInstance(OgnlNodeGuard.class)).isInstanceOf(StrutsNodeGuard.class);
+    }
+
+    public void testContextNodeGuardIsASingleton() {
+        assertThat(container.getInstance(ContextNodeGuard.class)).isSameAs(container.getInstance(ContextNodeGuard.class));
     }
 
     public void testValueStackContextCarriesTheContainerGuard() {
         OgnlContext context = (OgnlContext) newStack().getContext();
 
-        assertThat(context.getNodeGuard()).isSameAs(container.getInstance(NodeGuard.class));
+        assertThat(context.getNodeGuard()).isSameAs(container.getInstance(ContextNodeGuard.class));
     }
 
     public void testCopiedValueStackContextCarriesTheContainerGuard() {
         ValueStack copy = container.getInstance(ValueStackFactory.class).createValueStack(newStack());
 
-        assertThat(((OgnlContext) copy.getContext()).getNodeGuard()).isSameAs(container.getInstance(NodeGuard.class));
+        assertThat(((OgnlContext) copy.getContext()).getNodeGuard()).isSameAs(container.getInstance(ContextNodeGuard.class));
     }
 
     public void testDeserializedValueStackContextCarriesTheContainerGuard() throws Exception {
@@ -69,13 +72,13 @@ public class NodeGuardWiringTest extends XWorkTestCase {
             restored = (ValueStack) in.readObject();
         }
 
-        assertThat(((OgnlContext) restored.getContext()).getNodeGuard()).isSameAs(container.getInstance(NodeGuard.class));
+        assertThat(((OgnlContext) restored.getContext()).getNodeGuard()).isSameAs(container.getInstance(ContextNodeGuard.class));
     }
 
     public void testOgnlUtilContextCarriesTheContainerGuard() {
         OgnlContext context = container.getInstance(OgnlUtil.class).createDefaultContext(new Object());
 
-        assertThat(context.getNodeGuard()).isSameAs(container.getInstance(NodeGuard.class));
+        assertThat(context.getNodeGuard()).isSameAs(container.getInstance(ContextNodeGuard.class));
     }
 
     public void testNothingIsRefusedByDefault() throws Exception {

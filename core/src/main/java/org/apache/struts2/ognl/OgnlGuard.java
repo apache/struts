@@ -27,7 +27,7 @@ import ognl.OgnlException;
  * expression.
  *
  * @since 6.4.0
- * @deprecated since 7.6.0, use an {@link ognl.NodeGuard} bean, see {@link StrutsNodeGuard}
+ * @deprecated since 7.6.0, use an {@link OgnlNodeGuard} bean
  */
 @Deprecated(since = "7.6.0", forRemoval = true)
 public interface OgnlGuard {

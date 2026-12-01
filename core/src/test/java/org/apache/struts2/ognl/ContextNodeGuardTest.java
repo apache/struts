@@ -18,6 +18,7 @@
  */
 package org.apache.struts2.ognl;
 
+import ognl.ASTSubtract;
 import ognl.Node;
 import ognl.Ognl;
 import org.apache.struts2.config.ConfigurationException;
@@ -27,13 +28,13 @@ import org.junit.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-public class StrutsNodeGuardTest {
+public class ContextNodeGuardTest {
 
-    private StrutsNodeGuard guard;
+    private ContextNodeGuard guard;
 
     @Before
     public void setUp() {
-        guard = new StrutsNodeGuard();
+        guard = new ContextNodeGuard(new StrutsNodeGuard());
     }
 
     private static Node parse(String expr) throws Exception {
@@ -68,6 +69,16 @@ public class StrutsNodeGuardTest {
 
         assertThat(guard.isAllowed(parse("1+1"))).isFalse();
         assertThat(guard.isAllowed(parse("1-1"))).isFalse();
+    }
+
+    @Test
+    public void asksTheOgnlNodeGuardAboutNodesThatAreNotExcluded() throws Exception {
+        ContextNodeGuard noSubtraction = new ContextNodeGuard(node -> !(node instanceof ASTSubtract));
+        noSubtraction.useExcludedNodeTypes("ognl.ASTAdd");
+
+        assertThat(noSubtraction.isAllowed(parse("1+1"))).isFalse();
+        assertThat(noSubtraction.isAllowed(parse("1-1"))).isFalse();
+        assertThat(noSubtraction.isAllowed(parse("1*1"))).isTrue();
     }
 
     @Test

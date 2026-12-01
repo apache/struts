@@ -36,7 +36,7 @@ import static java.util.Collections.unmodifiableSet;
  * The default implementation of {@link OgnlGuard}.
  *
  * @since 6.4.0
- * @deprecated since 7.6.0, use {@link StrutsNodeGuard}
+ * @deprecated since 7.6.0, {@link ContextNodeGuard} applies the excluded node types
  */
 @Deprecated(since = "7.6.0", forRemoval = true)
 public class StrutsOgnlGuard implements OgnlGuard {

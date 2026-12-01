@@ -62,6 +62,7 @@ public class OgnlUtil {
     private final OgnlCache<String, Object> expressionCache;
     private final OgnlCache<Class<?>, BeanInfo> beanInfoCache;
     private TypeConverter defaultConverter;
+    @SuppressWarnings("removal") // OgnlGuard stays honoured until it is removed in 8.0.0 (WW-5883)
     private final OgnlGuard ognlGuard;
 
     private boolean devMode;
@@ -78,6 +79,7 @@ public class OgnlUtil {
      * @param ognlBeanInfoCacheFactory   factory for BeanInfo cache instance
      * @param ognlGuard                  OGNL Guard instance
      */
+    @SuppressWarnings("removal")
     @Inject
     public OgnlUtil(@Inject ExpressionCacheFactory<String, Object> ognlExpressionCacheFactory,
                     @Inject BeanInfoCacheFactory<Class<?>, BeanInfo> ognlBeanInfoCacheFactory,

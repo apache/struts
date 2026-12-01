@@ -378,6 +378,7 @@ public class DefaultConfiguration implements Configuration {
         return builder.create(true);
     }
 
+    @SuppressWarnings("removal") // OgnlGuard stays honoured until it is removed in 8.0.0 (WW-5883)
     public static ContainerBuilder bootstrapFactories(ContainerBuilder builder) {
         return builder
                 // TODO: SpringObjectFactoryTest fails when these are SINGLETON

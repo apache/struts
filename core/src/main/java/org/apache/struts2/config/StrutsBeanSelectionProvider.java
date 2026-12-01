@@ -392,6 +392,7 @@ import org.apache.struts2.webjars.WebJarUrlProvider;
  */
 public class StrutsBeanSelectionProvider extends AbstractBeanSelectionProvider {
 
+    @SuppressWarnings("removal") // OgnlGuard stays honoured until it is removed in 8.0.0 (WW-5883)
     @Override
     public void register(ContainerBuilder builder, LocatableProperties props) {
         alias(ObjectFactory.class, StrutsConstants.STRUTS_OBJECTFACTORY, builder, props);

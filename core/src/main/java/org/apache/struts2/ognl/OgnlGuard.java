@@ -27,7 +27,9 @@ import ognl.OgnlException;
  * expression.
  *
  * @since 6.4.0
+ * @deprecated since 7.6.0, use an {@link ognl.NodeGuard} bean, see {@link StrutsNodeGuard}
  */
+@Deprecated(since = "7.6.0", forRemoval = true)
 public interface OgnlGuard {
 
     String EXPR_BLOCKED = "_ognl_guard_blocked";

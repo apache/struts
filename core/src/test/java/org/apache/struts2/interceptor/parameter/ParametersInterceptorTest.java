@@ -48,6 +48,7 @@ import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.util.ValueStackFactory;
 import org.apache.struts2.test.LogCapture;
 import org.apache.struts2.util.reflection.ReflectionContextState;
+import ognl.NodeGuard;
 import ognl.OgnlContext;
 import org.apache.struts2.action.NoParameters;
 import org.apache.struts2.action.ParameterNameAware;
@@ -1247,9 +1248,11 @@ public class ParametersInterceptorTest extends XWorkTestCase {
 
     private ValueStack createStubValueStack(final Map<String, Object> actual) {
         ValueStack stack = new OgnlValueStack(
+            null,
             container.getInstance(XWorkConverter.class),
             (CompoundRootAccessor) container.getInstance(RootAccessor.class),
-            container.getInstance(TextProvider.class, "system"), new SecurityMemberAccess(null, null)) {
+            container.getInstance(TextProvider.class, "system"), new SecurityMemberAccess(null, null),
+            container.getInstance(NodeGuard.class)) {
             @Override
             public void setValue(String expr, Object value) {
                 actual.put(expr, value);

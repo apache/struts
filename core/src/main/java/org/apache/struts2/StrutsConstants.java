@@ -441,7 +441,19 @@ public final class StrutsConstants {
 
     public static final String STRUTS_MEMBER_ACCESS = "struts.securityMemberAccess";
 
+    /**
+     * @deprecated since 7.6.0, use {@link #STRUTS_OGNL_NODE_GUARD}
+     */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     public static final String STRUTS_OGNL_GUARD = "struts.ognlGuard";
+
+    /**
+     * The {@link ognl.NodeGuard} bean installed on the OGNL contexts of the value stack and of
+     * {@link org.apache.struts2.ognl.OgnlUtil}
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_OGNL_NODE_GUARD = "struts.ognl.nodeGuard";
 
     /**
      * The org.apache.struts2.validator.ActionValidatorManager implementation class

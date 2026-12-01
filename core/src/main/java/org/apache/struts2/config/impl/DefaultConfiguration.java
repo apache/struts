@@ -112,6 +112,7 @@ import org.apache.struts2.util.fs.DefaultFileManagerFactory;
 import org.apache.struts2.util.location.LocatableProperties;
 import org.apache.struts2.util.reflection.ReflectionProvider;
 import ognl.MethodAccessor;
+import ognl.NodeGuard;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -125,6 +126,7 @@ import org.apache.struts2.factory.StrutsResultFactory;
 import org.apache.struts2.ognl.OgnlGuard;
 import org.apache.struts2.ognl.ProviderAllowlist;
 import org.apache.struts2.ognl.SecurityMemberAccessConfig;
+import org.apache.struts2.ognl.StrutsNodeGuard;
 import org.apache.struts2.ognl.StrutsOgnlGuard;
 import org.apache.struts2.ognl.ThreadAllowlist;
 
@@ -419,6 +421,7 @@ public class DefaultConfiguration implements Configuration {
                 .factory(OgnlUtil.class, Scope.SINGLETON)
                 .factory(SecurityMemberAccess.class, Scope.PROTOTYPE)
                 .factory(OgnlGuard.class, StrutsOgnlGuard.class, Scope.SINGLETON)
+                .factory(NodeGuard.class, StrutsNodeGuard.class, Scope.SINGLETON)
                 .factory(ProviderAllowlist.class, Scope.SINGLETON)
                 .factory(ThreadAllowlist.class, Scope.SINGLETON)
                 .factory(SecurityMemberAccessConfig.class, Scope.SINGLETON)

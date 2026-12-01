@@ -18,6 +18,7 @@
  */
 package org.apache.struts2.ognl;
 
+import ognl.NodeGuard;
 import ognl.OgnlException;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
@@ -1062,7 +1063,9 @@ public class OgnlValueStackTest extends XWorkTestCase {
                 vs,
                 container.getInstance(XWorkConverter.class),
                 container.getInstance(RootAccessor.class),
-                new SecurityMemberAccess(null, null));
+                null,
+                new SecurityMemberAccess(null, null),
+                container.getInstance(NodeGuard.class));
         container.inject(stack2);
 
         assertEquals(vs.getRoot(), stack2.getRoot());

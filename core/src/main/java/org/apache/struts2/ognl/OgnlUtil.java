@@ -19,7 +19,6 @@
 package org.apache.struts2.ognl;
 
 import ognl.ClassResolver;
-import ognl.NodeGuard;
 import ognl.Ognl;
 import ognl.OgnlContext;
 import ognl.OgnlException;
@@ -737,7 +736,7 @@ public class OgnlUtil {
             }
         }
         return Ognl.createDefaultContext(root, container.getInstance(SecurityMemberAccess.class), resolver, defaultConverter,
-                requireNonNull(container.getInstance(NodeGuard.class)));
+                requireNonNull(container.getInstance(ContextNodeGuard.class)));
     }
 
     @FunctionalInterface

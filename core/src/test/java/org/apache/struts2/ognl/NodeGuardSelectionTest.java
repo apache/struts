@@ -19,7 +19,6 @@
 package org.apache.struts2.ognl;
 
 import ognl.ASTCtor;
-import ognl.NodeGuard;
 import ognl.NodeNotAllowedException;
 import ognl.NodeVisitorGuard;
 import ognl.Ognl;
@@ -36,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class NodeGuardSelectionTest extends StrutsInternalTestCase {
 
-    public static class NoArrayCreationGuard extends NodeVisitorGuard {
+    public static class NoArrayCreationGuard extends NodeVisitorGuard implements OgnlNodeGuard {
         @Override
         public Boolean visit(ASTCtor node, Void data) {
             return !node.isArray();
@@ -47,22 +46,46 @@ public class NodeGuardSelectionTest extends StrutsInternalTestCase {
         return container.getInstance(ValueStackFactory.class).createValueStack();
     }
 
-    public void testDefaultGuardIsStrutsNodeGuard() {
-        assertThat(container.getInstance(NodeGuard.class)).isInstanceOf(StrutsNodeGuard.class);
-    }
-
-    public void testGuardIsReplacedByClassName() throws Exception {
-        assertThat(newStack().findValue("new int[1]")).isNotNull();
-
-        initDispatcher(Map.of(StrutsConstants.STRUTS_OGNL_NODE_GUARD, NoArrayCreationGuard.class.getName()));
+    private void assertArrayCreationIsRefusedAndConstructorIsNot() throws Exception {
         ValueStack stack = newStack();
         OgnlContext context = (OgnlContext) stack.getContext();
 
-        assertThat(context.getNodeGuard()).isInstanceOf(NoArrayCreationGuard.class);
+        assertThat(container.getInstance(OgnlNodeGuard.class)).isInstanceOf(NoArrayCreationGuard.class);
         assertThat(Ognl.getValue(Ognl.parseExpression("new java.util.ArrayList()"), context, stack.getRoot())).isNotNull();
         Object arrayCreation = Ognl.parseExpression("new int[1]");
         assertThatThrownBy(() -> Ognl.getValue(arrayCreation, context, stack.getRoot()))
                 .isInstanceOf(NodeNotAllowedException.class);
         assertThat(stack.findValue("new int[1]")).isNull();
+    }
+
+    public void testDefaultGuardAllowsArrayCreation() {
+        assertThat(container.getInstance(OgnlNodeGuard.class)).isInstanceOf(StrutsNodeGuard.class);
+        assertThat(newStack().findValue("new int[1]")).isNotNull();
+    }
+
+    public void testGuardIsSelectedByClassName() throws Exception {
+        initDispatcher(Map.of(StrutsConstants.STRUTS_OGNL_NODE_GUARD, NoArrayCreationGuard.class.getName()));
+
+        assertArrayCreationIsRefusedAndConstructorIsNot();
+    }
+
+    public void testGuardIsSelectedByBeanName() throws Exception {
+        initDispatcher(Map.of(
+                "config", "struts-default.xml,struts-plugin.xml,org/apache/struts2/ognl/struts-node-guard-bean.xml",
+                StrutsConstants.STRUTS_OGNL_NODE_GUARD, "noArrayCreation"));
+
+        assertArrayCreationIsRefusedAndConstructorIsNot();
+    }
+
+    public void testExcludedNodeTypesStillApplyWithASelectedGuard() throws Exception {
+        initDispatcher(Map.of(
+                StrutsConstants.STRUTS_OGNL_NODE_GUARD, NoArrayCreationGuard.class.getName(),
+                StrutsConstants.STRUTS_OGNL_EXCLUDED_NODE_TYPES, "ognl.ASTAdd"));
+        ValueStack stack = newStack();
+        Object addition = Ognl.parseExpression("1+1");
+
+        assertThatThrownBy(() -> Ognl.getValue(addition, (OgnlContext) stack.getContext(), stack.getRoot()))
+                .isInstanceOf(NodeNotAllowedException.class);
+        assertArrayCreationIsRefusedAndConstructorIsNot();
     }
 }

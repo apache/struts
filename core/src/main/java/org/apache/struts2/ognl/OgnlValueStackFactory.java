@@ -28,7 +28,6 @@ import org.apache.struts2.util.CompoundRoot;
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.util.ValueStackFactory;
 import ognl.MethodAccessor;
-import ognl.NodeGuard;
 import ognl.OgnlRuntime;
 import ognl.PropertyAccessor;
 import org.apache.logging.log4j.LogManager;
@@ -84,7 +83,7 @@ public class OgnlValueStackFactory implements ValueStackFactory {
     protected ValueStack createValueStack(ValueStack stack, boolean useTextProvider) {
         ValueStack newStack = new OgnlValueStack(
                 stack, xworkConverter, compoundRootAccessor, useTextProvider ? textProvider : null,
-                container.getInstance(SecurityMemberAccess.class), container.getInstance(NodeGuard.class));
+                container.getInstance(SecurityMemberAccess.class), container.getInstance(ContextNodeGuard.class));
         container.inject(newStack);
         return newStack.getActionContext().withContainer(container).withValueStack(newStack).getValueStack();
     }

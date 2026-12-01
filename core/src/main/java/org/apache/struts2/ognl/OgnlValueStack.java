@@ -546,7 +546,7 @@ public class OgnlValueStack implements Serializable, ValueStack, ClearableValueS
         RootAccessor accessor = cont.getInstance(RootAccessor.class);
         TextProvider prov = cont.getInstance(TextProvider.class, "system");
         SecurityMemberAccess sma = cont.getInstance(SecurityMemberAccess.class);
-        NodeGuard nodeGuard = cont.getInstance(NodeGuard.class);
+        NodeGuard nodeGuard = cont.getInstance(ContextNodeGuard.class);
         OgnlValueStack aStack = new OgnlValueStack(null, xworkConverter, accessor, prov, sma, nodeGuard);
         aStack.setOgnlUtil(cont.getInstance(OgnlUtil.class));
         aStack.setRoot(xworkConverter, accessor, this.root, sma, nodeGuard);

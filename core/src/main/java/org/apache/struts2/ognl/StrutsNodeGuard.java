@@ -19,54 +19,16 @@
 package org.apache.struts2.ognl;
 
 import ognl.Node;
-import ognl.NodeGuard;
-import org.apache.struts2.StrutsConstants;
-import org.apache.struts2.config.ConfigurationException;
-import org.apache.struts2.inject.Inject;
-
-import java.util.HashSet;
-import java.util.Set;
-
-import static java.util.Collections.emptySet;
-import static java.util.Collections.unmodifiableSet;
-import static org.apache.struts2.util.TextParseUtil.commaDelimitedStringToSet;
 
 /**
- * The default {@link NodeGuard}, installed on the {@link ognl.OgnlContext} of the value stack and of
- * {@link OgnlUtil}. It refuses the
- * node types listed in {@link StrutsConstants#STRUTS_OGNL_EXCLUDED_NODE_TYPES}; a node matches only when it is an
- * instance of exactly a listed class.
+ * The default {@link OgnlNodeGuard}, it allows every node.
  *
  * @since 7.6.0
  */
-public class StrutsNodeGuard implements NodeGuard {
-
-    private Set<Class<?>> excludedNodeTypes = emptySet();
-
-    @Inject(value = StrutsConstants.STRUTS_OGNL_EXCLUDED_NODE_TYPES, required = false)
-    public void useExcludedNodeTypes(String excludedNodeTypes) {
-        Set<Class<?>> merged = new HashSet<>(this.excludedNodeTypes);
-        for (String nodeType : commaDelimitedStringToSet(excludedNodeTypes)) {
-            merged.add(toNodeClass(nodeType));
-        }
-        this.excludedNodeTypes = unmodifiableSet(merged);
-    }
-
-    private static Class<?> toNodeClass(String nodeType) {
-        Class<?> nodeClass;
-        try {
-            nodeClass = Class.forName(nodeType);
-        } catch (ClassNotFoundException e) {
-            throw new ConfigurationException("Excluded node type [" + nodeType + "] does not exist or cannot be loaded");
-        }
-        if (!Node.class.isAssignableFrom(nodeClass)) {
-            throw new ConfigurationException("Excluded node type [" + nodeType + "] is not a subclass of " + Node.class.getName());
-        }
-        return nodeClass;
-    }
+public class StrutsNodeGuard implements OgnlNodeGuard {
 
     @Override
     public boolean isAllowed(Node node) {
-        return !excludedNodeTypes.contains(node.getClass());
+        return true;
     }
 }

@@ -59,6 +59,7 @@ import org.apache.struts2.convention.annotation.ExceptionMappings;
 import org.apache.struts2.convention.annotation.Namespace;
 import org.apache.struts2.convention.annotation.Namespaces;
 import org.apache.struts2.convention.annotation.ParentPackage;
+import org.apache.struts2.forward.ForwardTarget;
 import org.apache.struts2.ognl.ProviderAllowlist;
 
 import java.io.IOException;
@@ -1040,6 +1041,9 @@ public class PackageBasedActionConfigBuilder implements ActionConfigBuilder {
 
         ActionConfig.Builder actionConfig = new ActionConfig.Builder(pkgCfg.getName(), actionName, className);
         actionConfig.methodName(actionMethod);
+        if (actionClass.isAnnotationPresent(ForwardTarget.class)) {
+            actionConfig.forwardTarget();
+        }
 
         if (pkgCfg.isStrictMethodInvocation()) {
             actionConfig.addAllowedMethod(actionMethod);

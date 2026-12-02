@@ -25,7 +25,7 @@
  name="${attributes.name}"<#rt/>
 </#if>
 <#if attributes.nameValue??>
- value="<@s.property value="attributes.nameValue"/>"<#rt/>
+ value="${attributes.nameValue}"<#rt/>
 </#if>
 <#if attributes.cssClass?has_content>
  class="${attributes.cssClass}"<#rt/>
@@ -53,14 +53,14 @@
 </#if>
 /><#rt/>
 <#else>
-<#if attributes.label?has_content><@s.property value="attributes.label"/></#if></#if></button><#rt/>
+<#if attributes.label?has_content>${attributes.label}</#if></#if></button><#rt/>
 <#else>
 <input type="reset"<#rt/>
 <#if attributes.name?has_content>
  name="${attributes.name}"<#rt/>
 </#if>
 <#if attributes.nameValue??>
- value="<@s.property value="attributes.nameValue"/>"<#rt/>
+ value="${attributes.nameValue}"<#rt/>
 </#if>
 <#if attributes.cssClass?has_content>
  class="${attributes.cssClass}"<#rt/>

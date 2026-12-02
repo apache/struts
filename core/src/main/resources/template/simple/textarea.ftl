@@ -56,6 +56,6 @@
 <#include "/${attributes.templateDir}/${attributes.expandTheme}/dynamic-attributes.ftl" />
 ><#rt/>
 <#if attributes.nameValue??>
-<@s.property value="attributes.nameValue"/><#t/>
+${attributes.nameValue}<#t/>
 </#if>
 </textarea>

@@ -37,7 +37,7 @@
 </#if>
 ><#rt/>
 <#if attributes.nameValue??>
-<@s.property value="attributes.nameValue"/><#t/>
+${attributes.nameValue}<#t/>
 </#if>
 &nbsp;
 </label>

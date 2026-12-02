@@ -32,6 +32,7 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.ActionContext;
+import org.apache.struts2.conversion.impl.XWorkConverter;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsException;
@@ -1106,7 +1107,7 @@ public abstract class UIBean extends Component {
     protected void applyValueParameter(String translatedName) {
         // see if the value has been specified as a parameter already
         if (attributes.containsKey(ATTR_VALUE)) {
-            attributes.put(ATTR_NAME_VALUE, attributes.get(ATTR_VALUE));
+            attributes.put(ATTR_NAME_VALUE, convertProvidedValue(attributes.get(ATTR_VALUE)));
         } else {
             if (evaluateNameValue()) {
                 final Class<?> valueClazz = getValueClassType();
@@ -1137,6 +1138,15 @@ public abstract class UIBean extends Component {
             String expr = completeExpression(translatedName);
             addParameter(ATTR_NAME_VALUE, evaluator.apply(expr));
         }
+    }
+
+    private Object convertProvidedValue(Object providedValue) {
+        if (providedValue == null || providedValue instanceof String || getValueClassType() != String.class) {
+            return providedValue;
+        }
+        ActionContext actionContext = getStack().getActionContext();
+        XWorkConverter converter = actionContext.getContainer().getInstance(XWorkConverter.class);
+        return converter.convertValue(actionContext.getContextMap(), providedValue, String.class);
     }
 
     protected String escape(String name) {

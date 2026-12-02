@@ -26,8 +26,10 @@ import org.apache.struts2.dispatcher.PrepareOperations;
 import org.apache.struts2.util.StrutsTestCaseHelper;
 import org.apache.struts2.views.jsp.StrutsMockServletContext;
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Base test case for JUnit testing Struts.
@@ -49,9 +51,46 @@ public abstract class StrutsInternalTestCase extends XWorkTestCase {
         initDispatcher(null);
     }
 
+    /**
+     * Whether this test boots Struts with the OGNL allowlist enforced ({@code struts.allowlist.enable=true}), which is
+     * the shipped default. Keep it enabled: a framework class that writes or reads through OGNL but is missing from the
+     * allowlist is then caught by the test that exercises it, instead of in production (see WW-5659).
+     * <p>
+     * Overriding this to return {@code false} is reserved for the test classes listed in WW-5662 that have not been
+     * migrated yet. New tests must not do it.
+     *
+     * @return {@code true} to run with the allowlist enforced
+     */
+    protected boolean isAllowlistEnabled() {
+        return true;
+    }
+
+    /**
+     * Test fixture classes, such as hand-made beans and actions pushed onto the value stack, that the OGNL expressions
+     * in this test read from or write to. In an application the configuration provider allowlists the action classes
+     * it loads; fixtures that bypass the configuration have to be declared here instead.
+     * <p>
+     * Only list test fixtures. Never list framework classes: a framework class missing from the allowlist is exactly
+     * the regression these tests are there to catch.
+     *
+     * @return the fixture classes to add to {@code struts.allowlist.classes}
+     */
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[0];
+    }
+
     protected Dispatcher initDispatcher(Map<String,String> params) {
+        Map<String, String> finalParams = params != null ? new HashMap<>(params) : new HashMap<>();
+        finalParams.putIfAbsent(StrutsConstants.STRUTS_ALLOWLIST_ENABLE, String.valueOf(isAllowlistEnabled()));
+        String fixtures = Arrays.stream(allowlistedFixtureClasses())
+                .map(Class::getName)
+                .collect(Collectors.joining(","));
+        if (!fixtures.isEmpty()) {
+            finalParams.merge(StrutsConstants.STRUTS_ALLOWLIST_CLASSES, fixtures, (configured, added) -> configured + "," + added);
+        }
+
         servletContext = new StrutsMockServletContext();
-        dispatcher = StrutsTestCaseHelper.initDispatcher(servletContext, params);
+        dispatcher = StrutsTestCaseHelper.initDispatcher(servletContext, finalParams);
         configurationManager = dispatcher.getConfigurationManager();
         configuration = configurationManager.getConfiguration();
         container = configuration.getContainer();

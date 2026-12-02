@@ -47,6 +47,14 @@ import static org.hamcrest.MatcherAssert.assertThat;
 
 public class FreemarkerResultMockedTest extends StrutsInternalTestCase {
 
+    /**
+     * Not migrated to the shipped allowlist setting yet (WW-5662): this test pushes an anonymous Object subclass, which cannot be declared as a fixture.
+     */
+    @Override
+    protected boolean isAllowlistEnabled() {
+        return false;
+    }
+
     ValueStack stack;
     MockActionInvocation invocation;
     ActionContext context;

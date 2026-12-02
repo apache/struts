@@ -134,8 +134,8 @@
         <velocity-tools.version>3.1</velocity-tools.version>
         <webjars-bootstrap.version>5.3.8</webjars-bootstrap.version>
         <webjars-bootstrap-icons.version>1.13.2</webjars-bootstrap-icons.version>
-        <webjars-jquery.version>4.0.0</webjars-jquery.version>
-        <webjars-jquery-showcase.version>4.0.0</webjars-jquery-showcase.version>
+        <webjars-jquery.version>4.1.0</webjars-jquery.version>
+        <webjars-jquery-showcase.version>4.1.0</webjars-jquery-showcase.version>
         <webjars-locator-lite.version>1.1.5</webjars-locator-lite.version>
         <weld.version>6.0.4.Final</weld.version>
 

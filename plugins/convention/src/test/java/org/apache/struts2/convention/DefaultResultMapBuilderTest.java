@@ -94,6 +94,30 @@ public class DefaultResultMapBuilderTest {
     }
 
     @Test
+    public void testAnnotatedForwardResultResolves() {
+        ServletContext context = mockServletContext("/WEB-INF/location");
+        this.conventionsService = newConventionsService("/WEB-INF/location");
+        DefaultResultMapBuilder builder = new DefaultResultMapBuilder(context, container, "dispatcher,velocity,freemarker");
+
+        Map<String, ResultConfig> results = builder.build(ForwardingAction.class, getAnnotation(ForwardingAction.class, "execute", Action.class),
+                "forwarding", createPackageConfigBuilder("/namespace"));
+
+        ResultConfig next = results.get("next");
+        assertNotNull(next);
+        assertEquals("org.apache.struts2.result.ActionForwardResult", next.getClassName());
+        assertEquals("target", next.getParams().get("actionName"));
+    }
+
+    public static class ForwardingAction {
+        @Action(results = {
+            @org.apache.struts2.convention.annotation.Result(name = "next", type = "forward", location = "target")
+        })
+        public String execute() {
+            return "next";
+        }
+    }
+
+    @Test
     public void testGlobalResult() {
 
         ServletContext context = mockServletContext("/WEB-INF/location");
@@ -652,10 +676,14 @@ public class DefaultResultMapBuilderTest {
         ResultTypeConfig ftlResultType = new ResultTypeConfig.Builder("freemarker",
                 "org.apache.struts2.views.freemarker.FreemarkerResult").defaultResultParam("location").build();
 
+        ResultTypeConfig forward = new ResultTypeConfig.Builder("forward",
+                "org.apache.struts2.result.ActionForwardResult").defaultResultParam("actionName").build();
+
         PackageConfig.Builder builder = new PackageConfig.Builder("package").
                 namespace(namespace).
                 defaultResultType("dispatcher").
                 addResultTypeConfig(resultType).
+                addResultTypeConfig(forward).
                 addResultTypeConfig(redirect).
                 addResultTypeConfig(ftlResultType);
         if (scopedResultPath != null) {

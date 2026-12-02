@@ -18,6 +18,9 @@
  */
 package org.apache.struts2.convention;
 
+import org.apache.struts2.util.ProxyService;
+import org.apache.struts2.util.StrutsProxyService;
+import org.apache.struts2.ognl.StrutsProxyCacheFactory;
 import org.apache.struts2.result.ActionChainResult;
 import org.apache.struts2.util.finder.ClassFinder;
 import org.apache.struts2.util.finder.Test;
@@ -1337,6 +1340,9 @@ public class PackageBasedActionConfigBuilderTest extends TestCase {
             try {
                 if (type == FileManagerFactory.class) {
                     return (T) fileManagerFactory;
+                }
+                if (type == ProxyService.class) {
+                    return (T) new StrutsProxyService(new StrutsProxyCacheFactory<>("1000", "basic"));
                 }
                 T obj;
                 if (type == ObjectFactory.class) {

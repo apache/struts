@@ -36,10 +36,12 @@ import org.apache.struts2.config.entities.PackageConfig;
 import org.apache.struts2.config.entities.ResultConfig;
 import org.apache.struts2.config.entities.ResultTypeConfig;
 import org.apache.struts2.config.providers.InterceptorBuilder;
+import org.apache.struts2.forward.ForwardTargets;
 import org.apache.struts2.inject.Container;
 import org.apache.struts2.inject.Inject;
 import org.apache.struts2.result.Result;
 import org.apache.struts2.util.ClassLoaderUtil;
+import org.apache.struts2.util.ProxyService;
 import org.apache.struts2.util.TextParseUtil;
 
 import java.net.MalformedURLException;
@@ -73,6 +75,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
 
     protected Configuration configuration;
     protected ObjectFactory objectFactory;
+    private final ProxyService proxyService;
     protected ServletContext servletContext;
     protected ResultMapBuilder resultMapBuilder;
     protected String defaultParentPackageName;
@@ -107,6 +110,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
                                     @Inject(ConventionConstants.CONVENTION_ACTION_NAME_SEPARATOR) String nameSeparator) {
         this.configuration = configuration;
         this.objectFactory = objectFactory;
+        this.proxyService = container.getInstance(ProxyService.class);
         this.servletContext = servletContext;
         this.resultMapBuilder = container.getInstance(ResultMapBuilder.class, container.getInstance(String.class, ConventionConstants.CONVENTION_RESULT_MAP_BUILDER));
         this.conventionsService = container.getInstance(ConventionsService.class, container.getInstance(String.class, ConventionConstants.CONVENTION_CONVENTIONS_SERVICE));
@@ -313,13 +317,26 @@ public class ConventionUnknownHandler implements UnknownHandler {
             String chainedTo = actionName + nameSeparator + resultCode;
             ActionConfig chainedToConfig = pkg.getActionConfigs().get(chainedTo);
             if (chainedToConfig != null) {
-                LOG.trace("Action [{}] used as chain result for [{}] and result [{}]", chainedTo, actionName, resultCode);
-                ResultTypeConfig chainResultType = pkg.getAllResultTypeConfigs().get("chain");
-                result = buildResult(chainedTo, resultCode, chainResultType, actionContext);
+                Map<String, ResultTypeConfig> resultTypes = pkg.getAllResultTypeConfigs();
+                String transferType = isForwardTarget(chainedToConfig) && resultTypes.containsKey("forward")
+                        ? "forward" : "chain";
+                LOG.trace("Action [{}] used as {} result for [{}] and result [{}]", chainedTo, transferType, actionName, resultCode);
+                result = buildResult(chainedTo, resultCode, resultTypes.get(transferType), actionContext);
             }
         }
 
         return result;
+    }
+
+    private boolean isForwardTarget(ActionConfig actionConfig) {
+        try {
+            Class<?> actionClass = proxyService.ultimateTargetClassOf(objectFactory.getClassInstance(actionConfig.getClassName()));
+            return ForwardTargets.isForwardTarget(actionConfig, actionClass);
+        } catch (ClassNotFoundException | LinkageError | RuntimeException e) {
+            LOG.debug("Cannot load class [{}] of action [{}], relying on its configuration",
+                    actionConfig.getClassName(), actionConfig.getName(), e);
+            return actionConfig.isForwardTarget();
+        }
     }
 
     protected Result findResult(String path, String resultCode, String ext, ActionContext actionContext,

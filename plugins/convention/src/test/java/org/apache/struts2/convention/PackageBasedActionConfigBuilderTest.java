@@ -134,6 +134,7 @@ public class PackageBasedActionConfigBuilderTest extends TestCase {
     private static final String ALWAYS_MAP_EXECUTE_PACKAGE = FLAGS_PACKAGE + ".alwaysmapexecute";
     private static final String CHECK_IMPLEMENTS_PACKAGE = FLAGS_PACKAGE + ".checkimplements";
     private static final String MAP_ALL_MATCHES_PACKAGE = FLAGS_PACKAGE + ".mapallmatches";
+    private static final String FORWARD_TARGET_PACKAGE = "org.apache.struts2.convention.forwardtarget";
 
     @Override
     public void setUp() throws Exception {
@@ -393,6 +394,14 @@ public class PackageBasedActionConfigBuilderTest extends TestCase {
 
         assertEquals(Set.of("no-execute"), actions.keySet());
         assertNull(actions.get("no-execute").getMethodName());
+    }
+
+    public void testForwardTargetAnnotationSetsConfigFlag() {
+        Map<String, ActionConfig> actions = buildActions(FORWARD_TARGET_PACKAGE, builder -> {});
+
+        assertEquals(Set.of("opted", "plain"), actions.keySet());
+        assertTrue(actions.get("opted").isForwardTarget());
+        assertFalse(actions.get("plain").isForwardTarget());
     }
 
     public void testDisableScanningSkipsConfiguredActionPackages() {

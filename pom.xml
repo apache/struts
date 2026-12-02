@@ -169,6 +169,7 @@
                 <jakarta-ee.version>11.0.0</jakarta-ee.version>
                 <spring.version>7.0.9</spring.version>
                 <tomcat-embed.version>11.0.27</tomcat-embed.version>
+                <maven.deploy.skip>true</maven.deploy.skip>
             </properties>
         </profile>
         <profile>

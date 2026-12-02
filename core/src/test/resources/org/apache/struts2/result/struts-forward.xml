@@ -77,6 +77,12 @@
             <result type="forward">recordedTarget</result>
         </action>
 
+        <action name="tokenForwardToNone" class="org.apache.struts2.result.forward.ForwardSourceAction">
+            <interceptor-ref name="tokenSessionStack"/>
+            <result type="forward">noneTarget</result>
+        </action>
+        <action name="noneTarget" class="org.apache.struts2.result.forward.NoneTargetAction"/>
+
         <action name="tokenChainSource" class="org.apache.struts2.result.forward.ForwardSourceAction">
             <interceptor-ref name="tokenSessionStack"/>
             <result type="chain">chainedTarget</result>
@@ -126,6 +132,51 @@
         <action name="mappingAwareTarget" class="org.apache.struts2.result.forward.ForwardTargetAction">
             <interceptor-ref name="mappingProbe"/>
             <interceptor-ref name="defaultStack"/>
+            <result type="mock"/>
+        </action>
+
+        <action name="MixedForward" class="org.apache.struts2.result.forward.LoopAAction">
+            <result type="forward">MixedChain</result>
+        </action>
+        <action name="MixedChain" class="org.apache.struts2.result.forward.LoopBAction">
+            <result type="chain">MixedForward</result>
+        </action>
+    </package>
+
+    <package name="forward-root" namespace="" extends="struts-default">
+        <result-types>
+            <result-type name="mock" class="org.apache.struts2.mock.MockResult"/>
+        </result-types>
+
+        <action name="fallbackSource" class="org.apache.struts2.result.forward.ForwardSourceAction">
+            <result type="forward">fallbackTarget</result>
+        </action>
+        <action name="fallbackTarget" class="org.apache.struts2.result.forward.ForwardTargetAction">
+            <result type="mock"/>
+        </action>
+    </package>
+
+    <package name="forward-slash" namespace="/" extends="struts-default">
+        <result-types>
+            <result-type name="mock" class="org.apache.struts2.mock.MockResult"/>
+        </result-types>
+
+        <action name="fallbackTarget" class="org.apache.struts2.result.forward.ForwardTargetAction">
+            <result type="mock"/>
+        </action>
+    </package>
+
+    <package name="forward-default-action" namespace="/withDefault" extends="struts-default">
+        <result-types>
+            <result-type name="mock" class="org.apache.struts2.mock.MockResult"/>
+        </result-types>
+
+        <default-action-ref name="countingDefault"/>
+
+        <action name="toMissingTarget" class="org.apache.struts2.result.forward.ForwardSourceAction">
+            <result type="forward">missingTarget</result>
+        </action>
+        <action name="countingDefault" class="org.apache.struts2.result.forward.CountingTargetAction">
             <result type="mock"/>
         </action>
     </package>

@@ -31,6 +31,7 @@ import org.springframework.aop.framework.Advised;
 import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.aop.SpringProxy;
+import org.springframework.util.ClassUtils;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -81,6 +82,15 @@ public class StrutsProxyService implements ProxyService {
             result = candidate.getClass();
         }
         return result;
+    }
+
+    @Override
+    public Class<?> ultimateTargetClassOf(Class<?> candidateClass) {
+        try {
+            return ClassUtils.getUserClass(candidateClass);
+        } catch (LinkageError ignored) {
+            return candidateClass;
+        }
     }
 
     @Override

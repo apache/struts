@@ -21,6 +21,7 @@ package org.apache.struts2.config.impl;
 import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.entities.ExceptionMappingConfig;
 import org.apache.struts2.config.entities.ResultConfig;
+import org.apache.struts2.result.ActionForwardResult;
 import org.apache.struts2.util.PatternMatcher;
 import org.apache.commons.lang3.StringUtils;
 
@@ -123,8 +124,12 @@ public class ActionConfigMatcher extends AbstractMatcher<ActionConfig> implement
         for (String name : orig.getResults().keySet()) {
             ResultConfig result = orig.getResults().get(name);
             name = convertParam(name, vars);
-            ResultConfig r = new ResultConfig.Builder(name, convertParam(result.getClassName(), vars))
-                    .addParams(replaceParameters(result.getParams(), vars))
+            String resultClassName = convertParam(result.getClassName(), vars);
+            Map<String, String> resultParams = ActionForwardResult.class.getName().equals(resultClassName)
+                    ? result.getParams()
+                    : replaceParameters(result.getParams(), vars);
+            ResultConfig r = new ResultConfig.Builder(name, resultClassName)
+                    .addParams(resultParams)
                     .build();
             results.put(name, r);
         }

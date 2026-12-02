@@ -23,6 +23,7 @@ import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.entities.ExceptionMappingConfig;
 import org.apache.struts2.config.entities.InterceptorMapping;
 import org.apache.struts2.config.entities.ResultConfig;
+import org.apache.struts2.result.ActionForwardResult;
 import org.apache.struts2.util.WildcardHelper;
 import org.apache.struts2.util.RegexPatternMatcher;
 
@@ -214,6 +215,40 @@ public class ActionConfigMatcherTest extends XWorkTestCase {
         assertEquals("paramTwo", matched.getExceptionMappings().get(0).getParams().get("two"));
         assertEquals("paramThree", matched.getExceptionMappings().get(0).getParams().get("three"));
         assertEquals("paramOne", matched.getResults().get("successparamOne").getParams().get("first"));
+    }
+
+    public void testForwardResultParamsAreNotSubstitutedFromUrl() {
+        Map<String, ActionConfig> map = new HashMap<>();
+        ActionConfig config = new ActionConfig.Builder("package", "go/{a}", "foo.bar.Action")
+                .addResultConfig(new ResultConfig.Builder("success", ActionForwardResult.class.getName())
+                        .addParam(ActionForwardResult.DEFAULT_PARAM, "{a}")
+                        .build())
+                .build();
+        map.put("go/{a}", config);
+        ActionConfigMatcher regexMatcher = new ActionConfigMatcher(new RegexPatternMatcher(), map, false, false);
+
+        ActionConfig matched = regexMatcher.match("go/evil");
+
+        assertNotNull("ActionConfig should be matched", matched);
+        assertEquals(Map.of(ActionForwardResult.DEFAULT_PARAM, "{a}"), matched.getResults().get("success").getParams());
+    }
+
+    public void testNamedParametersAreNotAppendedToForwardResult() {
+        Map<String, ActionConfig> map = new HashMap<>();
+        ActionConfig config = new ActionConfig.Builder("package", "go/{actionName}/{pass}", "foo.bar.Action")
+                .addResultConfig(new ResultConfig.Builder("success", ActionForwardResult.class.getName())
+                        .addParam(ActionForwardResult.DEFAULT_PARAM, "Target")
+                        .build())
+                .addResultConfig(new ResultConfig.Builder("input", "foo.Result").build())
+                .build();
+        map.put("go/{actionName}/{pass}", config);
+        ActionConfigMatcher appendingMatcher = new ActionConfigMatcher(new RegexPatternMatcher(), map, false, true);
+
+        ActionConfig matched = appendingMatcher.match("go/Other/secret");
+
+        assertNotNull("ActionConfig should be matched", matched);
+        assertEquals(Map.of(ActionForwardResult.DEFAULT_PARAM, "Target"), matched.getResults().get("success").getParams());
+        assertEquals("Other", matched.getResults().get("input").getParams().get("actionName"));
     }
 
     private Map<String,ActionConfig> buildActionConfigMap() {

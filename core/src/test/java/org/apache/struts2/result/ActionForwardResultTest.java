@@ -18,23 +18,28 @@
  */
 package org.apache.struts2.result;
 
+import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.ActionProxy;
 import org.apache.struts2.ServletActionContext;
+import org.apache.struts2.ObjectFactory;
 import org.apache.struts2.StrutsException;
 import org.apache.struts2.StrutsInternalTestCase;
 import jakarta.servlet.jsp.PageContext;
 import org.apache.struts2.StrutsStatics;
 import org.apache.struts2.config.ConfigurationException;
+import org.apache.struts2.config.entities.ResultConfig;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
 import org.apache.struts2.mock.MockResult;
 import org.apache.struts2.ognl.ProxyCacheFactory;
 import org.apache.struts2.result.forward.BoundContextProbeInterceptor;
+import org.apache.struts2.result.forward.CountingTargetAction;
 import org.apache.struts2.result.forward.ForwardSourceAction;
 import org.apache.struts2.result.forward.ForwardTargetAction;
 import org.apache.struts2.result.forward.HandoffSourceAction;
 import org.apache.struts2.result.forward.HandoffTargetAction;
 import org.apache.struts2.result.forward.MappingProbeInterceptor;
+import org.apache.struts2.result.forward.NoneTargetAction;
 import org.apache.struts2.result.forward.NotForwardableAction;
 import org.apache.struts2.result.forward.RecordingResult;
 import org.apache.struts2.util.StrutsProxyService;
@@ -43,9 +48,11 @@ import org.apache.struts2.util.ValueStack;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
+import java.lang.reflect.Modifier;
 import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 public class ActionForwardResultTest extends StrutsInternalTestCase {
@@ -138,6 +145,42 @@ public class ActionForwardResultTest extends StrutsInternalTestCase {
         }
     }
 
+    public void testForwardThenChainCycleHitsForwardDepthLimit() {
+        ActionProxy source = createProxy("MixedForward");
+
+        assertThatThrownBy(source::execute)
+                .isExactlyInstanceOf(StrutsException.class)
+                .hasMessage("Forward depth limit [5] exceeded forwarding to /forward/MixedChain");
+    }
+
+    public void testChainThenForwardCycleHitsForwardDepthLimit() {
+        ActionProxy source = createProxy("MixedChain");
+
+        assertThatThrownBy(source::execute)
+                .isExactlyInstanceOf(StrutsException.class)
+                .hasMessage("Forward depth limit [5] exceeded forwarding to /forward/MixedChain");
+    }
+
+    public void testDefaultNamespaceIsSourcePackageNotRequestNamespace() throws Exception {
+        Map<String, Object> extraContext = dispatcher.createContextMap(request, new MockHttpServletResponse(), null);
+        ActionProxy source = actionProxyFactory.createActionProxy("/", "fallbackSource", null, extraContext, true, true);
+
+        source.execute();
+
+        assertEquals("forward-root", targetInvocation(source).getProxy().getConfig().getPackageName());
+    }
+
+    public void testMissingTargetDoesNotFallBackToDefaultAction() {
+        Map<String, Object> extraContext = dispatcher.createContextMap(request, new MockHttpServletResponse(), null);
+        ActionProxy source = actionProxyFactory.createActionProxy("/withDefault", "toMissingTarget", null, extraContext, true, true);
+
+        assertThatThrownBy(source::execute)
+                .isExactlyInstanceOf(StrutsException.class)
+                .hasMessageContaining("missingTarget")
+                .hasMessageContaining("/withDefault");
+        assertNull(request.getAttribute(CountingTargetAction.EXECUTIONS));
+    }
+
     public void testDynamicTargetIsRejectedAtRunTime() throws Exception {
         ActionForwardResult result = container.inject(ActionForwardResult.class);
         result.setActionName("${next}");
@@ -219,8 +262,17 @@ public class ActionForwardResultTest extends StrutsInternalTestCase {
 
         ActionInvocation targetInvocation = ((RecordingResult) first.getInvocation().getResult()).getRenders().get(0).invocation();
         Object boundAfterReplay = request.getAttribute(BoundContextProbeInterceptor.BOUND_AFTER);
-        assertFalse("the forward target's context is left bound", targetInvocation.getInvocationContext().getContextMap() == boundAfterReplay);
-        assertTrue("the saved source context is bound", first.getInvocation().getInvocationContext().getContextMap() == boundAfterReplay);
+        assertNotSame("the forward target's context is left bound", targetInvocation.getInvocationContext().getContextMap(), boundAfterReplay);
+        assertSame("the saved source context is bound", first.getInvocation().getInvocationContext().getContextMap(), boundAfterReplay);
+    }
+
+    public void testTokenSessionReplayDoesNotRerunTargetThatRenderedNothing() throws Exception {
+        setToken("forward-replay-none");
+        createProxy("tokenForwardToNone").execute();
+
+        createProxy("tokenForwardToNone").execute();
+
+        assertEquals(1, request.getAttribute(NoneTargetAction.EXECUTIONS));
     }
 
     public void testTokenSessionReplayOfChainKeepsSourceInvocationAndStack() throws Exception {
@@ -304,6 +356,24 @@ public class ActionForwardResultTest extends StrutsInternalTestCase {
         }
     }
 
+    public void testFactoryRejectsInvalidPassName() {
+        ResultConfig config = new ResultConfig.Builder("success", ActionForwardResult.class.getName())
+                .addParam(ActionForwardResult.DEFAULT_PARAM, "target")
+                .addParam("pass", "userId, user.id")
+                .build();
+        ObjectFactory objectFactory = container.getInstance(ObjectFactory.class);
+        Map<String, Object> contextMap = ActionContext.getContext().getContextMap();
+
+        assertThatThrownBy(() -> objectFactory.buildResult(config, contextMap))
+                .isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining("pass")
+                .hasMessageContaining("user.id");
+    }
+
+    public void testIsFinal() {
+        assertTrue(Modifier.isFinal(ActionForwardResult.class.getModifiers()));
+    }
+
     public void testTargetSeesSourceActionMappingAndPageContext() throws Exception {
         ActionMapping mapping = new ActionMapping("source", "/forward", null, Map.of());
         mapping.setExtension("do");
@@ -336,7 +406,7 @@ public class ActionForwardResultTest extends StrutsInternalTestCase {
         request.getSession().setAttribute(TokenHelper.buildTokenSessionAttributeName(TokenHelper.DEFAULT_TOKEN_NAME), token);
     }
 
-    private ActionProxy createProxy(String actionName) throws Exception {
+    private ActionProxy createProxy(String actionName) {
         Map<String, Object> extraContext = dispatcher.createContextMap(request, new MockHttpServletResponse(), null);
         return actionProxyFactory.createActionProxy("/forward", actionName, null, extraContext, true, true);
     }

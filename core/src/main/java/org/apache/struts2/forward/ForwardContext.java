@@ -29,15 +29,11 @@ public final class ForwardContext {
 
     /**
      * Number of forwards that led to the current action, as an {@link Integer}.
-     *
-     * @since 7.6.0
      */
     public static final String DEPTH = "struts.forward.depth";
 
     /**
      * Values handed off by the forwarding action, as a {@code Map<String, Object>}.
-     *
-     * @since 7.6.0
      */
     public static final String HANDOFF = "struts.forward.handoff";
 
@@ -46,7 +42,6 @@ public final class ForwardContext {
 
     /**
      * @return the forward depth recorded in the context, {@code 0} when the action was not reached by a forward
-     * @since 7.6.0
      */
     public static int currentDepth(ActionContext context) {
         return context.get(DEPTH) instanceof Integer depth ? depth : 0;

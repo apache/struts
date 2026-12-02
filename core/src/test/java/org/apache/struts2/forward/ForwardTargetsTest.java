@@ -22,6 +22,9 @@ import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.ConfigurationException;
 import org.junit.Test;
 
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -67,6 +70,41 @@ public class ForwardTargetsTest {
     public void wildcardPlaceholderIsNotStatic() {
         assertFalse(ForwardTargets.isStatic("{1}"));
         assertFalse(ForwardTargets.isStatic("step{2}"));
+    }
+
+    @Test
+    public void namedPlaceholderIsNotStatic() {
+        assertFalse(ForwardTargets.isStatic("{a}"));
+        assertFalse(ForwardTargets.isStatic("a{b}"));
+    }
+
+    @Test
+    public void multiCharacterPlaceholderIsNotStatic() {
+        assertFalse(ForwardTargets.isStatic("{target}"));
+        assertFalse(ForwardTargets.isStatic("step{target}"));
+    }
+
+    @Test
+    public void percentExpressionIsNotStatic() {
+        assertFalse(ForwardTargets.isStatic("%{x}"));
+    }
+
+    @Test
+    public void passIsTrimmedAndSeparatorOnlyPassIsEmpty() {
+        assertEquals(List.of("a", "b"), ForwardTargets.parsePass(" a , ,b "));
+        assertTrue(ForwardTargets.parsePass(" , ").isEmpty());
+    }
+
+    @Test
+    public void passRejectsNestedName() {
+        ConfigurationException e = assertThrows(ConfigurationException.class, () -> ForwardTargets.parsePass("userId, user.id"));
+        assertTrue(e.getMessage().contains("user.id"));
+    }
+
+    @Test
+    public void nullAndEmptyAreStatic() {
+        assertTrue(ForwardTargets.isStatic(null));
+        assertTrue(ForwardTargets.isStatic(""));
     }
 
     @Test

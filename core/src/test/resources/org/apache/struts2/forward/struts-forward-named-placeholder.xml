@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *  http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+-->
+<!DOCTYPE struts PUBLIC
+    "-//Apache Software Foundation//DTD Struts Configuration 7.6//EN"
+    "https://struts.apache.org/dtds/struts-7.6.dtd">
+<struts>
+    <constant name="struts.patternMatcher" value="regex"/>
+    <package name="forward-named-placeholder">
+        <result-types>
+            <result-type name="dispatcher" class="org.apache.struts2.result.ServletDispatcherResult" default="true"/>
+            <result-type name="forward" class="org.apache.struts2.result.ActionForwardResult"/>
+        </result-types>
+
+        <action name="Go" class="org.apache.struts2.result.forward.ForwardSourceAction">
+            <result type="forward">{target}</result>
+        </action>
+        <action name="Target" class="org.apache.struts2.result.forward.ForwardTargetAction"/>
+    </package>
+</struts>

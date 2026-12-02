@@ -106,6 +106,18 @@ public class StrutsProxyServiceSpringIntegrationTest {
     }
 
     @Test
+    public void testCglibProxyClassUltimateTargetClass() {
+        Class<?> proxyClass = createCglibProxy(new SimpleServiceImpl()).getClass();
+
+        assertThat(proxyService.ultimateTargetClassOf(proxyClass)).isEqualTo(SimpleServiceImpl.class);
+    }
+
+    @Test
+    public void testPlainClassUltimateTargetClassIsItself() {
+        assertThat(proxyService.ultimateTargetClassOf(SimpleServiceImpl.class)).isEqualTo(SimpleServiceImpl.class);
+    }
+
+    @Test
     public void testCglibProxyMemberDetection() throws NoSuchMethodException {
         SimpleServiceImpl proxy = createCglibProxy(new SimpleServiceImpl());
 

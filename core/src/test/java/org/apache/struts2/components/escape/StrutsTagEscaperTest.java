@@ -109,12 +109,42 @@ public class StrutsTagEscaperTest {
     public void subclassCanReplaceHtmlStep() {
         StrutsTagEscaper custom = new StrutsTagEscaper() {
             @Override
-            protected String escapeHtml(String value) {
+            protected String escapeHtml(EscapeConfig config, String value) {
                 return "<html:" + value + ">";
             }
         };
 
         assertThat(custom.escape(config().html(true).javaScript(true).build(), VALUE))
                 .isEqualTo(StringEscapeUtils.escapeEcmaScript("<html:" + VALUE + ">"));
+    }
+
+    @Test
+    public void everyStepReceivesTheConfig() {
+        EscapeConfig textConfig = EscapeConfig.builder(TagOrigin.TEXT).html(true).javaScript(true).csv(true).build();
+        EscapeConfig xmlConfig = EscapeConfig.builder(TagOrigin.TEXT).xml(true).build();
+        StrutsTagEscaper custom = new StrutsTagEscaper() {
+            @Override
+            protected String escapeHtml(EscapeConfig config, String value) {
+                return value + "|html:" + config.origin();
+            }
+
+            @Override
+            protected String escapeJavaScript(EscapeConfig config, String value) {
+                return value + "|js:" + config.origin();
+            }
+
+            @Override
+            protected String escapeXml(EscapeConfig config, String value) {
+                return value + "|xml:" + config.origin();
+            }
+
+            @Override
+            protected String escapeCsv(EscapeConfig config, String value) {
+                return value + "|csv:" + config.origin();
+            }
+        };
+
+        assertThat(custom.escape(textConfig, "v")).isEqualTo("v|html:TEXT|js:TEXT|csv:TEXT");
+        assertThat(custom.escape(xmlConfig, "v")).isEqualTo("v|xml:TEXT");
     }
 }

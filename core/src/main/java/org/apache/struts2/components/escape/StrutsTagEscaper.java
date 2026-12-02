@@ -24,8 +24,9 @@ import org.apache.commons.text.StringEscapeUtils;
  * Default {@link TagEscaper}: applies the selected escapers in the order HTML, JavaScript, XML, CSV. XML escaping
  * replaces HTML escaping, as it already covers the HTML-sensitive characters.
  * <p>
- * Each step is a protected hook, so an application needing different handling for one context (e.g. letting a
- * safelist of HTML markup through) can extend this class and override that hook only.
+ * Each step is a protected hook receiving the {@link EscapeConfig}, so an application needing different handling for
+ * one context (e.g. letting a safelist of HTML markup through, per {@link TagOrigin}) can extend this class and
+ * override that hook only.
  */
 public class StrutsTagEscaper implements TagEscaper {
 
@@ -33,33 +34,33 @@ public class StrutsTagEscaper implements TagEscaper {
     public String escape(EscapeConfig config, String value) {
         String result = value;
         if (config.html() && !config.xml()) {
-            result = escapeHtml(result);
+            result = escapeHtml(config, result);
         }
         if (config.javaScript()) {
-            result = escapeJavaScript(result);
+            result = escapeJavaScript(config, result);
         }
         if (config.xml()) {
-            result = escapeXml(result);
+            result = escapeXml(config, result);
         }
         if (config.csv()) {
-            result = escapeCsv(result);
+            result = escapeCsv(config, result);
         }
         return result;
     }
 
-    protected String escapeHtml(String value) {
+    protected String escapeHtml(EscapeConfig config, String value) {
         return StringEscapeUtils.escapeHtml4(value);
     }
 
-    protected String escapeJavaScript(String value) {
+    protected String escapeJavaScript(EscapeConfig config, String value) {
         return StringEscapeUtils.escapeEcmaScript(value);
     }
 
-    protected String escapeXml(String value) {
+    protected String escapeXml(EscapeConfig config, String value) {
         return StringEscapeUtils.escapeXml10(value);
     }
 
-    protected String escapeCsv(String value) {
+    protected String escapeCsv(EscapeConfig config, String value) {
         return StringEscapeUtils.escapeCsv(value);
     }
 }

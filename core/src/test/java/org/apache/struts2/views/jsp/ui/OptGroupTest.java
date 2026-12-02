@@ -25,6 +25,14 @@ import org.apache.struts2.views.jsp.AbstractUITagTest;
 
 public class OptGroupTest extends AbstractUITagTest {
 
+    /**
+     * Not migrated to the shipped allowlist setting yet (WW-5662): this test renders FreeMarker templates against LocaleTestAction maps that are not declared as fixtures yet.
+     */
+    @Override
+    protected boolean isAllowlistEnabled() {
+        return false;
+    }
+
     public void testOptGroupSimple() throws Exception {
         SelectTag selectTag = new SelectTag();
         selectTag.setName("mySelection");

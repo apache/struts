@@ -31,6 +31,14 @@ import java.util.regex.Pattern;
 public class CheckboxTest extends AbstractUITagTest {
 
     /**
+     * Not migrated to the shipped allowlist setting yet (WW-5662): this test renders tags against value stack state that is not declared as fixtures yet.
+     */
+    @Override
+    protected boolean isAllowlistEnabled() {
+        return false;
+    }
+
+    /**
      * Initialize a map of {@link org.apache.struts2.views.jsp.AbstractUITagTest.PropertyHolder} for generic tag
      * property testing. Will be used when calling {@link #verifyGenericProperties(org.apache.struts2.views.jsp.ui.AbstractUITag,
      * String, String[])} as properties to verify.<br> This implementation extends testdata from AbstractUITag.

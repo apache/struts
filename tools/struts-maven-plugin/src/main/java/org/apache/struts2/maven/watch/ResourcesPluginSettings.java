@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 public final class ResourcesPluginSettings {
 
@@ -36,7 +37,7 @@ public final class ResourcesPluginSettings {
 
     private final String encoding;
     private final String propertiesEncoding;
-    private final LinkedHashSet<String> delimiters;
+    private final Set<String> delimiters;
     private final boolean useDefaultDelimiters;
     private final String escapeString;
     private final List<String> nonFilteredFileExtensions;
@@ -53,17 +54,17 @@ public final class ResourcesPluginSettings {
         this.encoding = text(configuration, "encoding", projectEncoding);
         this.propertiesEncoding = text(configuration, "propertiesEncoding", null);
         this.delimiters = new LinkedHashSet<>(texts(configuration, "delimiters"));
-        this.useDefaultDelimiters = flag(configuration, "useDefaultDelimiters", "true");
+        this.useDefaultDelimiters = flag(configuration, "useDefaultDelimiters", true);
         this.escapeString = text(configuration, "escapeString", null);
         this.nonFilteredFileExtensions = Collections.unmodifiableList(texts(configuration, "nonFilteredFileExtensions"));
-        this.addDefaultExcludes = flag(configuration, "addDefaultExcludes", "true");
+        this.addDefaultExcludes = flag(configuration, "addDefaultExcludes", true);
         this.filters = Collections.unmodifiableList(texts(configuration, "filters"));
-        this.useBuildFilters = flag(configuration, "useBuildFilters", "true");
-        this.escapeWindowsPaths = flag(configuration, "escapeWindowsPaths", "true");
-        this.supportMultiLineFiltering = flag(configuration, "supportMultiLineFiltering", "false");
-        this.fileNameFiltering = flag(configuration, "fileNameFiltering", "false");
+        this.useBuildFilters = flag(configuration, "useBuildFilters", true);
+        this.escapeWindowsPaths = flag(configuration, "escapeWindowsPaths", true);
+        this.supportMultiLineFiltering = flag(configuration, "supportMultiLineFiltering", false);
+        this.fileNameFiltering = flag(configuration, "fileNameFiltering", false);
         this.outputDirectory = text(configuration, "outputDirectory", null);
-        this.skip = flag(configuration, "skip", "false");
+        this.skip = flag(configuration, "skip", false);
     }
 
     public static ResourcesPluginSettings from(Xpp3Dom configuration, String projectEncoding) {
@@ -89,8 +90,9 @@ public final class ResourcesPluginSettings {
         return child == null || child.getValue() == null ? fallback : child.getValue();
     }
 
-    private static boolean flag(Xpp3Dom configuration, String name, String defaultValue) {
-        return Boolean.parseBoolean(text(configuration, name, defaultValue));
+    private static boolean flag(Xpp3Dom configuration, String name, boolean defaultValue) {
+        String value = text(configuration, name, null);
+        return value == null ? defaultValue : Boolean.parseBoolean(value);
     }
 
     private static List<String> texts(Xpp3Dom configuration, String name) {
@@ -114,8 +116,8 @@ public final class ResourcesPluginSettings {
         return propertiesEncoding;
     }
 
-    public LinkedHashSet<String> getDelimiters() {
-        return new LinkedHashSet<>(delimiters);
+    public Set<String> getDelimiters() {
+        return Collections.unmodifiableSet(delimiters);
     }
 
     public boolean isUseDefaultDelimiters() {

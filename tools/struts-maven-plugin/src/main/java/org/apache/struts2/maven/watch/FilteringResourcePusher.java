@@ -28,6 +28,7 @@ import org.apache.maven.shared.filtering.MavenResourcesFiltering;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 public final class FilteringResourcePusher implements ResourcePusher {
@@ -66,7 +67,7 @@ public final class FilteringResourcePusher implements ResourcePusher {
         execution.setSupportMultiLineFiltering(settings.isSupportMultiLineFiltering());
         execution.setFilterFilenames(settings.isFileNameFiltering());
         execution.setPropertiesEncoding(settings.getPropertiesEncoding());
-        execution.setDelimiters(settings.getDelimiters(), settings.isUseDefaultDelimiters());
+        execution.setDelimiters(new LinkedHashSet<>(settings.getDelimiters()), settings.isUseDefaultDelimiters());
         execution.setEscapeString(settings.getEscapeString());
         execution.setNonFilteredFileExtensions(settings.getNonFilteredFileExtensions());
         execution.setAddDefaultExcludes(settings.isAddDefaultExcludes());

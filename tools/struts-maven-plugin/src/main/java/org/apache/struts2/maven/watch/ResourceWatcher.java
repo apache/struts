@@ -74,36 +74,45 @@ public class ResourceWatcher {
         Map<Path, FileStamp> currentFilterStamps = filterStamps();
         Set<SourceFile> handled = new HashSet<>();
 
+        acted = syncSettledFiles(current, handled);
+        if (currentFilterStamps.equals(previousFilterStamps) && !currentFilterStamps.equals(actedFilterStamps)) {
+            actedFilterStamps = currentFilterStamps;
+            pushFilteredFiles(current.keySet(), handled);
+        }
+
+        previous = current;
+        previousFilterStamps = currentFilterStamps;
+    }
+
+    private Map<SourceFile, FileStamp> syncSettledFiles(Map<SourceFile, FileStamp> current, Set<SourceFile> handled) {
         Set<SourceFile> paths = new LinkedHashSet<>(current.keySet());
         paths.addAll(previous.keySet());
         paths.addAll(acted.keySet());
         Map<SourceFile, FileStamp> nextActed = new LinkedHashMap<>(acted);
         for (SourceFile file : paths) {
             FileStamp now = current.get(file);
-            if (Objects.equals(now, previous.get(file)) && !Objects.equals(now, acted.get(file))) {
-                if (now == null) {
-                    nextActed.remove(file);
-                    delete(file);
-                } else {
-                    nextActed.put(file, now);
-                    push(file);
-                    handled.add(file);
-                }
+            boolean settled = Objects.equals(now, previous.get(file));
+            if (!settled || Objects.equals(now, acted.get(file))) {
+                continue;
+            }
+            if (now == null) {
+                nextActed.remove(file);
+                delete(file);
+            } else {
+                nextActed.put(file, now);
+                push(file);
+                handled.add(file);
             }
         }
+        return nextActed;
+    }
 
-        if (currentFilterStamps.equals(previousFilterStamps) && !currentFilterStamps.equals(actedFilterStamps)) {
-            actedFilterStamps = currentFilterStamps;
-            for (SourceFile file : current.keySet()) {
-                if (file.root().filtering() && !handled.contains(file)) {
-                    push(file);
-                }
+    private void pushFilteredFiles(Set<SourceFile> files, Set<SourceFile> handled) {
+        for (SourceFile file : files) {
+            if (file.root().filtering() && !handled.contains(file)) {
+                push(file);
             }
         }
-
-        acted = nextActed;
-        previous = current;
-        previousFilterStamps = currentFilterStamps;
     }
 
     public void run(Duration interval, BooleanSupplier keepRunning) {

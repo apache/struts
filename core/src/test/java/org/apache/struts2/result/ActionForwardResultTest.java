@@ -32,6 +32,8 @@ import org.apache.struts2.ognl.ProxyCacheFactory;
 import org.apache.struts2.result.forward.BoundContextProbeInterceptor;
 import org.apache.struts2.result.forward.ForwardSourceAction;
 import org.apache.struts2.result.forward.ForwardTargetAction;
+import org.apache.struts2.result.forward.HandoffSourceAction;
+import org.apache.struts2.result.forward.HandoffTargetAction;
 import org.apache.struts2.result.forward.MappingProbeInterceptor;
 import org.apache.struts2.result.forward.NotForwardableAction;
 import org.apache.struts2.result.forward.RecordingResult;
@@ -233,6 +235,73 @@ public class ActionForwardResultTest extends StrutsInternalTestCase {
         RecordingResult.Render replay = renders.get(1);
         assertSame(first.getInvocation(), replay.invocation());
         assertSame(first.getInvocation().getStack(), replay.requestValueStack());
+    }
+
+    public void testOnlyNamesOnBothSidesCross() throws Exception {
+        ActionProxy source = createProxy("handoffSource");
+
+        source.execute();
+
+        HandoffTargetAction target = (HandoffTargetAction) targetInvocation(source).getAction();
+        assertEquals(Long.valueOf(7L), target.getUserId());
+        assertNull(target.getSecret());
+    }
+
+    public void testHandoffWinsOverRequestParameter() throws Exception {
+        request.addParameter("userId", "1");
+        ActionProxy source = createProxy("handoffSource");
+
+        source.execute();
+
+        HandoffTargetAction target = (HandoffTargetAction) targetInvocation(source).getAction();
+        assertEquals(Long.valueOf(7L), target.getUserId());
+    }
+
+    public void testHandoffToStackWithoutForwardParamsThrows() throws Exception {
+        ActionProxy source = createProxy("handoffToBareStack");
+
+        try {
+            source.execute();
+            fail("a hand-off to a stack without forwardParams must fail");
+        } catch (StrutsException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("forwardParams"));
+            assertTrue(e.getMessage(), e.getMessage().contains("/forward/bareStackTarget"));
+        }
+    }
+
+    public void testHandoffOfUnknownSourcePropertyThrows() throws Exception {
+        ActionProxy source = createProxy("handoffOfUnknownProperty");
+
+        try {
+            source.execute();
+            fail("passing a property the source does not have must fail");
+        } catch (StrutsException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("missing"));
+            assertTrue(e.getMessage(), e.getMessage().contains(HandoffSourceAction.class.getName()));
+        }
+    }
+
+    public void testHandoffOfOgnlKeywordIsReadAsAPropertyAndThrows() throws Exception {
+        ActionProxy source = createProxy("handoffOfKeyword");
+
+        try {
+            source.execute();
+            fail("passing a name the source has no property for must fail, even an OGNL keyword");
+        } catch (StrutsException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("[null]"));
+            assertTrue(e.getMessage(), e.getMessage().contains(HandoffSourceAction.class.getName()));
+        }
+    }
+
+    public void testPassWithInvalidNameFailsConfiguration() {
+        ActionForwardResult result = new ActionForwardResult();
+
+        try {
+            result.setPass("userId, user.id");
+            fail("a nested name in pass must be rejected");
+        } catch (ConfigurationException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("user.id"));
+        }
     }
 
     public void testTargetSeesSourceActionMappingAndPageContext() throws Exception {

@@ -55,6 +55,7 @@
                 <interceptor-ref name="staticParams"/>
                 <interceptor-ref name="actionMappingParams"/>
                 <interceptor-ref name="params"/>
+                <interceptor-ref name="forwardParams"/>
                 <interceptor-ref name="conversionError"/>
                 <interceptor-ref name="coep">
                     <param name="disabled">false</param>

@@ -176,6 +176,76 @@ public class ConventionUnknownHandlerTest extends TestCase {
         }
     }
 
+    public void testResolveDotSegments() {
+        assertEquals("/WEB-INF/content/a.jsp", ConventionUnknownHandler.resolveDotSegments("/WEB-INF/content/./a.jsp"));
+        assertEquals("/WEB-INF/a.jsp", ConventionUnknownHandler.resolveDotSegments("/WEB-INF/content/../a.jsp"));
+        assertEquals("/WEB-INF/content/a.jsp", ConventionUnknownHandler.resolveDotSegments("//WEB-INF//content///a.jsp"));
+        assertEquals("/WEB-INF/content/", ConventionUnknownHandler.resolveDotSegments("/WEB-INF/content/sub/.."));
+        assertEquals("/", ConventionUnknownHandler.resolveDotSegments("/a/.."));
+        assertNull(ConventionUnknownHandler.resolveDotSegments("/a/../../b.jsp"));
+        assertNull(ConventionUnknownHandler.resolveDotSegments("/WEB-INF/content/..\\..\\web.xml"));
+        assertNull(ConventionUnknownHandler.resolveDotSegments(null));
+    }
+
+    public void testResolveInsideResultLocation() {
+        ConventionUnknownHandler handler = scopedHandler(null, new PackageConfig.Builder(DEFAULT_PARENT).build(), null);
+
+        assertEquals("/WEB-INF/content/ns/a.jsp",
+                handler.resolveInsideResultLocation("/WEB-INF/content/ns/./x/../a.jsp", "/WEB-INF/content/"));
+        assertEquals("/WEB-INF/content/a.jsp",
+                handler.resolveInsideResultLocation("/WEB-INF/content/a.jsp", "/WEB-INF/content"));
+        assertNull(handler.resolveInsideResultLocation("/WEB-INF/content/../web.xml.jsp", "/WEB-INF/content/"));
+        // a sibling directory sharing the prefix is not inside the location
+        assertNull(handler.resolveInsideResultLocation("/WEB-INF/content-private/a.jsp", "/WEB-INF/content"));
+    }
+
+    public void testUnknownActionWithDotSegmentsInActionNameStaysInsideResultLocation() throws Exception {
+        List<String> requested = new ArrayList<>();
+        ConventionUnknownHandler handler = scopedHandler(recordingServletContext(requested),
+                new PackageConfig.Builder(DEFAULT_PARENT).build(), null);
+
+        handler.handleUnknownAction("", "../../web");
+
+        for (String path : requested) {
+            assertTrue(path, path.startsWith("/WEB-INF/content/"));
+            assertFalse(path, path.contains(".."));
+        }
+        assertFalse(requested.contains("/web.jsp"));
+    }
+
+    public void testUnknownActionWithDotSegmentsInNamespaceStaysInsideResultLocation() throws Exception {
+        List<String> requested = new ArrayList<>();
+        ConventionUnknownHandler handler = scopedHandler(recordingServletContext(requested),
+                new PackageConfig.Builder(DEFAULT_PARENT).build(), null);
+
+        handler.handleUnknownAction("/../../WEB-INF", "web");
+        handler.handleUnknownAction("/ns/../other", "page");
+
+        for (String path : requested) {
+            assertTrue(path, path.startsWith("/WEB-INF/content/"));
+            assertFalse(path, path.contains(".."));
+        }
+        assertTrue(requested.toString(), requested.contains("/WEB-INF/content/other/page.jsp"));
+    }
+
+    public void testUnknownResultWithDotSegmentsStaysInsideResultLocation() throws Exception {
+        List<String> requested = new ArrayList<>();
+        PackageConfig actionPackage = packageWithResultPath("admin", "/admin", "/WEB-INF/scoped/");
+        ConventionUnknownHandler handler = scopedHandler(recordingServletContext(requested),
+                new PackageConfig.Builder(DEFAULT_PARENT).build(), actionPackage);
+        ActionConfig actionConfig = new ActionConfig.Builder("admin", "foo", NoAnnotationAction.class.getName()).build();
+
+        handler.handleUnknownResult(null, "../../../WEB-INF/web", actionConfig, "success");
+        handler.handleUnknownResult(null, "./bar", actionConfig, "success");
+
+        assertFalse(requested.isEmpty());
+        for (String path : requested) {
+            assertTrue(path, path.startsWith("/WEB-INF/scoped/"));
+            assertFalse(path, path.contains(".."));
+        }
+        assertTrue(requested.toString(), requested.contains("/WEB-INF/scoped/admin/bar-success.jsp"));
+    }
+
     public void testDeterminePathAppendsSlashToScopedResultPath() {
         PackageConfig parent = packageWithResultPath(DEFAULT_PARENT, "", "/WEB-INF/scoped");
         ConventionUnknownHandler handler = scopedHandler(null, parent, null);

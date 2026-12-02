@@ -19,6 +19,7 @@
 package org.apache.struts2.result;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.ActionContext;
@@ -28,6 +29,7 @@ import org.apache.struts2.ActionProxyFactory;
 import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsException;
+import org.apache.struts2.config.Configuration;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.dispatcher.AttributeMap;
 import org.apache.struts2.dispatcher.DispatcherConstants;
@@ -38,6 +40,8 @@ import org.apache.struts2.interceptor.ForwardParametersInterceptor;
 import org.apache.struts2.ognl.OgnlUtil;
 import org.apache.struts2.util.ProxyService;
 import org.apache.struts2.util.ValueStackFactory;
+import org.apache.struts2.util.reflection.ReflectionException;
+import org.apache.struts2.util.reflection.ReflectionExceptionHandler;
 
 import java.beans.IntrospectionException;
 import java.beans.PropertyDescriptor;
@@ -47,7 +51,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 /**
  * Runs another action in the same request, with its own value stack, action context and interceptor stack;
@@ -57,7 +60,7 @@ import java.util.regex.Pattern;
  * Parameters, all literal values (expressions are rejected):
  * <ul>
  *     <li><b>actionName</b> (default) - the name of the target action</li>
- *     <li><b>namespace</b> - the target's namespace, defaults to the current namespace</li>
+ *     <li><b>namespace</b> - the target's namespace, defaults to the namespace of the forwarding action's package</li>
  *     <li><b>method</b> - the target method, defaults to the one configured for the target</li>
  *     <li><b>pass</b> - comma-separated property names of the forwarding action whose values are handed off to the
  *     target; the target accepts them through setters annotated with
@@ -69,16 +72,11 @@ import java.util.regex.Pattern;
  *
  * @since 7.6.0
  */
-public class ActionForwardResult implements NestedActionResult {
+public final class ActionForwardResult implements NestedActionResult, ReflectionExceptionHandler {
 
     private static final Logger LOG = LogManager.getLogger(ActionForwardResult.class);
 
-    /**
-     * @since 7.6.0
-     */
     public static final String DEFAULT_PARAM = "actionName";
-
-    private static final Pattern PROPERTY_NAME = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*");
 
     private String actionName;
     private String namespace;
@@ -86,24 +84,19 @@ public class ActionForwardResult implements NestedActionResult {
     private List<String> pass = List.of();
     private int maxDepth;
 
-    private ActionProxyFactory actionProxyFactory;
-    private ValueStackFactory valueStackFactory;
-    private ProxyService proxyService;
-    private OgnlUtil ognlUtil;
+    private transient ActionProxyFactory actionProxyFactory;
+    private transient ValueStackFactory valueStackFactory;
+    private transient ProxyService proxyService;
+    private transient OgnlUtil ognlUtil;
+    private transient Configuration configuration;
 
-    private ActionProxy proxy;
+    private transient ActionProxy proxy;
 
-    /**
-     * @since 7.6.0
-     */
     @Inject
     public void setActionProxyFactory(ActionProxyFactory actionProxyFactory) {
         this.actionProxyFactory = actionProxyFactory;
     }
 
-    /**
-     * @since 7.6.0
-     */
     @Inject
     public void setValueStackFactory(ValueStackFactory valueStackFactory) {
         this.valueStackFactory = valueStackFactory;
@@ -111,7 +104,6 @@ public class ActionForwardResult implements NestedActionResult {
 
     /**
      * @param proxyService resolves the target class behind a proxied action
-     * @since 7.6.0
      */
     @Inject
     public void setProxyService(ProxyService proxyService) {
@@ -120,7 +112,6 @@ public class ActionForwardResult implements NestedActionResult {
 
     /**
      * @param ognlUtil introspects the forwarding action to read the handed-off values
-     * @since 7.6.0
      */
     @Inject
     public void setOgnlUtil(OgnlUtil ognlUtil) {
@@ -128,8 +119,15 @@ public class ActionForwardResult implements NestedActionResult {
     }
 
     /**
+     * @param configuration resolves the forwarding action's package and the target's own configuration
+     */
+    @Inject
+    public void setConfiguration(Configuration configuration) {
+        this.configuration = configuration;
+    }
+
+    /**
      * @param maxDepth the maximum number of nested forwards in one request
-     * @since 7.6.0
      */
     @Inject(value = StrutsConstants.STRUTS_FORWARD_MAX_DEPTH)
     public void setMaxDepth(String maxDepth) {
@@ -138,15 +136,13 @@ public class ActionForwardResult implements NestedActionResult {
 
     /**
      * @param actionName the target action name, a literal
-     * @since 7.6.0
      */
     public void setActionName(String actionName) {
         this.actionName = actionName;
     }
 
     /**
-     * @param namespace the target namespace, a literal; defaults to the current namespace
-     * @since 7.6.0
+     * @param namespace the target namespace, a literal; defaults to the namespace of the forwarding action's package
      */
     public void setNamespace(String namespace) {
         this.namespace = namespace;
@@ -154,7 +150,6 @@ public class ActionForwardResult implements NestedActionResult {
 
     /**
      * @param method the target method, a literal; defaults to the one configured for the target
-     * @since 7.6.0
      */
     public void setMethod(String method) {
         this.method = method;
@@ -163,19 +158,17 @@ public class ActionForwardResult implements NestedActionResult {
     /**
      * @param pass comma-separated simple property names of the forwarding action handed off to the target
      * @throws ConfigurationException if a name is not a simple property name
-     * @since 7.6.0
      */
     public void setPass(String pass) {
-        List<String> names = Arrays.stream(pass.split(","))
-                .map(String::trim)
-                .filter(name -> !name.isEmpty())
-                .toList();
-        for (String name : names) {
-            if (!PROPERTY_NAME.matcher(name).matches()) {
-                throw new ConfigurationException("Invalid property name [" + name + "] in pass, only simple property names are allowed");
-            }
-        }
-        this.pass = names;
+        this.pass = ForwardTargets.parsePass(pass);
+    }
+
+    /**
+     * Fails on any parameter that cannot be set, such as an invalid {@code pass}, instead of ignoring it.
+     */
+    @Override
+    public void handle(ReflectionException ex) {
+        throw new ConfigurationException(ex.getMessage() + " " + ExceptionUtils.getRootCauseMessage(ex), ex);
     }
 
     @Override
@@ -185,16 +178,20 @@ public class ActionForwardResult implements NestedActionResult {
 
     @Override
     public void execute(ActionInvocation invocation) throws Exception {
-        ForwardTargets.requireStatic("actionName", actionName);
+        ForwardTargets.requireStatic(DEFAULT_PARAM, actionName);
         ForwardTargets.requireStatic("namespace", namespace);
         ForwardTargets.requireStatic("method", method);
-        String targetNamespace = namespace != null ? namespace : invocation.getProxy().getNamespace();
+        String targetNamespace = namespace != null ? namespace : sourcePackageNamespace(invocation);
 
         ActionContext sourceContext = invocation.getInvocationContext();
         int depth = ForwardContext.currentDepth(sourceContext) + 1;
         if (depth > maxDepth) {
             throw new StrutsException("Forward depth limit [" + maxDepth + "] exceeded forwarding to "
                     + targetNamespace + "/" + actionName);
+        }
+
+        if (configuration.getRuntimeConfiguration().getMatchedActionConfig(targetNamespace, actionName) == null) {
+            throw new StrutsException("There is no forward target [" + actionName + "] in namespace [" + targetNamespace + "]");
         }
 
         LOG.debug("Forwarding to action [{}/{}]", targetNamespace, actionName);
@@ -219,7 +216,12 @@ public class ActionForwardResult implements NestedActionResult {
         }
     }
 
-    private Map<String, Object> collectHandoff(Object sourceAction) throws Exception {
+    private String sourcePackageNamespace(ActionInvocation invocation) {
+        return configuration.getPackageConfig(invocation.getProxy().getConfig().getPackageName()).getNamespace();
+    }
+
+    private Map<String, Object> collectHandoff(Object sourceAction)
+            throws ReflectiveOperationException, IntrospectionException {
         Map<String, Object> handoff = new LinkedHashMap<>();
         if (pass.isEmpty()) {
             return handoff;

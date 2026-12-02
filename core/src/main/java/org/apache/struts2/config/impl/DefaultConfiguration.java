@@ -74,6 +74,7 @@ import org.apache.struts2.factory.ResultFactory;
 import org.apache.struts2.factory.StrutsConverterFactory;
 import org.apache.struts2.factory.UnknownHandlerFactory;
 import org.apache.struts2.factory.ValidatorFactory;
+import org.apache.struts2.forward.ForwardConfigValidator;
 import org.apache.struts2.inject.Container;
 import org.apache.struts2.inject.ContainerBuilder;
 import org.apache.struts2.inject.Context;
@@ -498,8 +499,27 @@ public class DefaultConfiguration implements Configuration {
                 Optional.ofNullable(container.getInstance(String.class, StrutsConstants.STRUTS_ACTION_CONFIG_FALLBACK_TO_EMPTY_NAMESPACE)).orElse("true")
         );
 
-        return new RuntimeConfigurationImpl(Collections.unmodifiableMap(namespaceActionConfigs),
+        RuntimeConfiguration runtime = new RuntimeConfigurationImpl(Collections.unmodifiableMap(namespaceActionConfigs),
                 Collections.unmodifiableMap(namespaceConfigs), matcher, appendNamedParameters, fallbackToEmptyNamespace);
+        validateForwardResults(runtime);
+        return runtime;
+    }
+
+    /**
+     * Fails startup on any problem with the {@code forward} results in devMode, otherwise logs each as a warning.
+     *
+     * @since 7.6.0
+     */
+    protected void validateForwardResults(RuntimeConfiguration runtime) throws ConfigurationException {
+        List<String> problems = new ForwardConfigValidator(container.getInstance(ObjectFactory.class),
+                container.getInstance(ProxyService.class), this).validate(runtime);
+        if (problems.isEmpty()) {
+            return;
+        }
+        if (Boolean.parseBoolean(container.getInstance(String.class, StrutsConstants.STRUTS_DEVMODE))) {
+            throw new ConfigurationException(String.join(System.lineSeparator(), problems));
+        }
+        problems.forEach(LOG::warn);
     }
 
     /**

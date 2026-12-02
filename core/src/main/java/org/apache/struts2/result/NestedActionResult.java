@@ -30,7 +30,6 @@ public interface NestedActionResult extends Result {
 
     /**
      * @return the proxy of the nested action, or {@code null} if it has not been created
-     * @since 7.6.0
      */
     ActionProxy getProxy();
 }

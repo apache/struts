@@ -40,6 +40,17 @@ public interface ProxyService {
     Class<?> ultimateTargetClass(Object candidate);
 
     /**
+     * Determine the user-defined class behind a proxy class, for when no instance is at hand.
+     *
+     * @param candidateClass the class to check (might be a proxy class)
+     * @return the user-defined class, or the given class if it is not a proxy class
+     * @since 7.6.0
+     */
+    default Class<?> ultimateTargetClassOf(Class<?> candidateClass) {
+        return candidateClass;
+    }
+
+    /**
      * Check whether the given object is a proxy.
      *
      * @param object the object to check

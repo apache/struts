@@ -21,10 +21,14 @@ package org.apache.struts2.interceptor;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.ServletActionContext;
+import org.apache.struts2.StrutsStatics;
 import org.apache.struts2.dispatcher.HttpParameters;
+import org.apache.struts2.result.ActionForwardResult;
 import org.apache.struts2.result.Result;
 import org.apache.struts2.util.InvocationSessionStore;
 import org.apache.struts2.util.TokenHelper;
@@ -101,6 +105,8 @@ public class TokenSessionStoreInterceptor extends TokenInterceptor {
     @Serial
     private static final long serialVersionUID = -9032347965469098195L;
 
+    private static final Logger LOG = LogManager.getLogger(TokenSessionStoreInterceptor.class);
+
     @Override
     protected String handleToken(ActionInvocation invocation) throws Exception {
         //see WW-2902: we need to use the real HttpSession here, as opposed to the map
@@ -158,13 +164,15 @@ public class TokenSessionStoreInterceptor extends TokenInterceptor {
                 ActionContext boundContext = ActionContext.getContext();
                 try {
                     if (resultContext != savedContext) {
-                        resultContext.getContextMap().put(ServletActionContext.HTTP_REQUEST, request);
-                        resultContext.getContextMap().put(ServletActionContext.HTTP_RESPONSE, response);
+                        resultContext.getContextMap().put(StrutsStatics.HTTP_REQUEST, request);
+                        resultContext.getContextMap().put(StrutsStatics.HTTP_RESPONSE, response);
                         resultContext.withPageContext(savedContext.getPageContext()).bind();
                     }
                     Result result = savedInvocation.getResult();
 
-                    if ((result != null) && (savedInvocation.getProxy().getExecuteResult())) {
+                    if (result instanceof ActionForwardResult) {
+                        LOG.debug("Forward target rendered nothing, skipping the replay of its forward result");
+                    } else if ((result != null) && (savedInvocation.getProxy().getExecuteResult())) {
                         result.execute(resultInvocation);
                     }
                 } finally {

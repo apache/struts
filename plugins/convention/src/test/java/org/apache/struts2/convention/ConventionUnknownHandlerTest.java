@@ -18,13 +18,20 @@
  */
 package org.apache.struts2.convention;
 
+import org.apache.struts2.ActionContext;
 import org.apache.struts2.config.Configuration;
 import org.apache.struts2.config.RuntimeConfiguration;
 import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.entities.PackageConfig;
+import org.apache.struts2.config.entities.ResultConfig;
 import org.apache.struts2.config.entities.ResultTypeConfig;
 import org.apache.struts2.convention.actions.NoAnnotationAction;
+import org.apache.struts2.convention.forwardtarget.OptedAction;
+import org.apache.struts2.ObjectFactory;
 import org.apache.struts2.inject.Container;
+import org.apache.struts2.ognl.StrutsProxyCacheFactory;
+import org.apache.struts2.util.ProxyService;
+import org.apache.struts2.util.StrutsProxyService;
 import junit.framework.TestCase;
 import org.apache.struts2.result.ServletDispatcherResult;
 
@@ -36,6 +43,10 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import org.easymock.Capture;
+import org.easymock.IAnswer;
+import org.springframework.aop.framework.ProxyFactory;
 
 import static org.easymock.EasyMock.*;
 
@@ -183,6 +194,91 @@ public class ConventionUnknownHandlerTest extends TestCase {
         assertEquals("/WEB-INF/scoped/admin/", handler.determinePath(null, parent, "/admin"));
     }
 
+    public void testImplicitTransferToOptedInActionIsForward() throws Exception {
+        ActionConfig target = new ActionConfig.Builder("pkg", "foo-bar", "").forwardTarget().build();
+        Capture<ResultConfig> built = implicitTransfer(target, true);
+
+        assertEquals("forward-class", built.getValue().getClassName());
+        assertEquals("foo-bar", built.getValue().getParams().get("actionName"));
+    }
+
+    public void testImplicitTransferToAnnotatedActionIsForward() throws Exception {
+        ActionConfig target = new ActionConfig.Builder("pkg", "foo-bar", OptedAction.class.getName()).build();
+        Capture<ResultConfig> built = implicitTransfer(target, true);
+
+        assertEquals("forward-class", built.getValue().getClassName());
+        assertEquals("foo-bar", built.getValue().getParams().get("actionName"));
+    }
+
+    public void testImplicitTransferToProxiedAnnotatedActionIsForward() throws Exception {
+        ActionConfig target = new ActionConfig.Builder("pkg", "foo-bar", OptedAction.class.getName()).build();
+        Capture<ResultConfig> built = implicitTransfer(target, true, () -> cglibProxyClassOf(OptedAction.class));
+
+        assertEquals("forward-class", built.getValue().getClassName());
+    }
+
+    public void testImplicitTransferFallsBackToFlagWhenClassLookupFails() throws Exception {
+        ActionConfig target = new ActionConfig.Builder("pkg", "foo-bar", OptedAction.class.getName()).forwardTarget().build();
+        Capture<ResultConfig> built = implicitTransfer(target, true, () -> {
+            throw new IllegalStateException("request scope is not active");
+        });
+
+        assertEquals("forward-class", built.getValue().getClassName());
+    }
+
+    public void testImplicitTransferToNotOptedActionIsChain() throws Exception {
+        ActionConfig target = new ActionConfig.Builder("pkg", "foo-bar", "").build();
+        Capture<ResultConfig> built = implicitTransfer(target, true);
+
+        assertEquals("chain-class", built.getValue().getClassName());
+        assertEquals("foo-bar", built.getValue().getParams().get("actionName"));
+    }
+
+    public void testImplicitTransferToOptedInActionChainsWhenForwardTypeNotRegistered() throws Exception {
+        ActionConfig target = new ActionConfig.Builder("pkg", "foo-bar", "").forwardTarget().build();
+        Capture<ResultConfig> built = implicitTransfer(target, false);
+
+        assertEquals("chain-class", built.getValue().getClassName());
+    }
+
+    private Capture<ResultConfig> implicitTransfer(ActionConfig target, boolean forwardTypeRegistered) throws Exception {
+        return implicitTransfer(target, forwardTypeRegistered, () -> Class.forName((String) getCurrentArguments()[0]));
+    }
+
+    private Capture<ResultConfig> implicitTransfer(ActionConfig target, boolean forwardTypeRegistered,
+                                                   IAnswer<Class> classLookup) throws Exception {
+        PackageConfig.Builder pkgBuilder = new PackageConfig.Builder("pkg").namespace("")
+                .addActionConfig("foo-bar", target)
+                .addResultTypeConfig(new ResultTypeConfig.Builder("chain", "chain-class")
+                        .defaultResultParam("actionName").build());
+        if (forwardTypeRegistered) {
+            pkgBuilder.addResultTypeConfig(new ResultTypeConfig.Builder("forward", "forward-class")
+                    .defaultResultParam("actionName").build());
+        }
+        PackageConfig pkg = pkgBuilder.build();
+
+        Capture<ResultConfig> built = newCapture();
+        ObjectFactory objectFactory = createNiceMock(ObjectFactory.class);
+        expect(objectFactory.buildResult(capture(built), anyObject())).andReturn(null);
+        expect(objectFactory.getClassInstance(anyString())).andAnswer(classLookup).anyTimes();
+        replay(objectFactory);
+
+        ConventionUnknownHandler handler = scopedHandler(recordingServletContext(new ArrayList<>()),
+                new PackageConfig.Builder(DEFAULT_PARENT).build(), pkg, objectFactory);
+        ActionConfig source = new ActionConfig.Builder("pkg", "foo", NoAnnotationAction.class.getName()).build();
+
+        handler.handleUnknownResult(ActionContext.of(new HashMap<>()), "foo", source, "bar");
+
+        verify(objectFactory);
+        return built;
+    }
+
+    private static Class<?> cglibProxyClassOf(Class<?> targetClass) throws Exception {
+        ProxyFactory proxyFactory = new ProxyFactory(targetClass.getDeclaredConstructor().newInstance());
+        proxyFactory.setProxyTargetClass(true);
+        return proxyFactory.getProxy().getClass();
+    }
+
     private ServletContext recordingServletContext(List<String> requested) throws Exception {
         ServletContext servletContext = createNiceMock(ServletContext.class);
         expect(servletContext.getResource(anyString())).andAnswer(() -> {
@@ -202,6 +298,11 @@ public class ConventionUnknownHandlerTest extends TestCase {
 
     private ConventionUnknownHandler scopedHandler(ServletContext servletContext, PackageConfig defaultParent,
                                                    PackageConfig actionPackage) {
+        return scopedHandler(servletContext, defaultParent, actionPackage, null);
+    }
+
+    private ConventionUnknownHandler scopedHandler(ServletContext servletContext, PackageConfig defaultParent,
+                                                   PackageConfig actionPackage, ObjectFactory objectFactory) {
         Configuration configuration = createNiceMock(Configuration.class);
         expect(configuration.getPackageConfig(DEFAULT_PARENT)).andStubReturn(defaultParent);
         if (actionPackage != null) {
@@ -215,10 +316,12 @@ public class ConventionUnknownHandlerTest extends TestCase {
         Container container = createNiceMock(Container.class);
         expect(container.getInstance(String.class, ConventionConstants.CONVENTION_CONVENTIONS_SERVICE)).andStubReturn("test");
         expect(container.getInstance(ConventionsService.class, "test")).andStubReturn(service);
+        expect(container.getInstance(ProxyService.class))
+                .andStubReturn(new StrutsProxyService(new StrutsProxyCacheFactory<>("1000", "basic")));
 
         replay(configuration, runtime, container);
 
-        return new ConventionUnknownHandler(configuration, null, servletContext, container, DEFAULT_PARENT,
+        return new ConventionUnknownHandler(configuration, objectFactory, servletContext, container, DEFAULT_PARENT,
                 "false", "-");
     }
 

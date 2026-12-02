@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *  http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+-->
+<!DOCTYPE struts PUBLIC
+    "-//Apache Software Foundation//DTD Struts Configuration 7.6//EN"
+    "https://struts.apache.org/dtds/struts-7.6.dtd">
+<struts>
+    <package name="forward-test" namespace="/forward" extends="struts-default">
+        <result-types>
+            <result-type name="mock" class="org.apache.struts2.mock.MockResult"/>
+            <result-type name="recording" class="org.apache.struts2.result.forward.RecordingResult"/>
+        </result-types>
+
+        <interceptors>
+            <interceptor name="mappingProbe" class="org.apache.struts2.result.forward.MappingProbeInterceptor"/>
+            <interceptor name="boundContextProbe" class="org.apache.struts2.result.forward.BoundContextProbeInterceptor"/>
+            <interceptor-stack name="tokenSessionStack">
+                <interceptor-ref name="tokenSession"/>
+                <interceptor-ref name="defaultStack"/>
+            </interceptor-stack>
+        </interceptors>
+
+        <action name="source" class="org.apache.struts2.result.forward.ForwardSourceAction">
+            <result type="forward">target</result>
+        </action>
+        <action name="target" class="org.apache.struts2.result.forward.ForwardTargetAction">
+            <result type="mock"/>
+        </action>
+
+        <action name="toNotForwardable" class="org.apache.struts2.result.forward.ForwardSourceAction">
+            <result type="forward">NotForwardable</result>
+        </action>
+        <action name="NotForwardable" class="org.apache.struts2.result.forward.NotForwardableAction">
+            <result type="mock"/>
+        </action>
+
+        <action name="LoopA" class="org.apache.struts2.result.forward.LoopAAction">
+            <result type="forward">LoopB</result>
+        </action>
+        <action name="LoopB" class="org.apache.struts2.result.forward.LoopBAction">
+            <result type="forward">LoopA</result>
+        </action>
+
+        <action name="Proxied" class="org.apache.struts2.result.forward.NotForwardableAction">
+            <result type="mock"/>
+        </action>
+
+        <action name="tokenForwardSource" class="org.apache.struts2.result.forward.ForwardSourceAction">
+            <interceptor-ref name="tokenSessionStack"/>
+            <result type="forward">recordedTarget</result>
+        </action>
+        <action name="recordedTarget" class="org.apache.struts2.result.forward.ForwardTargetAction">
+            <result type="recording"/>
+        </action>
+
+        <action name="tokenForwardSourceProbed" class="org.apache.struts2.result.forward.ForwardSourceAction">
+            <interceptor-ref name="boundContextProbe"/>
+            <interceptor-ref name="tokenSessionStack"/>
+            <result type="forward">recordedTarget</result>
+        </action>
+
+        <action name="tokenChainSource" class="org.apache.struts2.result.forward.ForwardSourceAction">
+            <interceptor-ref name="tokenSessionStack"/>
+            <result type="chain">chainedTarget</result>
+        </action>
+        <action name="chainedTarget" class="org.apache.struts2.result.forward.NotForwardableAction">
+            <result type="recording"/>
+        </action>
+
+        <action name="toMappingAwareTarget" class="org.apache.struts2.result.forward.ForwardSourceAction">
+            <result type="forward">mappingAwareTarget</result>
+        </action>
+        <action name="mappingAwareTarget" class="org.apache.struts2.result.forward.ForwardTargetAction">
+            <interceptor-ref name="mappingProbe"/>
+            <interceptor-ref name="defaultStack"/>
+            <result type="mock"/>
+        </action>
+    </package>
+</struts>

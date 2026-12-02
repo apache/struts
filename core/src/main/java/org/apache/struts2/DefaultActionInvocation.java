@@ -37,6 +37,7 @@ import org.apache.struts2.interceptor.PreResultListener;
 import org.apache.struts2.interceptor.WithLazyParams;
 import org.apache.struts2.ognl.OgnlUtil;
 import org.apache.struts2.result.ActionChainResult;
+import org.apache.struts2.result.NestedActionResult;
 import org.apache.struts2.result.Result;
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.util.ValueStackFactory;
@@ -143,8 +144,9 @@ public class DefaultActionInvocation implements ActionInvocation {
     }
 
     /**
-     * If the DefaultActionInvocation has been executed before and the Result is an instance of ActionChainResult, this method
-     * will walk down the chain of ActionChainResults until it finds a non-chain result, which will be returned. If the
+     * If the DefaultActionInvocation has been executed before and the Result is a {@link NestedActionResult}, such as
+     * {@link ActionChainResult}, this method will walk down the nested results until it finds one that does not run
+     * another action, which will be returned. If the
      * DefaultActionInvocation's result has not been executed before, the Result instance will be created and populated with
      * the result params.
      *
@@ -155,24 +157,38 @@ public class DefaultActionInvocation implements ActionInvocation {
     public Result getResult() throws Exception {
         Result returnResult = result;
 
-        // If we've chained to other Actions, we need to find the last result
-        while (returnResult instanceof ActionChainResult) {
-            ActionProxy aProxy = ((ActionChainResult) returnResult).getProxy();
-
-            if (aProxy != null) {
-                Result proxyResult = aProxy.getInvocation().getResult();
-
-                if ((proxyResult != null) && (aProxy.getExecuteResult())) {
-                    returnResult = proxyResult;
-                } else {
-                    break;
-                }
-            } else {
+        while (returnResult instanceof NestedActionResult nested) {
+            Result proxyResult = executableResultOf(nested);
+            if (proxyResult == null) {
                 break;
             }
+            returnResult = proxyResult;
         }
 
         return returnResult;
+    }
+
+    private Result executableResultOf(NestedActionResult nested) throws Exception {
+        ActionProxy aProxy = nested.getProxy();
+        if (aProxy == null) {
+            return null;
+        }
+        Result proxyResult = aProxy.getInvocation().getResult();
+        return proxyResult != null && aProxy.getExecuteResult() ? proxyResult : null;
+    }
+
+    @Override
+    public ActionInvocation getResultInvocation() throws Exception {
+        if (result instanceof NestedActionResult nested) {
+            ActionProxy nestedProxy = nested.getProxy();
+            if (nestedProxy != null && nestedProxy.getExecuteResult() && nestedProxy.getInvocation().getResult() != null) {
+                ActionInvocation inner = nestedProxy.getInvocation().getResultInvocation();
+                if (inner.getStack() != stack) {
+                    return inner;
+                }
+            }
+        }
+        return this;
     }
 
     @Override

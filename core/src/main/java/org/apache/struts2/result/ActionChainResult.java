@@ -90,7 +90,7 @@ import java.util.Set;
 *
 * @author <a href='mailto:the_mindstorm[at]evolva[dot]ro'>Alexandru Popescu</a>
 */
-public class ActionChainResult implements Result {
+public class ActionChainResult implements NestedActionResult {
 
     private static final Logger LOG = LogManager.getLogger(ActionChainResult.class);
 
@@ -177,6 +177,7 @@ public class ActionChainResult implements Result {
         this.methodName = method;
     }
 
+    @Override
     public ActionProxy getProxy() {
         return proxy;
     }

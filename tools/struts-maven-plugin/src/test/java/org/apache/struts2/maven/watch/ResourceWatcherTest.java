@@ -232,7 +232,6 @@ public class ResourceWatcherTest {
             }
         };
         FakeScanner scanner = new FakeScanner().add(before).add(after);
-        List<String> errors = new ArrayList<>();
         ResourceWatcher watcher = new ResourceWatcher(scanner, recording, List.of(), m -> { },
                 (m, e) -> errors.add(m));
 

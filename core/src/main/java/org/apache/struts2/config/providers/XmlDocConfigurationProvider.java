@@ -505,7 +505,7 @@ public abstract class XmlDocConfigurationProvider implements ConfigurationProvid
         Set<HttpMethod> httpMethods = buildHttpMethods(actionElement, location);
         List<String> extensions = buildExtensions(actionElement, location);
 
-        return new ActionConfig.Builder(packageContext.getName(), actionName, className)
+        ActionConfig.Builder builder = new ActionConfig.Builder(packageContext.getName(), actionName, className)
                 .methodName(methodName)
                 .addResultConfigs(results)
                 .addInterceptors(interceptorList)
@@ -515,8 +515,11 @@ public abstract class XmlDocConfigurationProvider implements ConfigurationProvid
                 .addAllowedMethod(allowedMethods)
                 .addHttpMethods(httpMethods)
                 .extensions(extensions)
-                .location(location)
-                .build();
+                .location(location);
+        if ("true".equals(actionElement.getAttribute("forward-target"))) {
+            builder.forwardTarget();
+        }
+        return builder.build();
     }
 
     /**

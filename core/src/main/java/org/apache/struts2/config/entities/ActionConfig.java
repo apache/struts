@@ -70,6 +70,7 @@ public class ActionConfig extends Located implements Serializable {
     protected AllowedMethods allowedMethods;
     private Set<HttpMethod> httpMethods;
     private List<String> extensions = List.of();
+    private boolean forwardTarget;
 
     protected ActionConfig(String packageName, String name, String className) {
         this.packageName = packageName;
@@ -100,6 +101,7 @@ public class ActionConfig extends Located implements Serializable {
         this.httpMethods = EnumSet.noneOf(HttpMethod.class);
         this.httpMethods.addAll(orig.httpMethods);
         this.extensions = orig.extensions;
+        this.forwardTarget = orig.forwardTarget;
         this.location = orig.location;
         this.strictMethodInvocation = orig.strictMethodInvocation;
     }
@@ -138,6 +140,14 @@ public class ActionConfig extends Located implements Serializable {
      */
     public List<String> getExtensions() {
         return extensions;
+    }
+
+    /**
+     * @return true when the action opted in as a target of the {@code forward} result
+     * @since 7.6.0
+     */
+    public boolean isForwardTarget() {
+        return forwardTarget;
     }
 
     /**
@@ -214,6 +224,10 @@ public class ActionConfig extends Located implements Serializable {
             return false;
         }
 
+        if (forwardTarget != actionConfig.forwardTarget) {
+            return false;
+        }
+
         return extensions.equals(actionConfig.extensions);
     }
 
@@ -231,6 +245,7 @@ public class ActionConfig extends Located implements Serializable {
         result = 31 * result + (allowedMethods != null ? allowedMethods.hashCode() : 0);
         result = 31 * result + (httpMethods != null ? httpMethods.hashCode() : 0);
         result = 31 * result + extensions.hashCode();
+        result = 31 * result + (forwardTarget ? 1 : 0);
         return result;
     }
 
@@ -251,6 +266,9 @@ public class ActionConfig extends Located implements Serializable {
         }
         if (!extensions.isEmpty()) {
             sb.append(" - extensions ").append(extensions);
+        }
+        if (forwardTarget) {
+            sb.append(" - forward target");
         }
         sb.append("}");
         return sb.toString();
@@ -391,6 +409,16 @@ public class ActionConfig extends Located implements Serializable {
          */
         public Builder extensions(List<String> extensions) {
             target.extensions = extensions != null ? List.copyOf(extensions) : List.of();
+            return this;
+        }
+
+        /**
+         * Marks the action as a target of the {@code forward} result.
+         *
+         * @since 7.6.0
+         */
+        public Builder forwardTarget() {
+            target.forwardTarget = true;
             return this;
         }
 

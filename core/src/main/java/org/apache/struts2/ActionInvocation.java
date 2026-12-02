@@ -21,6 +21,7 @@ package org.apache.struts2;
 import org.apache.struts2.action.Action;
 import org.apache.struts2.interceptor.PreResultListener;
 import org.apache.struts2.result.ActionChainResult;
+import org.apache.struts2.result.NestedActionResult;
 import org.apache.struts2.result.Result;
 import org.apache.struts2.util.ValueStack;
 
@@ -66,8 +67,9 @@ public interface ActionInvocation {
     ActionProxy getProxy();
 
     /**
-     * If the ActionInvocation has been executed before and the Result is an instance of {@link ActionChainResult}, this method
-     * will walk down the chain of <code>ActionChainResult</code>s until it finds a non-chain result, which will be returned. If the
+     * If the ActionInvocation has been executed before and the Result is a {@link NestedActionResult}, such as
+     * {@link ActionChainResult} or {@link org.apache.struts2.result.ActionForwardResult}, this method will walk down the
+     * nested results until it finds one that does not run another action, which will be returned. If the
      * ActionInvocation's result has not been executed before, the Result instance will be created and populated with
      * the result params.
      *
@@ -75,6 +77,19 @@ public interface ActionInvocation {
      * @throws Exception can be thrown.
      */
     Result getResult() throws Exception;
+
+    /**
+     * Gets the invocation whose value stack the result returned by {@link #getResult()} renders against: this one,
+     * unless that result belongs to a nested action that runs on its own value stack, such as the target of
+     * {@link org.apache.struts2.result.ActionForwardResult}.
+     *
+     * @return the invocation to execute the result returned by {@link #getResult()} with
+     * @throws Exception can be thrown.
+     * @since 7.6.0
+     */
+    default ActionInvocation getResultInvocation() throws Exception {
+        return this;
+    }
 
     /**
      * Gets the result code returned from this ActionInvocation.

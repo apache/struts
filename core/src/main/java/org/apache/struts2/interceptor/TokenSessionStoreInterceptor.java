@@ -146,17 +146,29 @@ public class TokenSessionStoreInterceptor extends TokenInterceptor {
             ActionInvocation savedInvocation = InvocationSessionStore.loadInvocation(sessionTokenName, token);
 
             if (savedInvocation != null) {
-                // set the savedInvocation's valuestack to the request scope
-                ValueStack stack = savedInvocation.getStack();
+                ActionInvocation resultInvocation = savedInvocation.getResultInvocation();
+                // set the valuestack the saved result renders against to the request scope
+                ValueStack stack = resultInvocation.getStack();
                 request.setAttribute(ServletActionContext.STRUTS_VALUESTACK_KEY, stack);
 
                 ActionContext savedContext = savedInvocation.getInvocationContext();
                 savedContext.getContextMap().put(ServletActionContext.HTTP_REQUEST, request);
                 savedContext.getContextMap().put(ServletActionContext.HTTP_RESPONSE, response);
-                Result result = savedInvocation.getResult();
+                ActionContext resultContext = resultInvocation.getInvocationContext();
+                ActionContext boundContext = ActionContext.getContext();
+                try {
+                    if (resultContext != savedContext) {
+                        resultContext.getContextMap().put(ServletActionContext.HTTP_REQUEST, request);
+                        resultContext.getContextMap().put(ServletActionContext.HTTP_RESPONSE, response);
+                        resultContext.withPageContext(savedContext.getPageContext()).bind();
+                    }
+                    Result result = savedInvocation.getResult();
 
-                if ((result != null) && (savedInvocation.getProxy().getExecuteResult())) {
-                    result.execute(savedInvocation);
+                    if ((result != null) && (savedInvocation.getProxy().getExecuteResult())) {
+                        result.execute(resultInvocation);
+                    }
+                } finally {
+                    ActionContext.bind(boundContext);
                 }
 
                 // turn off execution of this invocations result

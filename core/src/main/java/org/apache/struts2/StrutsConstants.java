@@ -841,6 +841,14 @@ public final class StrutsConstants {
     public static final String STRUTS_CHAINING_COPY_FIELD_ERRORS = "struts.chaining.copyFieldErrors";
     public static final String STRUTS_CHAINING_COPY_MESSAGES = "struts.chaining.copyMessages";
     public static final String STRUTS_CHAINING_REQUIRE_ANNOTATIONS = "struts.chaining.requireAnnotations";
+
+    /**
+     * Maximum number of nested {@code forward} results in one request.
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_FORWARD_MAX_DEPTH = "struts.forward.maxDepth";
+
     public static final String STRUTS_OBJECT_FACTORY_CLASSLOADER = "struts.objectFactory.classloader";
 
     /**

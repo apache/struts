@@ -44,7 +44,9 @@ import org.apache.struts2.util.TextParseUtil;
 
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -131,19 +133,20 @@ public class ConventionUnknownHandler implements UnknownHandler {
         }
 
         Map<String, ResultTypeConfig> resultsByExtension = conventionsService.getResultTypesByExtension(parentPackage);
-        String pathPrefix = determinePath(null, parentPackage, namespace);
+        String resultLocation = determineResultLocation(null, parentPackage);
+        String pathPrefix = appendNamespace(resultLocation, namespace);
         ActionConfig actionConfig = null;
 
         // Try /idx/action.jsp if actionName is not empty, otherwise it will just be /.jsp
         if (!actionName.equals("")) {
-            Resource resource = findResource(resultsByExtension, pathPrefix, actionName);
+            Resource resource = findResource(resultLocation, resultsByExtension, pathPrefix, actionName);
             if (resource != null) {
                 actionConfig = buildActionConfig(resource.path, resultsByExtension.get(resource.ext));
             }
         }
 
         if (actionConfig == null) {
-            Resource resource = findResource(resultsByExtension, pathPrefix, actionName, "/index");
+            Resource resource = findResource(resultLocation, resultsByExtension, pathPrefix, actionName, "/index");
 
             // If the URL is /foo and there is an action we can redirect to, send the redirect to /foo/.
             // However, if that action is not in the same namespace, it is the default, so I'm not going
@@ -194,8 +197,32 @@ public class ConventionUnknownHandler implements UnknownHandler {
      * @return The resource path or null.
      */
     protected Resource findResource(Map<String, ResultTypeConfig> resultsByExtension, String... parts) {
+        return findResource(null, resultsByExtension, parts);
+    }
+
+    /**
+     * Finds a resource using the given path parts and all of the extensions in the map, considering only
+     * paths that stay inside the given result location once their {@code .} and {@code ..} segments are
+     * resolved.
+     *
+     * @param resultLocation     The configured result location the resource must be inside of, or {@code null}
+     *                           to skip that check.
+     * @param resultsByExtension Map of extension to result type config objects.
+     * @param parts              The parts of the resource.
+     * @return The resource path or null.
+     */
+    protected Resource findResource(String resultLocation, Map<String, ResultTypeConfig> resultsByExtension,
+                                    String... parts) {
         for (String ext : resultsByExtension.keySet()) {
             String canonicalPath = canonicalize(string(parts) + "." + ext);
+            if (resultLocation != null) {
+                canonicalPath = resolveInsideResultLocation(canonicalPath, resultLocation);
+                if (canonicalPath == null) {
+                    LOG.debug("Skipping resource lookup for [{}]: it resolves outside of the result location [{}]",
+                            string(parts), resultLocation);
+                    continue;
+                }
+            }
             LOG.trace("Checking for {}", canonicalPath);
 
             try {
@@ -216,6 +243,63 @@ public class ConventionUnknownHandler implements UnknownHandler {
         }
 
         return path.replaceAll("/+", "/");
+    }
+
+    /**
+     * Resolves repeated slashes and {@code .} and {@code ..} segments in a path built by this handler and
+     * returns the result only if it is still inside the result location.
+     *
+     * @param path           The path to resolve.
+     * @param resultLocation The configured result location, such as {@code /WEB-INF/content/}.
+     * @return The resolved path, or {@code null} if the path is {@code null}, contains a backslash, climbs above
+     * the root, or resolves to a location outside of {@code resultLocation}.
+     */
+    protected String resolveInsideResultLocation(String path, String resultLocation) {
+        String resolvedPath = resolveDotSegments(path);
+        String resolvedLocation = resolveDotSegments(resultLocation);
+        if (resolvedPath == null || resolvedLocation == null) {
+            return null;
+        }
+        if (!resolvedLocation.endsWith("/")) {
+            resolvedLocation += "/";
+        }
+        return resolvedPath.startsWith(resolvedLocation) ? resolvedPath : null;
+    }
+
+    /**
+     * Collapses repeated slashes and resolves {@code .} and {@code ..} segments, keeping a leading and a
+     * trailing slash if present.
+     *
+     * @return the resolved path, or {@code null} if the path is {@code null}, contains a backslash or has a
+     * {@code ..} segment that would climb above its root
+     */
+    static String resolveDotSegments(String path) {
+        if (path == null || path.indexOf('\\') >= 0) {
+            return null;
+        }
+        Deque<String> segments = new ArrayDeque<>();
+        for (String segment : path.split("/")) {
+            if (segment.isEmpty() || ".".equals(segment)) {
+                continue;
+            }
+            if ("..".equals(segment)) {
+                if (segments.isEmpty()) {
+                    return null;
+                }
+                segments.removeLast();
+            } else {
+                segments.addLast(segment);
+            }
+        }
+        StringBuilder resolved = new StringBuilder();
+        if (path.startsWith("/")) {
+            resolved.append('/');
+        }
+        resolved.append(String.join("/", segments));
+        if (!segments.isEmpty() && (path.endsWith("/") || path.endsWith("/.") || path.endsWith("/.."))) {
+            resolved.append('/');
+        }
+        return resolved.toString();
     }
 
     protected ActionConfig buildActionConfig(String path, ResultTypeConfig resultTypeConfig) {
@@ -239,7 +323,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
                 build();
     }
 
-    private Result scanResultsByExtension(String ns, String actionName, String pathPrefix,
+    private Result scanResultsByExtension(String ns, String actionName, String resultLocation, String pathPrefix,
                                           String resultCode, ActionContext actionContext) {
         Map<String, ResultTypeConfig> resultsByExtension = conventionsService.getResultTypesByExtension(parentPackage);
         Result result = null;
@@ -252,20 +336,20 @@ public class ConventionUnknownHandler implements UnknownHandler {
             }
 
             String path = string(pathPrefix, actionName, nameSeparator, resultCode, ".", ext);
-            result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
+            result = findResultInside(resultLocation, path, resultCode, ext, actionContext, resultsByExtension);
             if (result != null) {
                 break;
             }
 
             path = string(pathPrefix, actionName, ".", ext);
-            result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
+            result = findResultInside(resultLocation, path, resultCode, ext, actionContext, resultsByExtension);
             if (result != null) {
                 break;
             }
 
             // Issue #6 - Scan for result-code as page name
             path = string(pathPrefix, resultCode, ".", ext);
-            result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
+            result = findResultInside(resultLocation, path, resultCode, ext, actionContext, resultsByExtension);
             if (result != null) {
                 break;
             }
@@ -279,9 +363,10 @@ public class ConventionUnknownHandler implements UnknownHandler {
 
         PackageConfig pkg = configuration.getPackageConfig(actionConfig.getPackageName());
         String ns = pkg.getNamespace();
-        String pathPrefix = determinePath(actionConfig, pkg, ns);
+        String resultLocation = determineResultLocation(actionConfig, pkg);
+        String pathPrefix = appendNamespace(resultLocation, ns);
 
-        Result result = scanResultsByExtension(ns, actionName, pathPrefix, resultCode, actionContext);
+        Result result = scanResultsByExtension(ns, actionName, resultLocation, pathPrefix, resultCode, actionContext);
 
         if (result == null) {
             // Try /idx/action/index.jsp
@@ -293,13 +378,13 @@ public class ConventionUnknownHandler implements UnknownHandler {
                 }
 
                 String path = string(pathPrefix, actionName, "/index", nameSeparator, resultCode, ".", ext);
-                result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
+                result = findResultInside(resultLocation, path, resultCode, ext, actionContext, resultsByExtension);
                 if (result != null) {
                     break;
                 }
 
                 path = string(pathPrefix, actionName, "/index.", ext);
-                result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
+                result = findResultInside(resultLocation, path, resultCode, ext, actionContext, resultsByExtension);
                 if (result != null) {
                     break;
                 }
@@ -320,6 +405,20 @@ public class ConventionUnknownHandler implements UnknownHandler {
         }
 
         return result;
+    }
+
+    /**
+     * Resolves the path built for a result lookup and looks it up only if it stays inside the result location.
+     */
+    private Result findResultInside(String resultLocation, String path, String resultCode, String ext,
+                                    ActionContext actionContext, Map<String, ResultTypeConfig> resultsByExtension) {
+        String resolvedPath = resolveInsideResultLocation(path, resultLocation);
+        if (resolvedPath == null) {
+            LOG.debug("Skipping result lookup for [{}]: it resolves outside of the result location [{}]",
+                    path, resultLocation);
+            return null;
+        }
+        return findResult(resolvedPath, resultCode, ext, actionContext, resultsByExtension);
     }
 
     protected Result findResult(String path, String resultCode, String ext, ActionContext actionContext,
@@ -385,12 +484,27 @@ public class ConventionUnknownHandler implements UnknownHandler {
      * @return The path prefix and never null.
      */
     protected String determinePath(ActionConfig actionConfig, PackageConfig packageConfig, String namespace) {
+        return appendNamespace(determineResultLocation(actionConfig, packageConfig), namespace);
+    }
+
+    /**
+     * Determines the base result location (for example {@code /WEB-INF/content/}) that views are looked up in,
+     * always ending with a slash.
+     *
+     * @param actionConfig  (Optional) The action config, which may carry its own result location.
+     * @param packageConfig The package whose scoped result path applies.
+     * @return The result location and never null.
+     */
+    protected String determineResultLocation(ActionConfig actionConfig, PackageConfig packageConfig) {
         String finalPrefix = conventionsService.determineResultPath(actionConfig, packageConfig);
 
         if (!finalPrefix.endsWith("/")) {
             finalPrefix += "/";
         }
+        return finalPrefix;
+    }
 
+    private static String appendNamespace(String finalPrefix, String namespace) {
         if (StringUtils.equals(namespace,"/" )) {
             namespace = "";
         }

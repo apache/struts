@@ -22,7 +22,7 @@
 <input type="hidden"<#rt/>
  name="${(attributes.name!"")}"<#rt/>
 <#if attributes.nameValue??>
- value="<@s.property value="attributes.nameValue"/>"<#rt/>
+ value="${attributes.nameValue}"<#rt/>
 </#if>
 <#if attributes.id?has_content>
  id="${attributes.id}"<#rt/>

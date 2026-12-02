@@ -72,10 +72,16 @@ public final class EscapeConfig {            // immutable, accessors only
 public class StrutsTagEscaper implements TagEscaper { ... }   // default
 ```
 
-`StrutsTagEscaper` exposes each step as a `protected` hook (`escapeHtml`, `escapeJavaScript`,
-`escapeXml`, `escapeCsv`), so an application that only wants different HTML handling (e.g. a
-jsoup safelist) extends it and overrides one method, keeping the default ordering and the
-XML-supersedes-HTML rule.
+`StrutsTagEscaper` exposes each step as a `protected` hook taking the `EscapeConfig` and the value
+(`escapeHtml(EscapeConfig, String)`, `escapeJavaScript`, `escapeXml`, `escapeCsv`), so an
+application that only wants different HTML handling (e.g. a jsoup safelist per `TagOrigin`)
+extends it and overrides one method, keeping the default ordering and the XML-supersedes-HTML
+rule. The hooks take the whole config, not only the origin, so later additions (WW-5876) reach
+subclasses without another signature change.
+
+The theme templates render form-field values with FreeMarker's HTML auto-escaping
+(`${attributes.nameValue}`), never through `<@s.property>`, so a replacement escaper — which
+may sanitise rather than escape — cannot alter values the framework writes into form fields.
 
 `EscapeConfig` exposes no public four-boolean constructor, so a later ordered chain can be
 added without breaking custom escapers.

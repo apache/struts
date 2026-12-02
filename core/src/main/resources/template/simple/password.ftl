@@ -27,7 +27,7 @@
  maxlength="${attributes.maxlength}"<#rt/>
 </#if>
 <#if attributes.nameValue?? && attributes.showPassword!false>
- value="<@s.property value="attributes.nameValue"/>"<#rt/>
+ value="${attributes.nameValue}"<#rt/>
 </#if>
 <#if attributes.disabled!false>
  disabled="disabled"<#rt/>

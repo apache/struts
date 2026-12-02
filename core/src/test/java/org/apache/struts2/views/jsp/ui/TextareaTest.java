@@ -23,10 +23,25 @@ import java.util.Map;
 import org.apache.struts2.TestAction;
 import org.apache.struts2.views.jsp.AbstractUITagTest;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 
 /**
  */
 public class TextareaTest extends AbstractUITagTest {
+
+    public void testValueIsEscapedByTemplateAutoEscaping() throws Exception {
+        ((TestAction) action).setFoo("it's <b>");
+
+        TextareaTag tag = new TextareaTag();
+        tag.setPageContext(pageContext);
+        tag.setName("myname");
+        tag.setValue("%{foo}");
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertThat(writer.toString()).contains(">it&#39;s &lt;b&gt;</textarea>");
+    }
 
     public void testSimple() throws Exception {
         TestAction testAction = (TestAction) action;

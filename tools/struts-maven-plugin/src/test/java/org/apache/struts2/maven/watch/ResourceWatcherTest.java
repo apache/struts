@@ -228,15 +228,19 @@ public class ResourceWatcherTest {
 
             @Override
             public void delete(SourceFile file) {
+                throw new UnsupportedOperationException();
             }
         };
         FakeScanner scanner = new FakeScanner().add(before).add(after);
-        ResourceWatcher watcher = new ResourceWatcher(scanner, recording, List.of(), m -> { }, (m, e) -> { });
+        List<String> errors = new ArrayList<>();
+        ResourceWatcher watcher = new ResourceWatcher(scanner, recording, List.of(), m -> { },
+                (m, e) -> errors.add(m));
 
         watcher.start();
         watcher.pollOnce();
         watcher.pollOnce();
 
         assertThat(targets).containsExactly("t0", "t1", "t2", "t3", "t4", "t5");
+        assertThat(errors).isEmpty();
     }
 }

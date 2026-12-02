@@ -79,8 +79,12 @@ public class WatchMojo extends AbstractMojo {
     @Parameter(defaultValue = "${session}", readonly = true, required = true)
     MavenSession session;
 
+    private final MavenResourcesFiltering resourcesFiltering;
+
     @Inject
-    MavenResourcesFiltering resourcesFiltering;
+    public WatchMojo(MavenResourcesFiltering resourcesFiltering) {
+        this.resourcesFiltering = resourcesFiltering;
+    }
 
     @Override
     public void execute() throws MojoFailureException {
@@ -107,17 +111,17 @@ public class WatchMojo extends AbstractMojo {
             getLog().info("struts:watch is already watching " + outputDirectory + " in this JVM; not starting another");
             return;
         }
+        boolean started = false;
         try {
             ResourceWatcher watcher = prepareWatcher(outputDirectory);
             Duration interval = Duration.ofMillis(pollInterval);
-            Runnable task = backgroundTask(() -> watcher.run(interval, () -> true), outputDirectory,
-                    (message, e) -> getLog().error(message, e));
-            Thread thread = new Thread(task, "struts-watch");
-            thread.setDaemon(true);
-            thread.start();
-        } catch (RuntimeException | Error e) {
-            releaseBackgroundWatcher(outputDirectory);
-            throw e;
+            backgroundThread(() -> watcher.run(interval, () -> true), outputDirectory,
+                    (message, e) -> getLog().error(message, e)).start();
+            started = true;
+        } finally {
+            if (!started) {
+                releaseBackgroundWatcher(outputDirectory);
+            }
         }
         getLog().info("Watching " + project.getResources().size() + " resource root(s) in the background");
     }
@@ -165,16 +169,18 @@ public class WatchMojo extends AbstractMojo {
         return outputDirectory.toAbsolutePath().normalize();
     }
 
-    static Runnable backgroundTask(Runnable work, Path outputDirectory, BiConsumer<String, Throwable> error) {
-        return () -> {
+    static Thread backgroundThread(Runnable work, Path outputDirectory, BiConsumer<String, Throwable> error) {
+        Thread thread = new Thread(() -> {
             try {
                 work.run();
-            } catch (Throwable e) {
-                error.accept("struts:watch background watcher for " + outputDirectory + " stopped", e);
             } finally {
                 releaseBackgroundWatcher(outputDirectory);
             }
-        };
+        }, "struts-watch");
+        thread.setDaemon(true);
+        thread.setUncaughtExceptionHandler((t, e) ->
+                error.accept("struts:watch background watcher for " + outputDirectory + " stopped", e));
+        return thread;
     }
 
     boolean shouldRun() {

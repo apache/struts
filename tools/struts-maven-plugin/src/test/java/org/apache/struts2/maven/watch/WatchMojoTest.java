@@ -19,9 +19,12 @@
 package org.apache.struts2.maven.watch;
 
 import org.apache.maven.execution.MavenSession;
+import org.apache.maven.model.Resource;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugin.logging.Log;
 import org.apache.maven.project.MavenProject;
+import org.apache.maven.shared.filtering.MavenResourcesExecution;
+import org.apache.maven.shared.filtering.MavenResourcesFiltering;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -34,10 +37,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -50,7 +55,7 @@ public class WatchMojoTest {
 
     @Test
     public void backgroundWithoutEnabledDoesNotRun() {
-        WatchMojo mojo = new WatchMojo();
+        WatchMojo mojo = new WatchMojo(null);
         mojo.background = true;
         mojo.enabled = false;
         assertThat(mojo.shouldRun()).isFalse();
@@ -58,7 +63,7 @@ public class WatchMojoTest {
 
     @Test
     public void backgroundWithEnabledRuns() {
-        WatchMojo mojo = new WatchMojo();
+        WatchMojo mojo = new WatchMojo(null);
         mojo.background = true;
         mojo.enabled = true;
         assertThat(mojo.shouldRun()).isTrue();
@@ -66,7 +71,7 @@ public class WatchMojoTest {
 
     @Test
     public void blockingAlwaysRuns() {
-        WatchMojo mojo = new WatchMojo();
+        WatchMojo mojo = new WatchMojo(null);
         mojo.background = false;
         mojo.enabled = false;
         assertThat(mojo.shouldRun()).isTrue();
@@ -74,7 +79,7 @@ public class WatchMojoTest {
 
     @Test
     public void multiModuleSessionFailsWithGuidance() {
-        WatchMojo mojo = new WatchMojo();
+        WatchMojo mojo = new WatchMojo(null);
         MavenSession session = mock(MavenSession.class);
         when(session.getProjects()).thenReturn(List.of(new MavenProject(), new MavenProject()));
         mojo.session = session;
@@ -105,6 +110,7 @@ public class WatchMojoTest {
             }
 
             public void delete(SourceFile file) {
+                throw new UnsupportedOperationException();
             }
         };
 
@@ -134,6 +140,7 @@ public class WatchMojoTest {
             }
 
             public void delete(SourceFile file) {
+                throw new UnsupportedOperationException();
             }
         };
 
@@ -165,7 +172,7 @@ public class WatchMojoTest {
     @Test
     public void boundExecutionReturnsWhenAWatcherAlreadyRunsForTheOutputDirectory() throws Exception {
         Path out = temp.newFolder("running").toPath();
-        WatchMojo mojo = new WatchMojo();
+        WatchMojo mojo = new WatchMojo(null);
         mojo.background = true;
         mojo.enabled = true;
         MavenSession session = mock(MavenSession.class);
@@ -188,17 +195,53 @@ public class WatchMojoTest {
         verify(log, never()).warn(any(CharSequence.class));
     }
 
+    @Test(timeout = 10000)
+    public void blockingRunPushesStaleResourcesAndStopsAtTimeout() throws Exception {
+        Path basedir = temp.newFolder("app").toPath();
+        Path resources = Files.createDirectories(basedir.resolve("src/main/resources"));
+        Files.writeString(resources.resolve("struts.xml"), "<struts/>");
+        MavenProject project = new MavenProject();
+        project.setFile(basedir.resolve("pom.xml").toFile());
+        project.getBuild().setOutputDirectory(basedir.resolve("target/classes").toString());
+        Resource resource = new Resource();
+        resource.setDirectory("src/main/resources");
+        project.addResource(resource);
+        MavenSession session = mock(MavenSession.class);
+        when(session.getProjects()).thenReturn(List.of(project));
+        MavenResourcesFiltering filtering = mock(MavenResourcesFiltering.class);
+        WatchMojo mojo = new WatchMojo(filtering);
+        mojo.project = project;
+        mojo.session = session;
+        mojo.pollInterval = 50;
+        mojo.timeout = 1;
+        Log log = mock(Log.class);
+        mojo.setLog(log);
+
+        mojo.execute();
+
+        verify(filtering).filterResources(any(MavenResourcesExecution.class));
+        ArgumentCaptor<CharSequence> info = ArgumentCaptor.forClass(CharSequence.class);
+        verify(log, atLeastOnce()).info(info.capture());
+        assertThat(info.getAllValues()).map(CharSequence::toString).containsExactly(
+                "pushed struts.xml -> " + Path.of("target", "classes", "struts.xml"),
+                "Watching 1 resource root(s); press Ctrl+C to stop");
+    }
+
     @Test
-    public void backgroundTaskReportsEscapingThrowableAndReleasesItsClaim() throws Exception {
+    public void backgroundThreadReportsEscapingThrowableAndReleasesItsClaim() throws Exception {
         Path out = temp.newFolder("dying").toPath();
-        List<Throwable> reported = new ArrayList<>();
+        List<Throwable> reported = new CopyOnWriteArrayList<>();
         Error failure = new LinkageError("boom");
         WatchMojo.claimBackgroundWatcher(out);
 
-        WatchMojo.backgroundTask(() -> {
+        Thread thread = WatchMojo.backgroundThread(() -> {
             throw failure;
-        }, out, (message, e) -> reported.add(e)).run();
+        }, out, (message, e) -> reported.add(e));
+        thread.start();
+        thread.join(5000);
 
+        assertThat(thread.isDaemon()).isTrue();
+        assertThat(thread.getName()).isEqualTo("struts-watch");
         assertThat(reported).containsExactly(failure);
         try {
             assertThat(WatchMojo.claimBackgroundWatcher(out)).isTrue();

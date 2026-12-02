@@ -85,6 +85,41 @@
             <result type="recording"/>
         </action>
 
+        <action name="handoffSource" class="org.apache.struts2.result.forward.HandoffSourceAction">
+            <result type="forward">
+                <param name="actionName">handoffTarget</param>
+                <param name="pass">userId, secret</param>
+            </result>
+        </action>
+        <action name="handoffTarget" class="org.apache.struts2.result.forward.HandoffTargetAction">
+            <result type="mock"/>
+        </action>
+
+        <action name="handoffToBareStack" class="org.apache.struts2.result.forward.HandoffSourceAction">
+            <result type="forward">
+                <param name="actionName">bareStackTarget</param>
+                <param name="pass">userId</param>
+            </result>
+        </action>
+        <action name="bareStackTarget" class="org.apache.struts2.result.forward.HandoffTargetAction">
+            <interceptor-ref name="params"/>
+            <result type="mock"/>
+        </action>
+
+        <action name="handoffOfUnknownProperty" class="org.apache.struts2.result.forward.HandoffSourceAction">
+            <result type="forward">
+                <param name="actionName">handoffTarget</param>
+                <param name="pass">missing</param>
+            </result>
+        </action>
+
+        <action name="handoffOfKeyword" class="org.apache.struts2.result.forward.HandoffSourceAction">
+            <result type="forward">
+                <param name="actionName">handoffTarget</param>
+                <param name="pass">null</param>
+            </result>
+        </action>
+
         <action name="toMappingAwareTarget" class="org.apache.struts2.result.forward.ForwardSourceAction">
             <result type="forward">mappingAwareTarget</result>
         </action>

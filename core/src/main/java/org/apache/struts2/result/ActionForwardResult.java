@@ -28,16 +28,26 @@ import org.apache.struts2.ActionProxyFactory;
 import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsException;
+import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.dispatcher.AttributeMap;
 import org.apache.struts2.dispatcher.DispatcherConstants;
 import org.apache.struts2.forward.ForwardContext;
 import org.apache.struts2.forward.ForwardTargets;
 import org.apache.struts2.inject.Inject;
+import org.apache.struts2.interceptor.ForwardParametersInterceptor;
+import org.apache.struts2.ognl.OgnlUtil;
 import org.apache.struts2.util.ProxyService;
 import org.apache.struts2.util.ValueStackFactory;
 
+import java.beans.IntrospectionException;
+import java.beans.PropertyDescriptor;
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Runs another action in the same request, with its own value stack, action context and interceptor stack;
@@ -49,6 +59,9 @@ import java.util.Objects;
  *     <li><b>actionName</b> (default) - the name of the target action</li>
  *     <li><b>namespace</b> - the target's namespace, defaults to the current namespace</li>
  *     <li><b>method</b> - the target method, defaults to the one configured for the target</li>
+ *     <li><b>pass</b> - comma-separated property names of the forwarding action whose values are handed off to the
+ *     target; the target accepts them through setters annotated with
+ *     {@link org.apache.struts2.forward.ForwardParameter}, applied by the {@code forwardParams} interceptor</li>
  * </ul>
  * The target binds the request parameters with its own interceptors; nothing else from the forwarding action,
  * including its errors and messages, is carried over. Nested forwards are limited by
@@ -65,15 +78,18 @@ public class ActionForwardResult implements NestedActionResult {
      */
     public static final String DEFAULT_PARAM = "actionName";
 
+    private static final Pattern PROPERTY_NAME = Pattern.compile("[A-Za-z_$][A-Za-z0-9_$]*");
+
     private String actionName;
     private String namespace;
     private String method;
-    private String pass;
+    private List<String> pass = List.of();
     private int maxDepth;
 
     private ActionProxyFactory actionProxyFactory;
     private ValueStackFactory valueStackFactory;
     private ProxyService proxyService;
+    private OgnlUtil ognlUtil;
 
     private ActionProxy proxy;
 
@@ -100,6 +116,15 @@ public class ActionForwardResult implements NestedActionResult {
     @Inject
     public void setProxyService(ProxyService proxyService) {
         this.proxyService = proxyService;
+    }
+
+    /**
+     * @param ognlUtil introspects the forwarding action to read the handed-off values
+     * @since 7.6.0
+     */
+    @Inject
+    public void setOgnlUtil(OgnlUtil ognlUtil) {
+        this.ognlUtil = ognlUtil;
     }
 
     /**
@@ -136,11 +161,21 @@ public class ActionForwardResult implements NestedActionResult {
     }
 
     /**
-     * @param pass the values handed off to the target
+     * @param pass comma-separated simple property names of the forwarding action handed off to the target
+     * @throws ConfigurationException if a name is not a simple property name
      * @since 7.6.0
      */
     public void setPass(String pass) {
-        this.pass = pass;
+        List<String> names = Arrays.stream(pass.split(","))
+                .map(String::trim)
+                .filter(name -> !name.isEmpty())
+                .toList();
+        for (String name : names) {
+            if (!PROPERTY_NAME.matcher(name).matches()) {
+                throw new ConfigurationException("Invalid property name [" + name + "] in pass, only simple property names are allowed");
+            }
+        }
+        this.pass = names;
     }
 
     @Override
@@ -163,14 +198,19 @@ public class ActionForwardResult implements NestedActionResult {
         }
 
         LOG.debug("Forwarding to action [{}/{}]", targetNamespace, actionName);
+        Map<String, Object> handoff = collectHandoff(invocation.getAction());
         ActionInvocation sourceInvocation = sourceContext.getActionInvocation();
         try {
             ActionProxy targetProxy = actionProxyFactory.createActionProxy(
-                    targetNamespace, actionName, method, createTargetContext(sourceContext, depth), true, true);
+                    targetNamespace, actionName, method, createTargetContext(sourceContext, depth, handoff), true, true);
             Class<?> targetClass = proxyService.ultimateTargetClass(targetProxy.getAction());
             if (!ForwardTargets.isForwardTarget(targetProxy.getConfig(), targetClass)) {
                 throw new StrutsException("Action [" + targetNamespace + "/" + actionName
                         + "] is not a forward target, mark it with @ForwardTarget or forward-target=\"true\"");
+            }
+            if (!handoff.isEmpty() && !hasForwardParametersInterceptor(targetProxy)) {
+                throw new StrutsException("Action [" + targetNamespace + "/" + actionName
+                        + "] receives handed-off values but its interceptor stack has no forwardParams interceptor");
             }
             proxy = targetProxy;
             executeWithTargetStackOnRequest(sourceContext.getServletRequest());
@@ -179,7 +219,37 @@ public class ActionForwardResult implements NestedActionResult {
         }
     }
 
-    private Map<String, Object> createTargetContext(ActionContext source, int depth) {
+    private Map<String, Object> collectHandoff(Object sourceAction) throws Exception {
+        Map<String, Object> handoff = new LinkedHashMap<>();
+        if (pass.isEmpty()) {
+            return handoff;
+        }
+        Class<?> sourceClass = proxyService.ultimateTargetClass(sourceAction);
+        for (String name : pass) {
+            Method readMethod = findReadMethod(sourceClass, name);
+            if (readMethod == null) {
+                throw new StrutsException("Cannot read property [" + name + "] to hand off from [" + sourceClass.getName() + "]");
+            }
+            handoff.put(name, readMethod.invoke(sourceAction));
+        }
+        return handoff;
+    }
+
+    private Method findReadMethod(Class<?> sourceClass, String name) throws IntrospectionException {
+        return Arrays.stream(ognlUtil.getBeanInfo(sourceClass).getPropertyDescriptors())
+                .filter(descriptor -> descriptor.getName().equals(name))
+                .map(PropertyDescriptor::getReadMethod)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static boolean hasForwardParametersInterceptor(ActionProxy targetProxy) {
+        return targetProxy.getConfig().getInterceptors().stream()
+                .anyMatch(mapping -> mapping.getInterceptor() instanceof ForwardParametersInterceptor);
+    }
+
+    private Map<String, Object> createTargetContext(ActionContext source, int depth, Map<String, Object> handoff) {
         Map<String, Object> context = ActionContext.of()
                 .withValueStack(valueStackFactory.createValueStack())
                 .withParameters(source.getParameters())
@@ -198,6 +268,9 @@ public class ActionForwardResult implements NestedActionResult {
                 .with(ForwardContext.DEPTH, depth)
                 .getContextMap();
         context.put(DispatcherConstants.ATTRIBUTES, new AttributeMap(context));
+        if (!handoff.isEmpty()) {
+            context.put(ForwardContext.HANDOFF, handoff);
+        }
         return context;
     }
 
@@ -226,11 +299,12 @@ public class ActionForwardResult implements NestedActionResult {
         ActionForwardResult that = (ActionForwardResult) o;
         return Objects.equals(actionName, that.actionName)
                 && Objects.equals(namespace, that.namespace)
-                && Objects.equals(method, that.method);
+                && Objects.equals(method, that.method)
+                && Objects.equals(pass, that.pass);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(actionName, namespace, method);
+        return Objects.hash(actionName, namespace, method, pass);
     }
 }

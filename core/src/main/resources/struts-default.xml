@@ -65,6 +65,7 @@
             <interceptor name="scopedModelDriven"
                          class="org.apache.struts2.interceptor.ScopedModelDrivenInterceptor"/>
             <interceptor name="params" class="org.apache.struts2.interceptor.parameter.ParametersInterceptor"/>
+            <interceptor name="forwardParams" class="org.apache.struts2.interceptor.ForwardParametersInterceptor"/>
             <interceptor name="paramRemover" class="org.apache.struts2.interceptor.ParameterRemoverInterceptor"/>
             <interceptor name="actionMappingParams"
                          class="org.apache.struts2.interceptor.ActionMappingParametersInterceptor"/>
@@ -106,6 +107,7 @@
                 <interceptor-ref name="multiselect"/>
                 <interceptor-ref name="actionMappingParams"/>
                 <interceptor-ref name="params"/>
+                <interceptor-ref name="forwardParams"/>
                 <interceptor-ref name="conversionError"/>
             </interceptor-stack>
 
@@ -170,6 +172,7 @@
                 <interceptor-ref name="staticParams"/>
                 <interceptor-ref name="actionMappingParams"/>
                 <interceptor-ref name="params"/>
+                <interceptor-ref name="forwardParams"/>
                 <interceptor-ref name="conversionError"/>
                 <interceptor-ref name="validation">
                     <param name="excludeMethods">input,back,cancel,browse</param>
@@ -212,6 +215,7 @@
                 <interceptor-ref name="staticParams"/>
                 <interceptor-ref name="actionMappingParams"/>
                 <interceptor-ref name="params"/>
+                <interceptor-ref name="forwardParams"/>
                 <interceptor-ref name="conversionError"/>
                 <interceptor-ref name="coep">
                     <param name="disabled">false</param>

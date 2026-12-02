@@ -139,7 +139,7 @@ public class ActionConfigMatcher extends AbstractMatcher<ActionConfig> implement
             exs.add(e);
         }
 
-        return new ActionConfig.Builder(pkgName, orig.getName(), className)
+        ActionConfig.Builder builder = new ActionConfig.Builder(pkgName, orig.getName(), className)
                 .methodName(methodName)
                 .addParams(params)
                 .addResultConfigs(results)
@@ -149,7 +149,10 @@ public class ActionConfigMatcher extends AbstractMatcher<ActionConfig> implement
                 .extensions(orig.getExtensions())
                 .addInterceptors(orig.getInterceptors())
                 .addExceptionMappings(exs)
-                .location(orig.getLocation())
-                .build();
+                .location(orig.getLocation());
+        if (orig.isForwardTarget()) {
+            builder.forwardTarget();
+        }
+        return builder.build();
     }
 }

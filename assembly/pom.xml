@@ -80,6 +80,7 @@
                         </goals>
                         <configuration>
                             <target>
+                                <delete dir="${project.build.directory}/docs" quiet="true" />
                                 <mkdir dir="${project.build.directory}/docs/" />
                                 <exec executable="wget">
                                     <arg value="-erobots=off" />
@@ -97,7 +98,7 @@
                                 <fail message="The documentation fetch produced no files in ${project.build.directory}/docs; the all and docs assemblies would be published without documentation.">
                                     <condition>
                                         <resourcecount when="less" count="1">
-                                            <fileset dir="${project.build.directory}/docs" erroronmissingdir="false" />
+                                            <fileset dir="${project.build.directory}/docs" />
                                         </resourcecount>
                                     </condition>
                                 </fail>

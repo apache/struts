@@ -186,50 +186,67 @@ public class NumberConverter extends DefaultTypeConverter {
     }
 
     protected boolean isInRange(Number value, String stringValue, Class toType) {
-        Number bigValue;
-        Number lowerBound;
-        Number upperBound;
+        BigDecimal lowerBound;
+        BigDecimal upperBound;
 
-        try {
-            if (double.class == toType || Double.class == toType) {
-                bigValue = new BigDecimal(stringValue);
-                // Double.MIN_VALUE is the smallest positive non-zero number
-                lowerBound = BigDecimal.valueOf(Double.MAX_VALUE).negate();
-                upperBound = BigDecimal.valueOf(Double.MAX_VALUE);
-            } else if (float.class == toType || Float.class == toType) {
-                bigValue = new BigDecimal(stringValue);
-                // Float.MIN_VALUE is the smallest positive non-zero number
-                lowerBound = BigDecimal.valueOf(Float.MAX_VALUE).negate();
-                upperBound = BigDecimal.valueOf(Float.MAX_VALUE);
-            } else if (byte.class == toType || Byte.class == toType) {
-                bigValue = new BigInteger(stringValue);
-                lowerBound = BigInteger.valueOf(Byte.MIN_VALUE);
-                upperBound = BigInteger.valueOf(Byte.MAX_VALUE);
-            } else if (char.class == toType || Character.class == toType) {
-                bigValue = new BigInteger(stringValue);
-                lowerBound = BigInteger.valueOf(Character.MIN_VALUE);
-                upperBound = BigInteger.valueOf(Character.MAX_VALUE);
-            } else if (short.class == toType || Short.class == toType) {
-                bigValue = new BigInteger(stringValue);
-                lowerBound = BigInteger.valueOf(Short.MIN_VALUE);
-                upperBound = BigInteger.valueOf(Short.MAX_VALUE);
-            } else if (int.class == toType || Integer.class == toType) {
-                bigValue = new BigInteger(stringValue);
-                lowerBound = BigInteger.valueOf(Integer.MIN_VALUE);
-                upperBound = BigInteger.valueOf(Integer.MAX_VALUE);
-            } else if (long.class == toType || Long.class == toType) {
-                bigValue = new BigInteger(stringValue);
-                lowerBound = BigInteger.valueOf(Long.MIN_VALUE);
-                upperBound = BigInteger.valueOf(Long.MAX_VALUE);
-            } else {
-                throw new IllegalArgumentException("Unexpected numeric type: " + toType.getName());
-            }
-        } catch (NumberFormatException e) {
-            //shoult it fail here? BigInteger doesnt seem to be so nice parsing numbers as NumberFormat
-            return true;
+        if (double.class == toType || Double.class == toType) {
+            // Double.MIN_VALUE is the smallest positive non-zero number
+            lowerBound = BigDecimal.valueOf(Double.MAX_VALUE).negate();
+            upperBound = BigDecimal.valueOf(Double.MAX_VALUE);
+        } else if (float.class == toType || Float.class == toType) {
+            // Float.MIN_VALUE is the smallest positive non-zero number
+            lowerBound = BigDecimal.valueOf(Float.MAX_VALUE).negate();
+            upperBound = BigDecimal.valueOf(Float.MAX_VALUE);
+        } else if (byte.class == toType || Byte.class == toType) {
+            lowerBound = BigDecimal.valueOf(Byte.MIN_VALUE);
+            upperBound = BigDecimal.valueOf(Byte.MAX_VALUE);
+        } else if (char.class == toType || Character.class == toType) {
+            lowerBound = BigDecimal.valueOf(Character.MIN_VALUE);
+            upperBound = BigDecimal.valueOf(Character.MAX_VALUE);
+        } else if (short.class == toType || Short.class == toType) {
+            lowerBound = BigDecimal.valueOf(Short.MIN_VALUE);
+            upperBound = BigDecimal.valueOf(Short.MAX_VALUE);
+        } else if (int.class == toType || Integer.class == toType) {
+            lowerBound = BigDecimal.valueOf(Integer.MIN_VALUE);
+            upperBound = BigDecimal.valueOf(Integer.MAX_VALUE);
+        } else if (long.class == toType || Long.class == toType) {
+            lowerBound = BigDecimal.valueOf(Long.MIN_VALUE);
+            upperBound = BigDecimal.valueOf(Long.MAX_VALUE);
+        } else {
+            throw new IllegalArgumentException("Unexpected numeric type: " + toType.getName());
         }
 
-        return ((Comparable) bigValue).compareTo(lowerBound) >= 0 && ((Comparable) bigValue).compareTo(upperBound) <= 0;
+        BigDecimal bigValue;
+        try {
+            // DefaultTypeConverter trims the string before parsing it, so the check must too
+            bigValue = new BigDecimal(stringValue.trim());
+        } catch (NumberFormatException e) {
+            // The string can carry locale grouping ("2,147,483,648"), which BigDecimal does not parse. Check the
+            // number NumberFormat produced from it instead, before it is narrowed to the target type.
+            if (value == null) {
+                return true;
+            }
+            if ((value instanceof Double || value instanceof Float) && !Double.isFinite(value.doubleValue())) {
+                return false;
+            }
+            bigValue = toBigDecimal(value);
+        }
+
+        return bigValue.compareTo(lowerBound) >= 0 && bigValue.compareTo(upperBound) <= 0;
+    }
+
+    private BigDecimal toBigDecimal(Number value) {
+        if (value instanceof BigDecimal bigDecimal) {
+            return bigDecimal;
+        }
+        if (value instanceof BigInteger bigInteger) {
+            return new BigDecimal(bigInteger);
+        }
+        if (value instanceof Double || value instanceof Float) {
+            // same representation as the Double.MAX_VALUE and Float.MAX_VALUE bounds, so a parsed MAX_VALUE is in range
+            return BigDecimal.valueOf(value.doubleValue());
+        }
+        return BigDecimal.valueOf(value.longValue());
     }
 
     private boolean isIntegerType(Class type) {

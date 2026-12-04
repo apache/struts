@@ -43,35 +43,23 @@ public interface UploadedFile extends Serializable {
     String getName();
 
     /**
-     * The raw file name submitted by the client in the multipart {@code Content-Disposition}
-     * header -- <strong>untrusted input</strong>. It is not sanitised or path-stripped by the
-     * framework, may contain directory-traversal sequences ({@code ../}), drive/UNC prefixes,
-     * or other path metacharacters, and must not be used directly to build a filesystem path.
-     * The framework itself never does so: the local, on-disk copy is named from
-     * {@link #getName()}, an internally generated (UUID-based) name. Use
-     * {@link #getSanitizedOriginalName()} for a basename-only variant suitable for display or
-     * for building a path under an application-controlled directory.
+     * The raw file name submitted by the client -- <strong>untrusted input</strong>. It may contain
+     * directory-traversal sequences or drive/UNC prefixes and must not be used to build a
+     * filesystem path. See {@link #getOriginalBaseName()}.
      *
      * @return original file name from upload source, exactly as the client supplied it
      */
     String getOriginalName();
 
     /**
-     * {@link #getOriginalName()} with any directory/drive component stripped, leaving only the
-     * final path segment (equivalent to {@code FilenameUtils.getName(getOriginalName())}). Still
-     * client-controlled and not otherwise validated -- it may still contain characters unsafe
-     * for a particular filesystem, or be empty -- but it cannot carry a {@code ../} or an
-     * absolute/UNC path component into a caller that naively concatenates it onto a directory.
-     * Restores, as a default method available to every {@link UploadedFile} implementation, the
-     * path-stripping behaviour the pre-7.0 {@code getFileNames()}/{@code getCanonicalName()}
-     * accessors on {@code MultiPartRequest} provided; that pair has no caller in the current
-     * action-based upload flow ({@code ActionFileUploadInterceptor} hands actions
-     * {@link #getOriginalName()} directly, unsanitised).
+     * The last path segment of {@link #getOriginalName()}, intended for display. It is still
+     * client-controlled and may be empty, {@code ..}, or otherwise unsafe, so validate it before
+     * using it in a filesystem path.
      *
      * @return the last path segment of {@link #getOriginalName()}
-     * @since 7.5.0
+     * @since 7.6.0
      */
-    default String getSanitizedOriginalName() {
+    default String getOriginalBaseName() {
         return FilenameUtils.getName(getOriginalName());
     }
 

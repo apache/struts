@@ -187,11 +187,8 @@ import java.util.List;
  *            this.uploadedFile = uploadedFiles.get(0);
  *            this.fileName = uploadedFile.getName();
  *            this.contentType = uploadedFile.getContentType();
- *            // getOriginalName() is the raw, client-supplied file name -- untrusted, may
- *            // contain "../" or an absolute path. Never use it to build a filesystem path.
- *            // Use getSanitizedOriginalName() (basename only) for display, or for building
- *            // a path under a directory your application controls.
- *            this.originalName = uploadedFile.getSanitizedOriginalName();
+ *            // getOriginalName() is untrusted client input; getOriginalBaseName() is the basename, for display
+ *            this.originalName = uploadedFile.getOriginalBaseName();
  *        }
  *    }
  *

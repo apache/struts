@@ -47,7 +47,7 @@ public class MultipleFileUploadUsingListAction extends ActionSupport implements 
 
     private List<String> getUploadFileNames() {
         return this.uploads.stream()
-                .map(UploadedFile::getSanitizedOriginalName)
+                .map(UploadedFile::getOriginalBaseName)
                 .collect(Collectors.toList());
     }
 

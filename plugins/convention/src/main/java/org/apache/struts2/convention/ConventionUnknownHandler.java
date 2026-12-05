@@ -137,10 +137,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
         }
 
         Map<String, ResultTypeConfig> resultsByExtension = conventionsService.getResultTypesByExtension(parentPackage);
-        // The only trusted (non request-derived) component of pathPrefix: the configured result
-        // location, without the request-derived namespace appended. Used to contain the resource
-        // lookups below to the intended result root - see #canonicalize(String, String). Resolved
-        // once and reused for both the prefix and the containment check below.
+        // the configured result location alone, without the request-derived namespace
         String requiredRoot = conventionsService.determineResultPath((ActionConfig) null, parentPackage);
         String pathPrefix = determinePath(requiredRoot, namespace);
         ActionConfig actionConfig = null;
@@ -201,9 +198,8 @@ public class ConventionUnknownHandler implements UnknownHandler {
      * Finds a resource using the given path parts and all of the extensions in the map.
      *
      * @param resultsByExtension Map of extension to result type config objects.
-     * @param requiredRoot       The trusted, non request-derived result root that the resolved
-     *                           path must stay under - see {@link #canonicalize(String, String)}.
-     * @param parts              The parts of the resource (request-derived, not trusted).
+     * @param requiredRoot       The configured result root the resolved path must stay under.
+     * @param parts              The parts of the resource.
      * @return The resource path or null.
      */
     protected Resource findResource(Map<String, ResultTypeConfig> resultsByExtension, String requiredRoot, String... parts) {
@@ -228,21 +224,13 @@ public class ConventionUnknownHandler implements UnknownHandler {
     }
 
     /**
-     * Normalises a path the same way {@link #canonicalize(String)} always has (collapsing
-     * repeated slashes), but, unlike that method, resolves {@code .}/{@code ..} segments out of
-     * it - see {@link StaticContentLoader.Validator#canonicalisePath(String)} - and rejects the
-     * path outright if the resolved result does not stay under {@code requiredRoot}.
+     * Resolves {@code .} and {@code ..} segments and repeated slashes in a resource path and checks
+     * that the result stays under the configured result root.
      *
-     * <p>{@code requiredRoot} must be the trusted, config-driven result location alone (e.g. the
-     * value of {@code struts.convention.result.path} or a {@code @ResultPath} override) -
-     * <b>without</b> the request-derived namespace/action name appended, otherwise an attacker who
-     * controls enough {@code ..} segments to consume the namespace portion could also consume part
-     * of the supposedly-trusted root and still pass the containment check below.</p>
-     *
-     * @param path         the full candidate resource path (trusted root + request-derived parts)
-     * @param requiredRoot the trusted result root the resolved path must stay under
-     * @return the canonicalised, contained path, or {@code null} if {@code path} is null or would
-     *         resolve outside of {@code requiredRoot}
+     * @param path         the full candidate resource path
+     * @param requiredRoot the configured result root, without the request-derived namespace
+     * @return the resolved path, or {@code null} if it is {@code null} or resolves outside of
+     *         {@code requiredRoot}
      */
     protected String canonicalize(final String path, final String requiredRoot) {
         if (path == null) {
@@ -250,16 +238,16 @@ public class ConventionUnknownHandler implements UnknownHandler {
         }
 
         Optional<String> canonical = StaticContentLoader.Validator.canonicalisePath(path);
-        if (canonical.isEmpty()) {
+        Optional<String> canonicalRoot = StaticContentLoader.Validator.canonicalisePath(requiredRoot);
+        if (canonical.isEmpty() || canonicalRoot.isEmpty()) {
             LOG.debug("Rejecting convention result path, escapes above the webapp root: {}", path);
             return null;
         }
 
         String resolved = "/" + canonical.get();
-        String root = requiredRoot.startsWith("/") ? requiredRoot : "/" + requiredRoot;
+        String root = "/" + canonicalRoot.get();
         String rootWithSlash = root.endsWith("/") ? root : root + "/";
-        boolean contained = resolved.equals(root) || resolved.startsWith(rootWithSlash);
-        if (!contained) {
+        if (!resolved.equals(root) && !resolved.startsWith(rootWithSlash)) {
             LOG.debug("Rejecting convention result path, escapes configured result root [{}]: {}", requiredRoot, path);
             return null;
         }
@@ -268,11 +256,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
     }
 
     /**
-     * @deprecated kept only for source/binary compatibility with code built against earlier
-     * versions of this (protected, overridable) method; collapses repeated slashes but, unlike
-     * {@link #canonicalize(String, String)}, does not resolve or reject {@code .}/{@code ..}
-     * segments. Not used by this class any more - every internal caller now supplies the
-     * request-derived path's trusted root and goes through {@link #canonicalize(String, String)}.
+     * @deprecated does not resolve {@code .} and {@code ..} segments, use {@link #canonicalize(String, String)}
      */
     @Deprecated
     protected String canonicalize(final String path) {
@@ -344,8 +328,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
 
         PackageConfig pkg = configuration.getPackageConfig(actionConfig.getPackageName());
         String ns = pkg.getNamespace();
-        // Trusted root alone (no request-derived namespace) - see #canonicalize(String, String).
-        // Resolved once and reused for both the prefix and the containment check below.
+        // the configured result location alone, without the request-derived namespace
         String requiredRoot = conventionsService.determineResultPath(actionConfig, pkg);
         String pathPrefix = determinePath(requiredRoot, ns);
 
@@ -476,16 +459,10 @@ public class ConventionUnknownHandler implements UnknownHandler {
     }
 
     /**
-     * Combines an already-resolved, trusted result root with the (request-derived, untrusted)
-     * namespace. Split out of {@link #determinePath(ActionConfig, PackageConfig, String)} so that
-     * callers which also need the bare, trusted root for containment checking (see
-     * {@link #canonicalize(String, String)}) can resolve it from {@link #conventionsService} once
-     * and reuse it both here and in the lookup that follows, rather than calling the (possibly
-     * expensive, and in tests single-stubbed) {@code determineResultPath} service a second time.
+     * Combines an already-resolved result root with the namespace.
      *
-     * @param finalPrefix the trusted result root, as returned by
-     *                     {@code conventionsService.determineResultPath(...)}
-     * @param namespace    The current URL namespace.
+     * @param finalPrefix the result root, as returned by {@code conventionsService.determineResultPath(...)}
+     * @param namespace   The current URL namespace.
      * @return The path prefix and never null.
      */
     protected String determinePath(String finalPrefix, String namespace) {

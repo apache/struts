@@ -240,6 +240,13 @@ public class ConventionUnknownHandlerTest extends TestCase {
         }
     }
 
+    public void testCanonicalizeAcceptsUnnormalisedResultRoot() {
+        ConventionUnknownHandler handler = scopedHandler(null, new PackageConfig.Builder(DEFAULT_PARENT).build(), null);
+
+        assertEquals("/WEB-INF/content/a.jsp", handler.canonicalize("/WEB-INF//content/./a.jsp", "/WEB-INF/./content//"));
+        assertNull(handler.canonicalize("/WEB-INF/content/../a.jsp", "/WEB-INF/content/"));
+    }
+
     public void testUnknownResultUsesScopedResultPathOfActionPackage() throws Exception {
         List<String> requested = new ArrayList<>();
         PackageConfig actionPackage = packageWithResultPath("admin", "/admin", "/WEB-INF/scoped/");

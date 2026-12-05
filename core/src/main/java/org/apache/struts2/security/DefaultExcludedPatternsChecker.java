@@ -104,6 +104,11 @@ public class DefaultExcludedPatternsChecker implements ExcludedPatternsChecker {
     }
 
     @Override
+    public void addExcludedPatterns(String commaDelimitedPatterns) {
+        setAdditionalExcludePatterns(commaDelimitedPatterns);
+    }
+
+    @Override
     public IsExcluded isExcluded(String value) {
         for (Pattern excludedPattern : excludedPatterns) {
             if (excludedPattern.matcher(value).matches()) {

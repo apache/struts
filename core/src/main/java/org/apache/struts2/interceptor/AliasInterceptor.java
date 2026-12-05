@@ -107,6 +107,7 @@ public class AliasInterceptor extends AbstractInterceptor {
 
     private ExcludedPatternsChecker excludedPatterns;
     private AcceptedPatternsChecker acceptedPatterns;
+    private String additionalExcludeParams;
     private ParameterAuthorizer parameterAuthorizer;
 
     @Inject(StrutsConstants.STRUTS_DEVMODE)
@@ -307,11 +308,34 @@ public class AliasInterceptor extends AbstractInterceptor {
     /**
      * Sets a comma-delimited list of regular expressions to match
      * parameters that should be removed from the parameter map.
+     * <p>
+     * The list <b>replaces</b> the excluded patterns defined by the framework
+     * (see {@link ExcludedPatternsChecker}), a pattern missing from the list is no longer excluded.
+     * Use {@link #setAdditionalExcludeParams(String)} to exclude more parameters and keep the patterns
+     * of the framework.
+     * </p>
      *
      * @param commaDelim A comma-delimited list of regular expressions
      */
     public void setExcludeParams(String commaDelim) {
         excludedPatterns.setExcludedPatterns(commaDelim);
+        if (additionalExcludeParams != null) {
+            // interceptor params are applied in no particular order, keep the additional patterns in both cases
+            excludedPatterns.addExcludedPatterns(additionalExcludeParams);
+        }
+    }
+
+    /**
+     * Sets a comma-delimited list of regular expressions to match
+     * parameters that should be removed from the parameter map, in addition to the excluded patterns
+     * already defined (see {@link ExcludedPatternsChecker}), which stay in place.
+     *
+     * @param commaDelim A comma-delimited list of regular expressions
+     * @since 7.6.0
+     */
+    public void setAdditionalExcludeParams(String commaDelim) {
+        this.additionalExcludeParams = commaDelim;
+        excludedPatterns.addExcludedPatterns(commaDelim);
     }
 
 }

@@ -99,6 +99,11 @@ public class DefaultNotExcludedAcceptedPatternsChecker implements NotExcludedAcc
     }
 
     @Override
+    public void addExcludedPatterns(String commaDelimitedPatterns) {
+        excludedPatterns.addExcludedPatterns(commaDelimitedPatterns);
+    }
+
+    @Override
     public Set<Pattern> getExcludedPatterns() {
         return excludedPatterns.getExcludedPatterns();
     }

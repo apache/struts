@@ -28,7 +28,7 @@
  name="${attributes.name}"<#rt/>
 </#if>
 <#if attributes.nameValue??>
- value="<@s.property value="attributes.nameValue"/>"<#rt/>
+ value="${attributes.nameValue}"<#rt/>
 </#if>
 <#if attributes.disabled!false>
  disabled="disabled"<#rt/>
@@ -61,7 +61,7 @@
 <#else>
 <input type="submit"<#rt/>
 <#if attributes.nameValue?has_content>
- value="<@s.property value="attributes.nameValue"/>"<#rt/>
+ value="${attributes.nameValue}"<#rt/>
 </#if>
 </#if>
 <#if attributes.id?has_content>

@@ -22,6 +22,9 @@ import org.apache.struts2.ActionContext;
 import org.apache.struts2.mock.MockActionInvocation;
 import org.apache.struts2.TestAction;
 import org.apache.struts2.views.jsp.AbstractUITagTest;
+import org.apache.struts2.views.jsp.ParamTag;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -29,6 +32,36 @@ import java.util.Map;
 /**
  */
 public class HiddenTest extends AbstractUITagTest {
+
+    public void testValueIsEscapedByTemplateAutoEscaping() throws Exception {
+        ((TestAction) action).setFoo("it's \"<b>\"");
+
+        HiddenTag tag = new HiddenTag();
+        tag.setPageContext(pageContext);
+        tag.setName("myname");
+        tag.setValue("%{foo}");
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertThat(writer.toString()).contains("value=\"it&#39;s &quot;&lt;b&gt;&quot;\"");
+    }
+
+    public void testNonStringValueParamIsConvertedToString() throws Exception {
+        HiddenTag tag = new HiddenTag();
+        tag.setPageContext(pageContext);
+        tag.setName("flag");
+        tag.doStartTag();
+        ParamTag param = new ParamTag();
+        param.setPageContext(pageContext);
+        param.setParent(tag);
+        param.setName("value");
+        param.setValue("%{true}");
+        param.doStartTag();
+        param.doEndTag();
+        tag.doEndTag();
+
+        assertThat(writer.toString()).contains("value=\"true\"");
+    }
 
     public void testSimple() throws Exception {
         TestAction testAction = (TestAction) action;

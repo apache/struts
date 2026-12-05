@@ -34,7 +34,7 @@
 <#include "/${attributes.templateDir}/${attributes.expandTheme}/dynamic-attributes.ftl" /><#rt/>
 ><#rt/>
 <#if attributes.nameValue??>
-<@s.property value="attributes.nameValue"/><#rt/>
+${attributes.nameValue}<#rt/>
 </#if>
 </label><#rt/>
 <#include "/${attributes.templateDir}/${attributes.expandTheme}/controlfooter.ftl" /><#rt/>

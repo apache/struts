@@ -19,7 +19,7 @@
  */
 -->
 <#if attributes.type?? && attributes.type=="button">
-<#if attributes.body?length gt 0>${tag.escapeHtmlBody()?then(attributes.body, attributes.body?no_esc)}<#elseif attributes.label??><@s.property value="attributes.label"/></#if>
+<#if attributes.body?length gt 0>${tag.escapeHtmlBody()?then(attributes.body, attributes.body?no_esc)}<#elseif attributes.label??>${attributes.label}</#if>
 </button><#rt/>
 <#else>
 ${tag.escapeHtmlBody()?then(attributes.body, attributes.body?no_esc)}<#t/>

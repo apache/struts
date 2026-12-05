@@ -18,6 +18,8 @@
  */
 package org.apache.struts2.dispatcher.multipart;
 
+import org.apache.commons.io.FilenameUtils;
+
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -41,9 +43,25 @@ public interface UploadedFile extends Serializable {
     String getName();
 
     /**
-     * @return original file name from upload source
+     * The raw file name submitted by the client -- <strong>untrusted input</strong>. It may contain
+     * directory-traversal sequences or drive/UNC prefixes and must not be used to build a
+     * filesystem path. See {@link #getOriginalBaseName()}.
+     *
+     * @return original file name from upload source, exactly as the client supplied it
      */
     String getOriginalName();
+
+    /**
+     * The last path segment of {@link #getOriginalName()}, intended for display. It is still
+     * client-controlled and may be empty, {@code ..}, or otherwise unsafe, so validate it before
+     * using it in a filesystem path.
+     *
+     * @return the last path segment of {@link #getOriginalName()}
+     * @since 7.6.0
+     */
+    default String getOriginalBaseName() {
+        return FilenameUtils.getName(getOriginalName());
+    }
 
     /**
      * @return indicates if this is a real file or maybe just in-memory stream

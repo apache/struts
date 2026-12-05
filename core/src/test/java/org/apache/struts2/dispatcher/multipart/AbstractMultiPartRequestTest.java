@@ -130,6 +130,33 @@ abstract class AbstractMultiPartRequestTest {
     }
 
     @Test
+    public void originalNameIsRawButBaseNameAccessorStripsPath() throws IOException {
+        // given
+        String content = formFile("file1", "../evil.csv", "1,2,3,4") +
+                formFile("file2", "C:\\x\\y.txt", "5,6,7,8") +
+                endline + "--" + boundary + "--";
+
+        mockRequest.setContent(content.getBytes(StandardCharsets.UTF_8));
+
+        assertThat(JakartaServletDiskFileUpload.isMultipartContent(mockRequest)).isTrue();
+
+        // when
+        multiPart.setBufferSize("1");
+        multiPart.parse(mockRequest, tempDir);
+
+        // then
+        assertThat(multiPart.getErrors()).isEmpty();
+
+        assertThat(multiPart.getFile("file1")).allSatisfy(file -> {
+            assertThat(file.getOriginalName()).isEqualTo("../evil.csv");
+            assertThat(file.getOriginalBaseName()).isEqualTo("evil.csv");
+            assertThat(file.getName()).doesNotContain("..").doesNotContain("evil.csv");
+        });
+        assertThat(multiPart.getFile("file2")).allSatisfy(file ->
+                assertThat(file.getOriginalBaseName()).isEqualTo("y.txt"));
+    }
+
+    @Test
     public void uploadedMultipleFilesToDisk() throws IOException {
         // given
         String content = formFile("file1", "test1.csv", "1,2,3,4") +

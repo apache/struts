@@ -229,6 +229,7 @@ public class AliasInterceptorTest extends XWorkTestCase {
      * What {@code additionalExcludeParams} is for: {@code excludeParams} replaces the excluded patterns of the
      * framework.
      */
+    @SuppressWarnings("removal")
     public void testExcludeParamsReplaceExcludedPatternsOfTheFramework() {
         AliasInterceptor interceptor = new AliasInterceptor();
         container.inject(interceptor);
@@ -239,6 +240,7 @@ public class AliasInterceptorTest extends XWorkTestCase {
         assertFalse(interceptor.isNotAcceptableExpression("session.user"));
     }
 
+    @SuppressWarnings("removal")
     public void testAdditionalExcludeParamsAreKeptWhateverTheOrderOfTheParams() {
         AliasInterceptor additionalFirst = new AliasInterceptor();
         container.inject(additionalFirst);

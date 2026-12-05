@@ -60,6 +60,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 import static java.lang.String.format;
@@ -79,6 +80,8 @@ public class ParametersInterceptor extends MethodFilterInterceptor {
     protected static final int PARAM_NAME_MAX_LENGTH = 100;
 
     private static final Pattern DMI_IGNORED_PATTERN = Pattern.compile("^(action|method):.*", Pattern.CASE_INSENSITIVE);
+
+    private static final AtomicBoolean EXCLUDE_PARAMS_WARNED = new AtomicBoolean();
 
     private int paramNameMaxLength = PARAM_NAME_MAX_LENGTH;
     private boolean devMode = false;
@@ -811,8 +814,16 @@ public class ParametersInterceptor extends MethodFilterInterceptor {
      * </p>
      *
      * @param commaDelim A comma-delimited list of regular expressions
+     * @deprecated since 7.6.0, use {@link #setAdditionalExcludeParams(String)} instead. To replace the excluded
+     * patterns use the {@link StrutsConstants#STRUTS_OVERRIDE_EXCLUDED_PATTERNS} constant or provide your own
+     * {@link ExcludedPatternsChecker}.
      */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     public void setExcludeParams(String commaDelim) {
+        if (EXCLUDE_PARAMS_WARNED.compareAndSet(false, true)) {
+            LOG.warn("Interceptor param 'excludeParams' is deprecated, it replaces the excluded patterns defined by " +
+                    "the framework, use 'additionalExcludeParams' instead");
+        }
         excludedPatterns.setExcludedPatterns(commaDelim);
         if (additionalExcludeParams != null) {
             // interceptor params are applied in no particular order, keep the additional patterns in both cases

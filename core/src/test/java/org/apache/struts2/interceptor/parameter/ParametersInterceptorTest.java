@@ -106,6 +106,7 @@ public class ParametersInterceptorTest extends XWorkTestCase {
         assertEquals(expected, actual);
     }
 
+    @SuppressWarnings("removal")
     public void testParameterNameAwareCannotAcceptExcludedName() {
         ParametersInterceptor pi = createParametersInterceptor();
         pi.setExcludeParams("blockedKey");
@@ -132,6 +133,7 @@ public class ParametersInterceptorTest extends XWorkTestCase {
      * What {@code additionalExcludeParams} is for: {@code excludeParams} replaces the excluded patterns of the
      * framework, so what they excluded is set again unless the list repeats it.
      */
+    @SuppressWarnings("removal")
     public void testExcludeParamsReplaceExcludedPatternsOfTheFramework() {
         ParametersInterceptor pi = createParametersInterceptor();
         pi.setExcludeParams("submit");
@@ -140,6 +142,7 @@ public class ParametersInterceptorTest extends XWorkTestCase {
                 applyExcludedByDefaultAnd(pi, "submit"));
     }
 
+    @SuppressWarnings("removal")
     public void testAdditionalExcludeParamsAreKeptWhateverTheOrderOfTheParams() {
         ParametersInterceptor additionalFirst = createParametersInterceptor();
         additionalFirst.setAdditionalExcludeParams("submit");
@@ -727,6 +730,7 @@ public class ParametersInterceptorTest extends XWorkTestCase {
         assertEquals(1, actual.size());
     }
 
+    @SuppressWarnings("removal")
     public void testExcludedTrickyParameters() throws Exception {
         Map<String, Object> params = new HashMap<String, Object>() {
             {
@@ -966,6 +970,7 @@ public class ParametersInterceptorTest extends XWorkTestCase {
         assertEquals(true, pi.isOrdered());
     }
 
+    @SuppressWarnings("removal")
     public void testExcludedParametersAreIgnored() throws Exception {
         ParametersInterceptor pi = createParametersInterceptor();
         pi.setExcludeParams("dojo\\..*");

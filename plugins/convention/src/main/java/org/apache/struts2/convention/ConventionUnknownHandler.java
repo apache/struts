@@ -36,6 +36,7 @@ import org.apache.struts2.config.entities.PackageConfig;
 import org.apache.struts2.config.entities.ResultConfig;
 import org.apache.struts2.config.entities.ResultTypeConfig;
 import org.apache.struts2.config.providers.InterceptorBuilder;
+import org.apache.struts2.dispatcher.StaticContentLoader;
 import org.apache.struts2.forward.ForwardTargets;
 import org.apache.struts2.inject.Container;
 import org.apache.struts2.inject.Inject;
@@ -51,6 +52,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -135,19 +137,24 @@ public class ConventionUnknownHandler implements UnknownHandler {
         }
 
         Map<String, ResultTypeConfig> resultsByExtension = conventionsService.getResultTypesByExtension(parentPackage);
-        String pathPrefix = determinePath(null, parentPackage, namespace);
+        // The only trusted (non request-derived) component of pathPrefix: the configured result
+        // location, without the request-derived namespace appended. Used to contain the resource
+        // lookups below to the intended result root - see #canonicalize(String, String). Resolved
+        // once and reused for both the prefix and the containment check below.
+        String requiredRoot = conventionsService.determineResultPath((ActionConfig) null, parentPackage);
+        String pathPrefix = determinePath(requiredRoot, namespace);
         ActionConfig actionConfig = null;
 
         // Try /idx/action.jsp if actionName is not empty, otherwise it will just be /.jsp
         if (!actionName.equals("")) {
-            Resource resource = findResource(resultsByExtension, pathPrefix, actionName);
+            Resource resource = findResource(resultsByExtension, requiredRoot, pathPrefix, actionName);
             if (resource != null) {
                 actionConfig = buildActionConfig(resource.path, resultsByExtension.get(resource.ext));
             }
         }
 
         if (actionConfig == null) {
-            Resource resource = findResource(resultsByExtension, pathPrefix, actionName, "/index");
+            Resource resource = findResource(resultsByExtension, requiredRoot, pathPrefix, actionName, "/index");
 
             // If the URL is /foo and there is an action we can redirect to, send the redirect to /foo/.
             // However, if that action is not in the same namespace, it is the default, so I'm not going
@@ -194,12 +201,18 @@ public class ConventionUnknownHandler implements UnknownHandler {
      * Finds a resource using the given path parts and all of the extensions in the map.
      *
      * @param resultsByExtension Map of extension to result type config objects.
-     * @param parts              The parts of the resource.
+     * @param requiredRoot       The trusted, non request-derived result root that the resolved
+     *                           path must stay under - see {@link #canonicalize(String, String)}.
+     * @param parts              The parts of the resource (request-derived, not trusted).
      * @return The resource path or null.
      */
-    protected Resource findResource(Map<String, ResultTypeConfig> resultsByExtension, String... parts) {
+    protected Resource findResource(Map<String, ResultTypeConfig> resultsByExtension, String requiredRoot, String... parts) {
         for (String ext : resultsByExtension.keySet()) {
-            String canonicalPath = canonicalize(string(parts) + "." + ext);
+            String canonicalPath = canonicalize(string(parts) + "." + ext, requiredRoot);
+            if (canonicalPath == null) {
+                LOG.debug("Skipping resource lookup: path escapes the configured result root [{}]", requiredRoot);
+                continue;
+            }
             LOG.trace("Checking for {}", canonicalPath);
 
             try {
@@ -214,6 +227,54 @@ public class ConventionUnknownHandler implements UnknownHandler {
         return null;
     }
 
+    /**
+     * Normalises a path the same way {@link #canonicalize(String)} always has (collapsing
+     * repeated slashes), but, unlike that method, resolves {@code .}/{@code ..} segments out of
+     * it - see {@link StaticContentLoader.Validator#canonicalisePath(String)} - and rejects the
+     * path outright if the resolved result does not stay under {@code requiredRoot}.
+     *
+     * <p>{@code requiredRoot} must be the trusted, config-driven result location alone (e.g. the
+     * value of {@code struts.convention.result.path} or a {@code @ResultPath} override) -
+     * <b>without</b> the request-derived namespace/action name appended, otherwise an attacker who
+     * controls enough {@code ..} segments to consume the namespace portion could also consume part
+     * of the supposedly-trusted root and still pass the containment check below.</p>
+     *
+     * @param path         the full candidate resource path (trusted root + request-derived parts)
+     * @param requiredRoot the trusted result root the resolved path must stay under
+     * @return the canonicalised, contained path, or {@code null} if {@code path} is null or would
+     *         resolve outside of {@code requiredRoot}
+     */
+    protected String canonicalize(final String path, final String requiredRoot) {
+        if (path == null) {
+            return null;
+        }
+
+        Optional<String> canonical = StaticContentLoader.Validator.canonicalisePath(path);
+        if (canonical.isEmpty()) {
+            LOG.debug("Rejecting convention result path, escapes above the webapp root: {}", path);
+            return null;
+        }
+
+        String resolved = "/" + canonical.get();
+        String root = requiredRoot.startsWith("/") ? requiredRoot : "/" + requiredRoot;
+        String rootWithSlash = root.endsWith("/") ? root : root + "/";
+        boolean contained = resolved.equals(root) || resolved.startsWith(rootWithSlash);
+        if (!contained) {
+            LOG.debug("Rejecting convention result path, escapes configured result root [{}]: {}", requiredRoot, path);
+            return null;
+        }
+
+        return resolved;
+    }
+
+    /**
+     * @deprecated kept only for source/binary compatibility with code built against earlier
+     * versions of this (protected, overridable) method; collapses repeated slashes but, unlike
+     * {@link #canonicalize(String, String)}, does not resolve or reject {@code .}/{@code ..}
+     * segments. Not used by this class any more - every internal caller now supplies the
+     * request-derived path's trusted root and goes through {@link #canonicalize(String, String)}.
+     */
+    @Deprecated
     protected String canonicalize(final String path) {
         if (path == null) {
             return null;
@@ -243,7 +304,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
                 build();
     }
 
-    private Result scanResultsByExtension(String ns, String actionName, String pathPrefix,
+    private Result scanResultsByExtension(String ns, String actionName, String pathPrefix, String requiredRoot,
                                           String resultCode, ActionContext actionContext) {
         Map<String, ResultTypeConfig> resultsByExtension = conventionsService.getResultTypesByExtension(parentPackage);
         Result result = null;
@@ -256,20 +317,20 @@ public class ConventionUnknownHandler implements UnknownHandler {
             }
 
             String path = string(pathPrefix, actionName, nameSeparator, resultCode, ".", ext);
-            result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
+            result = findResult(path, requiredRoot, resultCode, ext, actionContext, resultsByExtension);
             if (result != null) {
                 break;
             }
 
             path = string(pathPrefix, actionName, ".", ext);
-            result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
+            result = findResult(path, requiredRoot, resultCode, ext, actionContext, resultsByExtension);
             if (result != null) {
                 break;
             }
 
             // Issue #6 - Scan for result-code as page name
             path = string(pathPrefix, resultCode, ".", ext);
-            result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
+            result = findResult(path, requiredRoot, resultCode, ext, actionContext, resultsByExtension);
             if (result != null) {
                 break;
             }
@@ -283,9 +344,12 @@ public class ConventionUnknownHandler implements UnknownHandler {
 
         PackageConfig pkg = configuration.getPackageConfig(actionConfig.getPackageName());
         String ns = pkg.getNamespace();
-        String pathPrefix = determinePath(actionConfig, pkg, ns);
+        // Trusted root alone (no request-derived namespace) - see #canonicalize(String, String).
+        // Resolved once and reused for both the prefix and the containment check below.
+        String requiredRoot = conventionsService.determineResultPath(actionConfig, pkg);
+        String pathPrefix = determinePath(requiredRoot, ns);
 
-        Result result = scanResultsByExtension(ns, actionName, pathPrefix, resultCode, actionContext);
+        Result result = scanResultsByExtension(ns, actionName, pathPrefix, requiredRoot, resultCode, actionContext);
 
         if (result == null) {
             // Try /idx/action/index.jsp
@@ -297,13 +361,13 @@ public class ConventionUnknownHandler implements UnknownHandler {
                 }
 
                 String path = string(pathPrefix, actionName, "/index", nameSeparator, resultCode, ".", ext);
-                result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
+                result = findResult(path, requiredRoot, resultCode, ext, actionContext, resultsByExtension);
                 if (result != null) {
                     break;
                 }
 
                 path = string(pathPrefix, actionName, "/index.", ext);
-                result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
+                result = findResult(path, requiredRoot, resultCode, ext, actionContext, resultsByExtension);
                 if (result != null) {
                     break;
                 }
@@ -339,27 +403,33 @@ public class ConventionUnknownHandler implements UnknownHandler {
         }
     }
 
-    protected Result findResult(String path, String resultCode, String ext, ActionContext actionContext,
+    protected Result findResult(String path, String requiredRoot, String resultCode, String ext, ActionContext actionContext,
                                 Map<String, ResultTypeConfig> resultsByExtension) {
-        try {
-            LOG.trace("Checking ServletContext for {}", path);
+        String canonicalPath = canonicalize(path, requiredRoot);
+        if (canonicalPath == null) {
+            LOG.debug("Skipping result lookup: path escapes the configured result root [{}]", requiredRoot);
+            return null;
+        }
 
-            URL resource = servletContext.getResource(path);
-            if (resource != null && resource.getPath().endsWith(path)) {
+        try {
+            LOG.trace("Checking ServletContext for {}", canonicalPath);
+
+            URL resource = servletContext.getResource(canonicalPath);
+            if (resource != null && resource.getPath().endsWith(canonicalPath)) {
                 LOG.trace("Found resource {}", resource);
-                return buildResult(path, resultCode, resultsByExtension.get(ext), actionContext);
+                return buildResult(canonicalPath, resultCode, resultsByExtension.get(ext), actionContext);
             }
 
-            LOG.trace("Checking ClassLoader for {}", path);
+            LOG.trace("Checking ClassLoader for {}", canonicalPath);
 
-            String classLoaderPath = path.startsWith("/") ? path.substring(1, path.length()) : path;
+            String classLoaderPath = canonicalPath.startsWith("/") ? canonicalPath.substring(1) : canonicalPath;
             resource = ClassLoaderUtil.getResource(classLoaderPath, getClass());
             if (resource != null && resource.getPath().endsWith(classLoaderPath)) {
                 LOG.trace("Found resource {}", resource);
-                return buildResult(path, resultCode, resultsByExtension.get(ext), actionContext);
+                return buildResult(canonicalPath, resultCode, resultsByExtension.get(ext), actionContext);
             }
         } catch (MalformedURLException e) {
-            LOG.error("Unable to parse template path: {} skipping...", path);
+            LOG.error("Unable to parse template path: {} skipping...", canonicalPath);
         }
 
         return null;
@@ -402,8 +472,23 @@ public class ConventionUnknownHandler implements UnknownHandler {
      * @return The path prefix and never null.
      */
     protected String determinePath(ActionConfig actionConfig, PackageConfig packageConfig, String namespace) {
-        String finalPrefix = conventionsService.determineResultPath(actionConfig, packageConfig);
+        return determinePath(conventionsService.determineResultPath(actionConfig, packageConfig), namespace);
+    }
 
+    /**
+     * Combines an already-resolved, trusted result root with the (request-derived, untrusted)
+     * namespace. Split out of {@link #determinePath(ActionConfig, PackageConfig, String)} so that
+     * callers which also need the bare, trusted root for containment checking (see
+     * {@link #canonicalize(String, String)}) can resolve it from {@link #conventionsService} once
+     * and reuse it both here and in the lookup that follows, rather than calling the (possibly
+     * expensive, and in tests single-stubbed) {@code determineResultPath} service a second time.
+     *
+     * @param finalPrefix the trusted result root, as returned by
+     *                     {@code conventionsService.determineResultPath(...)}
+     * @param namespace    The current URL namespace.
+     * @return The path prefix and never null.
+     */
+    protected String determinePath(String finalPrefix, String namespace) {
         if (!finalPrefix.endsWith("/")) {
             finalPrefix += "/";
         }

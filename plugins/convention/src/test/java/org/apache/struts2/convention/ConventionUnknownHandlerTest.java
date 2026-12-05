@@ -108,7 +108,7 @@ public class ConventionUnknownHandlerTest extends TestCase {
 
         final ConventionUnknownHandler handler = conventionUnknownHandler(servletContext);
 
-        final ConventionUnknownHandler.Resource resource = handler.findResource(defaultResultsByExtension(),
+        final ConventionUnknownHandler.Resource resource = handler.findResource(defaultResultsByExtension(), "/",
                 "/some/path/which/does/not/exist/for/any/file/with");
 
         verify(servletContext);
@@ -125,7 +125,7 @@ public class ConventionUnknownHandlerTest extends TestCase {
         replay(servletContext);
 
         final ConventionUnknownHandler handler = conventionUnknownHandler(servletContext);
-        handler.findResource(defaultResultsByExtension(), "///canonicalized//path");
+        handler.findResource(defaultResultsByExtension(), "/", "///canonicalized//path");
 
         verify(servletContext);
     }
@@ -140,7 +140,7 @@ public class ConventionUnknownHandlerTest extends TestCase {
 
         final ConventionUnknownHandler handler = conventionUnknownHandler(servletContext);
 
-        final ConventionUnknownHandler.Resource resource = handler.findResource(defaultResultsByExtension(),
+        final ConventionUnknownHandler.Resource resource = handler.findResource(defaultResultsByExtension(), "/",
                 "///canonicalized//path");
 
         assertEquals("/canonicalized/path.default_extension", resource.path);
@@ -170,6 +170,81 @@ public class ConventionUnknownHandlerTest extends TestCase {
         for (String path : requested) {
             assertTrue(path, path.startsWith("/WEB-INF/content/does-not-exist"));
         }
+    }
+
+    /**
+     * reports2/paths.md F1 / reports2/verify-path.md: a request whose servlet path carries a
+     * container-stripped {@code ;param} suffix survives into {@link DefaultActionMapper}'s
+     * namespace with literal {@code ..} segments intact when {@code alwaysSelectFullNamespace}
+     * is on (the shipped default). Reproduces the confirmed PoC namespace
+     * ({@code "/a/../../.."}) directly against the unknown handler: before the fix, {@code
+     * canonicalize} only collapsed repeated slashes, so {@code servletContext.getResource} was
+     * asked for {@code /WEB-INF/content/a/../../../a.jspx}, which both Tomcat's real
+     * {@code ServletContext.getResource} and this test's manual resolution below confirm escapes
+     * the configured result root ({@code /WEB-INF/content}) to a plain {@code /a.jspx} at the
+     * webapp root. After the fix, every path handed to {@code getResource} must still resolve
+     * under the configured root.
+     */
+    public void testUnknownActionNamespaceDotSegmentsCannotEscapeResultRoot() throws Exception {
+        List<String> requested = new ArrayList<>();
+        ConventionUnknownHandler handler = scopedHandler(recordingServletContext(requested),
+                new PackageConfig.Builder(DEFAULT_PARENT).build(), null);
+
+        // Mirrors the confirmed PoC: raw namespace "/a/../../.." from a request like
+        // "/x/y/a/../../../a;p", actionName "a" from the final uri segment.
+        handler.handleUnknownAction("/a/../../..", "a");
+
+        for (String path : requested) {
+            assertFalse("dot segment leaked into a resource lookup: " + path, path.contains(".."));
+            assertTrue("escaped the configured result root /WEB-INF/content/: " + path,
+                    path.startsWith("/WEB-INF/content/"));
+        }
+    }
+
+    /**
+     * Sibling vector found while mapping every consumer of the same raw value (reports2/deep-path.md
+     * task 1): {@link DefaultActionMapper#allowedActionNames} (and the matching pattern on
+     * {@link org.apache.struts2.rest.RestActionMapper}/{@link
+     * org.apache.struts2.dispatcher.mapper.RestfulActionMapper}) permits {@code .} and {@code /}
+     * just like {@code allowedNamespaceNames} does, so the *action name* can carry dot segments
+     * into the same unknown-handler sinks, independently of the namespace. Proven directly against
+     * the unknown handler, regardless of what any particular upstream mapper happens to strip.
+     */
+    public void testUnknownActionNameDotSegmentsCannotEscapeResultRoot() throws Exception {
+        List<String> requested = new ArrayList<>();
+        ConventionUnknownHandler handler = scopedHandler(recordingServletContext(requested),
+                new PackageConfig.Builder(DEFAULT_PARENT).build(), null);
+
+        handler.handleUnknownAction("", "../../../a");
+
+        for (String path : requested) {
+            assertFalse("dot segment leaked into a resource lookup: " + path, path.contains(".."));
+            assertTrue("escaped the configured result root /WEB-INF/content/: " + path,
+                    path.startsWith("/WEB-INF/content/"));
+        }
+    }
+
+    public void testUnknownResultDotSegmentsCannotEscapeResultRoot() throws Exception {
+        List<String> requested = new ArrayList<>();
+        ConventionUnknownHandler handler = scopedHandler(recordingServletContext(requested),
+                new PackageConfig.Builder(DEFAULT_PARENT).build(),
+                new PackageConfig.Builder("pkg").namespace("/").build());
+        ActionConfig actionConfig = new ActionConfig.Builder("pkg", "foo", NoAnnotationAction.class.getName()).build();
+
+        handler.handleUnknownResult(null, "../../../a", actionConfig, "../../../b");
+
+        for (String path : requested) {
+            assertFalse("dot segment leaked into a resource lookup: " + path, path.contains(".."));
+            assertTrue("escaped the configured result root /WEB-INF/content/: " + path,
+                    path.startsWith("/WEB-INF/content/"));
+        }
+    }
+
+    public void testCanonicalizeAcceptsUnnormalisedResultRoot() {
+        ConventionUnknownHandler handler = scopedHandler(null, new PackageConfig.Builder(DEFAULT_PARENT).build(), null);
+
+        assertEquals("/WEB-INF/content/a.jsp", handler.canonicalize("/WEB-INF//content/./a.jsp", "/WEB-INF/./content//"));
+        assertNull(handler.canonicalize("/WEB-INF/content/../a.jsp", "/WEB-INF/content/"));
     }
 
     public void testUnknownResultUsesScopedResultPathOfActionPackage() throws Exception {

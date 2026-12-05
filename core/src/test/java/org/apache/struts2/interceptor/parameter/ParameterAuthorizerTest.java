@@ -507,6 +507,43 @@ public class ParameterAuthorizerTest {
 
     // --- Inner test classes ---
 
+    // --- WW-5884: root property and depth are taken from the parsed OGNL expression ---
+
+    @Test
+    public void quotedKeyContainingADot_isOneLevel_authorizedAtDepthOne() {
+        // The text-based derivation counted the '.' inside the key and asked for depth 2
+        var action = new MapHolderAction();
+        assertThat(authorizer.isAuthorized("settings['a.b']", action, action)).isTrue();
+    }
+
+    @Test
+    public void quotedKeyContainingADot_secondLevel_stillRejectedAtDepthOne() {
+        var action = new MapHolderAction();
+        assertThat(authorizer.isAuthorized("settings['a.b'].c", action, action)).isFalse();
+    }
+
+    @Test
+    public void nameWithoutNamedRoot_rejected() {
+        var action = new SecureAction();
+        assertThat(authorizer.isAuthorized("[0].name", action, action)).isFalse();
+        assertThat(authorizer.isAuthorized("['name']", action, action)).isFalse();
+    }
+
+    @Test
+    public void unparsableName_rejected() {
+        var action = new SecureAction();
+        assertThat(authorizer.isAuthorized("address..city", action, action)).isFalse();
+    }
+
+    public static class MapHolderAction {
+        private final Map<String, Object> settings = new HashMap<>();
+
+        @StrutsParameter(depth = 1)
+        public Map<String, Object> getSettings() {
+            return settings;
+        }
+    }
+
     public static class PreviousAction {
         private String foo;
 

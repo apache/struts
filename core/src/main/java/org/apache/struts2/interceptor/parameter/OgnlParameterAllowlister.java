@@ -37,9 +37,6 @@ import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.Optional;
 
-import static org.apache.commons.lang3.StringUtils.indexOfAny;
-import static org.apache.struts2.security.DefaultAcceptedPatternsChecker.NESTING_CHARS;
-import static org.apache.struts2.security.DefaultAcceptedPatternsChecker.NESTING_CHARS_STR;
 
 /**
  * Default {@link ParameterAllowlister}. Registers the root property's class (and generic type args for {@code depth >= 2})
@@ -85,13 +82,13 @@ public class OgnlParameterAllowlister implements ParameterAllowlister {
         if (parameterName == null || parameterName.isEmpty() || target == null) {
             return;
         }
-        long paramDepth = parameterName.codePoints().mapToObj(c -> (char) c).filter(NESTING_CHARS::contains).count();
-        if (paramDepth == 0) {
+        // Root property and depth come from the expression OGNL will evaluate, not from the text of the name
+        ParameterPath path = ParameterPath.of(parameterName, ognlUtil);
+        if (path == null || path.getDepth() == 0) {
             return;
         }
-
-        int nestingIndex = indexOfAny(parameterName, NESTING_CHARS_STR);
-        String rootProperty = nestingIndex == -1 ? parameterName : parameterName.substring(0, nestingIndex);
+        long paramDepth = path.getDepth();
+        String rootProperty = path.getRootProperty();
         String normalisedRootProperty = Character.toLowerCase(rootProperty.charAt(0)) + rootProperty.substring(1);
 
         if (allowlistViaPropertyDescriptor(target, normalisedRootProperty, paramDepth)) {

@@ -232,12 +232,15 @@ public class StrutsParameterAnnotationTest {
     }
 
     /**
-     * Public Pojo field can be injected two levels when annotated with depth two, using the bracket syntax.
+     * {@code a('key')('key')} is not a chain of subscripts: OGNL parses it as an {@code ASTEval}, which evaluates the
+     * result of {@code a('key')} as a further expression. {@code StrutsParameterNodeGuard} already refuses that node when
+     * the parameter is bound (WW-5881), and since WW-5884 the authorizer, which reads the root property and depth from
+     * the same parse, rejects it too instead of guessing a depth from the parentheses.
      */
     @Test
     public void publicNestedPojoDepthTwo_bracket() {
-        testParameter(new FieldAction(), "publicPojoDepthTwo('key')('key')", true);
-        assertThat(threadAllowlist.getAllowlist()).containsExactlyInAnyOrderElementsOf(getParentClasses(Pojo.class));
+        testParameter(new FieldAction(), "publicPojoDepthTwo('key')('key')", false);
+        assertThat(threadAllowlist.getAllowlist()).isEmpty();
     }
 
     /**

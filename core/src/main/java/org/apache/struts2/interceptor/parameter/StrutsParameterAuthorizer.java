@@ -47,9 +47,6 @@ import java.util.Optional;
 
 import static java.lang.String.format;
 import static java.util.Comparator.comparingInt;
-import static org.apache.commons.lang3.StringUtils.indexOfAny;
-import static org.apache.struts2.security.DefaultAcceptedPatternsChecker.NESTING_CHARS;
-import static org.apache.struts2.security.DefaultAcceptedPatternsChecker.NESTING_CHARS_STR;
 import static org.apache.struts2.util.DebugUtils.notifyDeveloperOfError;
 
 /**
@@ -128,16 +125,15 @@ public class StrutsParameterAuthorizer implements ParameterAuthorizer {
             return true;
         }
 
-        long paramDepth = parameterDepth(parameterName);
-
-        int nestingIndex = indexOfAny(parameterName, NESTING_CHARS_STR);
-        String rootProperty = nestingIndex == -1 ? parameterName : parameterName.substring(0, nestingIndex);
-        if (rootProperty.isEmpty()) {
-            LOG.debug("Parameter [{}] begins with a nesting character, so it names no root property to authorize; rejecting",
+        // Root property and depth come from the expression OGNL will evaluate, not from the text of the name
+        ParameterPath path = ParameterPath.of(parameterName, ognlUtil);
+        if (path == null) {
+            LOG.debug("Parameter [{}] does not start with a named property, so it names no root property to authorize; rejecting",
                     parameterName);
             return false;
         }
-        String normalisedRootProperty = Introspector.decapitalize(rootProperty);
+        long paramDepth = path.getDepth();
+        String normalisedRootProperty = Introspector.decapitalize(path.getRootProperty());
 
         // Transition mode: depth-0 (non-nested) parameters are exempt. Checked before the ModelDriven
         // exemption so that it also covers a ModelDriven action's own members, which would otherwise
@@ -158,8 +154,13 @@ public class StrutsParameterAuthorizer implements ParameterAuthorizer {
         return hasValidAnnotatedMember(normalisedRootProperty, target, paramDepth);
     }
 
-    private static long parameterDepth(String parameterName) {
-        return parameterName.codePoints().mapToObj(c -> (char) c).filter(NESTING_CHARS::contains).count();
+    /**
+     * The nesting depth of a parameter name as OGNL parses it, or {@link Long#MAX_VALUE} (the most restrictive depth)
+     * if it does not parse to a path that starts with a named property.
+     */
+    private long parameterDepth(String parameterName) {
+        ParameterPath path = ParameterPath.of(parameterName, ognlUtil);
+        return path == null ? Long.MAX_VALUE : path.getDepth();
     }
 
     /**

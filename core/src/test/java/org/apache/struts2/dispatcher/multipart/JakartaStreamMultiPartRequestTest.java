@@ -79,23 +79,59 @@ public class JakartaStreamMultiPartRequestTest extends AbstractMultiPartRequestT
                 .containsExactly("struts.messages.upload.error.FileUploadSizeException");
     }
 
+    private long readStream(InputStream input, StringBuilder result, long maxLength) throws ReflectiveOperationException {
+        Method method = JakartaStreamMultiPartRequest.class.getDeclaredMethod(
+                "readStream", InputStream.class, StringBuilder.class, long.class);
+        method.setAccessible(true);
+        return (long) method.invoke(multiPart, input, result, maxLength);
+    }
+
     @Test
     public void readStreamProperlyHandlesResources() throws Exception {
         // Create a test input stream with known data
         byte[] testData = "test data for stream reading".getBytes(StandardCharsets.UTF_8);
         InputStream testStream = new java.io.ByteArrayInputStream(testData);
-        
-        JakartaStreamMultiPartRequest streamMultiPart = new JakartaStreamMultiPartRequest();
-        
-        // Use reflection to access private readStream method
-        Method readStreamMethod = JakartaStreamMultiPartRequest.class.getDeclaredMethod("readStream", InputStream.class);
-        readStreamMethod.setAccessible(true);
-        
-        // when
-        String result = (String) readStreamMethod.invoke(streamMultiPart, testStream);
-        
-        // then
-        assertThat(result).isEqualTo("test data for stream reading");
+        StringBuilder result = new StringBuilder();
+
+        readStream(testStream, result, Long.MAX_VALUE);
+
+        assertThat(result.toString()).isEqualTo("test data for stream reading");
+    }
+
+    @Test
+    public void readStreamKeepsAtMostMaxLengthCharacters() throws Exception {
+        InputStream input = new java.io.ByteArrayInputStream("A".repeat(100_000).getBytes(StandardCharsets.UTF_8));
+        StringBuilder result = new StringBuilder();
+
+        long length = readStream(input, result, 10L);
+
+        assertThat(length).isEqualTo(100_000L);
+        assertThat(result).hasSize(10);
+    }
+
+    @Test
+    public void readStreamCountsCharactersNotBytes() throws Exception {
+        InputStream input = new java.io.ByteArrayInputStream("ąęś".getBytes(StandardCharsets.UTF_8));
+        StringBuilder result = new StringBuilder();
+
+        long length = readStream(input, result, 3L);
+
+        assertThat(length).isEqualTo(3L);
+        assertThat(result.toString()).isEqualTo("ąęś");
+    }
+
+    @Test
+    public void maxStringLengthReportsActualLengthOfLargeField() throws IOException {
+        String content = formField("longText", "x".repeat(100_000)) +
+                endline + "--" + boundary + "--";
+        mockRequest.setContent(content.getBytes(StandardCharsets.UTF_8));
+
+        multiPart.setMaxStringLength("10");
+        multiPart.parse(mockRequest, tempDir);
+
+        assertThat(multiPart.getParameterValues("longText")).isNull();
+        assertThat(multiPart.getErrors()).singleElement()
+                .satisfies(error -> assertThat(error.getArgs()).containsExactly("longText", 10L, 100_000L));
     }
 
     @Test
@@ -107,15 +143,8 @@ public class JakartaStreamMultiPartRequestTest extends AbstractMultiPartRequestT
                 throw new IOException("Simulated stream failure");
             }
         };
-        
-        JakartaStreamMultiPartRequest streamMultiPart = new JakartaStreamMultiPartRequest();
-        
-        // Use reflection to access private readStream method
-        Method readStreamMethod = JakartaStreamMultiPartRequest.class.getDeclaredMethod("readStream", InputStream.class);
-        readStreamMethod.setAccessible(true);
-        
-        // when/then - should propagate the exception
-        assertThatThrownBy(() -> readStreamMethod.invoke(streamMultiPart, faultyStream))
+
+        assertThatThrownBy(() -> readStream(faultyStream, new StringBuilder(), Long.MAX_VALUE))
                 .isInstanceOf(InvocationTargetException.class)
                 .cause()
                 .isInstanceOf(IOException.class)
@@ -126,17 +155,9 @@ public class JakartaStreamMultiPartRequestTest extends AbstractMultiPartRequestT
     public void readStreamHandlesEmptyStream() throws Exception {
         // Create an empty stream
         InputStream emptyStream = new java.io.ByteArrayInputStream(new byte[0]);
-        
-        JakartaStreamMultiPartRequest streamMultiPart = new JakartaStreamMultiPartRequest();
-        
-        // Use reflection to access private readStream method
-        Method readStreamMethod = JakartaStreamMultiPartRequest.class.getDeclaredMethod("readStream", InputStream.class);
-        readStreamMethod.setAccessible(true);
-        
-        // when
-        String result = (String) readStreamMethod.invoke(streamMultiPart, emptyStream);
-        
-        // then
+        StringBuilder result = new StringBuilder();
+
+        assertThat(readStream(emptyStream, result, Long.MAX_VALUE)).isZero();
         assertThat(result).isEmpty();
     }
 
@@ -150,19 +171,11 @@ public class JakartaStreamMultiPartRequestTest extends AbstractMultiPartRequestT
         
         byte[] testData = largeData.toString().getBytes(StandardCharsets.UTF_8);
         InputStream largeStream = new java.io.ByteArrayInputStream(testData);
-        
-        JakartaStreamMultiPartRequest streamMultiPart = new JakartaStreamMultiPartRequest();
-        
-        // Use reflection to access private readStream method
-        Method readStreamMethod = JakartaStreamMultiPartRequest.class.getDeclaredMethod("readStream", InputStream.class);
-        readStreamMethod.setAccessible(true);
-        
-        // when
-        String result = (String) readStreamMethod.invoke(streamMultiPart, largeStream);
-        
-        // then
-        assertThat(result).isEqualTo(largeData.toString());
-        assertThat(result.length()).isGreaterThan(1024); // Verify it's larger than internal buffer
+        StringBuilder result = new StringBuilder();
+
+        readStream(largeStream, result, Long.MAX_VALUE);
+
+        assertThat(result.toString()).isEqualTo(largeData.toString());
     }
 
     @Test

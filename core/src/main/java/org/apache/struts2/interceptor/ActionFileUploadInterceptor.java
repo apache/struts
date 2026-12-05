@@ -187,7 +187,7 @@ import java.util.List;
  *            this.uploadedFile = uploadedFiles.get(0);
  *            this.fileName = uploadedFile.getName();
  *            this.contentType = uploadedFile.getContentType();
- *            // getOriginalName() is untrusted client input; getOriginalBaseName() is the basename, for display
+ *            // getOriginalBaseName() keeps only the part of the client's file name after the last / or \
  *            this.originalName = uploadedFile.getOriginalBaseName();
  *        }
  *    }

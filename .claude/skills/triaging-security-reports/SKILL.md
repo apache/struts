@@ -112,14 +112,20 @@ Disclosure: private (security@ only)  |  public — <where>, <date>, <link>
 
 A report is public when its text is already readable by anyone: a Full Disclosure or oss-security
 post, a blog, a public GitHub or Jira issue, a scanner or SCA advisory id, a social-media thread.
+A ticket or PR the project files after triaging a private report does not make that report public:
+the report stays private, and the ticket is the project's own record.
 The verdict does not change with the channel. The follow-up does:
 
 - **Private, any verdict** — the reporter gets the reply; nothing is published before the PMC decides.
 - **Public, vulnerability** — the bulletin is the public statement
   ([`creating-security-bulletins`](../creating-security-bulletins/SKILL.md)).
-- **Public, not a vulnerability** — any `OUT-OF-MODEL`, `BY-DESIGN`, `KNOWN-NON-FINDING` or
-  `DUPLICATE` disposition, or `VALID-HARDENING` alone — a `[NOT-VULNERABILITY]` notice on
-  `user@struts.apache.org` is owed, and the assessment says so in a second line:
+- **Public, not a vulnerability, and the public text claims one** — the post, advisory, ticket or
+  PR says the framework has a vulnerability (or names an exploit, an attack, a CVE), and the
+  disposition is `OUT-OF-MODEL`, `BY-DESIGN`, `KNOWN-NON-FINDING`, `DUPLICATE`, or
+  `VALID-HARDENING` alone — a `[NOT-VULNERABILITY]` notice on `user@struts.apache.org` is owed,
+  and the assessment says so in a second line. Only an assertion in the post, advisory, ticket
+  description or PR description counts as the claim; a question ("possible DoS?") or a claim made
+  in someone else's comment does not.
 
   ```
   Outcome notice: owed — [NOT-VULNERABILITY] <subject>
@@ -134,7 +140,15 @@ The verdict does not change with the channel. The follow-up does:
   (`WW ticket needed first: REST plugin reads chunked bodies under the bounded reader`), not a
   notice that says "tracked in the issue tracker".
 
-Posting the notice is the PMC's decision and drafting it is a task the user starts — the gate
+- **Public, not a vulnerability, and the public text claims none** — a bug or improvement ticket,
+  or a PR, that describes behaviour (and perhaps a fix) and claims nothing. No notice: there is no
+  claim for one to answer, and the ticket is already the public record. The second line reads:
+
+  ```
+  Outcome notice: not owed — no vulnerability claimed
+  ```
+
+Where a notice is owed, posting it is the PMC's decision and drafting it is a task the user starts — the gate
 below applies to it exactly as to a reporter reply. The assessment's part is the two lines above.
 
 ## Drafting the reply — only when you are asked
@@ -178,12 +192,13 @@ Once you *have* been asked:
   thread about a dispute.
 - Acknowledge anything the reporter got right (e.g. correct CVE-fix verification) — it builds the relationship and signals you actually read it.
 - Keep it private: no public issue, PR, Jira, or list thread before triage. Never open a PR that is itself the security fix (see [`CLAUDE.md`](../../../CLAUDE.md)).
-  After triage, a public report closed as a non-vulnerability gets its `[NOT-VULNERABILITY]` notice
-  (below); a private report gets its reply and nothing public.
+  After triage, a public vulnerability claim closed as a non-vulnerability gets its
+  `[NOT-VULNERABILITY]` notice (below); a private report gets its reply and no notice — any ticket
+  the project files for it is the project's own record.
 
 ### The `[NOT-VULNERABILITY]` notice
 
-Asked for the user-list notice on a public report, write it as these parts, in this order. It is
+Asked for the user-list notice on a public vulnerability claim, write it as these parts, in this order. It is
 the shape the Logging PMC posts on `log4j-user@` (search that list for `[NOT-VULNERABILITY]` for
 live examples):
 

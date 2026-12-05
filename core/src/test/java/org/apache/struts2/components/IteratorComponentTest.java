@@ -33,6 +33,11 @@ import java.util.Locale;
 
 public class IteratorComponentTest extends StrutsInternalTestCase {
 
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{FooAction.class, TestAction.class, User.class};
+    }
+
     private ValueStack stack;
     private IteratorComponent ic;
 

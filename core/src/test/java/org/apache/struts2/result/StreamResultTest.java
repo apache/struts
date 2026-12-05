@@ -40,6 +40,11 @@ import static org.apache.struts2.security.DefaultNotExcludedAcceptedPatternsChec
  */
 public class StreamResultTest extends StrutsInternalTestCase {
 
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{MyImageAction.class};
+    }
+
     private StreamResult result;
     private MockHttpServletResponse response;
 

@@ -34,6 +34,14 @@ import freemarker.template.ObjectWrapper;
  */
 public class FreemarkerTest extends StrutsInternalTestCase {
 
+    /**
+     * Not migrated to the shipped allowlist setting yet (WW-5662): this test reads through the CompoundRoot from FreeMarker, which needs a closer look before it can run with the allowlist on.
+     */
+    @Override
+    protected boolean isAllowlistEnabled() {
+        return false;
+    }
+
     TestAction testAction = null;
 
 

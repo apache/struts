@@ -472,6 +472,15 @@ public final class StrutsConstants {
     public static final String STRUTS_VALIDATORS_SKIP_VALIDATORS_ON_CONVERSION_ERROR = "struts.validators.skipValidatorsOnConversionError";
 
     /**
+     * Whether a validator param that cannot be converted to its property type fails building the validator, instead of
+     * being logged and left unset. Defaults to false; planned to become the default in 8.0.0 (WW-5892).
+     *
+     * @see org.apache.struts2.factory.DefaultValidatorFactory
+     * @since 7.6.0
+     */
+    public static final String STRUTS_VALIDATORS_FAIL_ON_UNCONVERTIBLE_PARAM = "struts.validators.failOnUnconvertibleParam";
+
+    /**
      * The {@link org.apache.struts2.util.ValueStackFactory} implementation class
      */
     public static final String STRUTS_VALUESTACKFACTORY = "struts.valueStackFactory";

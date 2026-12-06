@@ -25,6 +25,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.ObjectFactory;
 import org.apache.struts2.StrutsConstants;
+import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.inject.Inject;
 import org.apache.struts2.util.reflection.ReflectionException;
 import org.apache.struts2.util.reflection.ReflectionProvider;
@@ -44,6 +45,7 @@ public class DefaultValidatorFactory implements ValidatorFactory {
     private ObjectFactory objectFactory;
     private ReflectionProvider reflectionProvider;
     private boolean devMode;
+    private boolean failOnUnconvertibleParam;
 
     @Inject
     public void setObjectFactory(ObjectFactory objectFactory) {
@@ -60,6 +62,11 @@ public class DefaultValidatorFactory implements ValidatorFactory {
         this.devMode = BooleanUtils.toBoolean(devMode);
     }
 
+    @Inject(value = StrutsConstants.STRUTS_VALIDATORS_FAIL_ON_UNCONVERTIBLE_PARAM, required = false)
+    public void setFailOnUnconvertibleParam(String failOnUnconvertibleParam) {
+        this.failOnUnconvertibleParam = BooleanUtils.toBoolean(failOnUnconvertibleParam);
+    }
+
     public Validator buildValidator(String className, Map<String, Object> params, Map<String, Object> extraContext) throws Exception {
         Validator validator = (Validator) objectFactory.buildBean(className, extraContext);
         if (params != null) {
@@ -74,6 +81,10 @@ public class DefaultValidatorFactory implements ValidatorFactory {
             reflectionProvider.setProperty(name, value, validator, extraContext, true);
         } catch (ReflectionException e) {
             if (hasWritableProperty(validator, name)) {
+                if (failOnUnconvertibleParam) {
+                    throw new ConfigurationException(String.format("Validator [%s] param [%s]: value [%s] cannot be converted (%s)",
+                            className, name, value, ExceptionUtils.getRootCauseMessage(e)), e);
+                }
                 LOG.log(devMode ? Level.ERROR : Level.WARN, "Validator [{}] ignores param [{}]: value [{}] cannot be converted ({})",
                         className, name, value, ExceptionUtils.getRootCauseMessage(e));
             }

@@ -28,9 +28,7 @@ import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.io.Reader;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -84,27 +82,6 @@ public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
     }
 
     /**
-     * Reads the stream as UTF-8, keeping at most {@code maxLength} characters in {@code result}.
-     * The rest of the stream is still read so the full length can be reported.
-     *
-     * @return the total number of characters in the stream
-     */
-    private long readStream(InputStream inputStream, StringBuilder result, long maxLength) throws IOException {
-        Reader reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8);
-        char[] buffer = new char[1024];
-        long total = 0;
-        for (int length; (length = reader.read(buffer)) != -1; ) {
-            if (total + length <= maxLength) {
-                result.append(buffer, 0, length);
-            } else if (total < maxLength) {
-                result.append(buffer, 0, (int) (maxLength - total));
-            }
-            total += length;
-        }
-        return total;
-    }
-
-    /**
      * Processes a normal form field (non-file) from the multipart request using streaming API.
      *
      * <p>This method handles text form fields by:</p>
@@ -120,7 +97,7 @@ public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
      *
      * @param fileItemInput a form field item input from the streaming API
      * @throws IOException if an error occurs reading the input stream
-     * @see #readStream(InputStream, StringBuilder, long)
+     * @see #readFormField(InputStream, Charset, StringBuilder, long)
      * @see #exceedsMaxStringLength(String, long)
      */
     protected void processFileItemAsFormField(FileItemInput fileItemInput) throws IOException {
@@ -134,8 +111,8 @@ public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
         parameterCount++;
 
         StringBuilder fieldValue = new StringBuilder();
-        long length = readStream(fileItemInput.getInputStream(), fieldValue,
-                maxStringLength != null ? maxStringLength : Long.MAX_VALUE);
+        long length = readFormField(fileItemInput.getInputStream(), StandardCharsets.UTF_8, fieldValue,
+                maxStringLengthCap());
         if (exceedsMaxStringLength(fieldName, length)) {
             return;
         }

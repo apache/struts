@@ -20,7 +20,9 @@ package org.apache.struts2.factory;
 
 import org.apache.logging.log4j.Level;
 import org.apache.struts2.StrutsConstants;
+import org.apache.struts2.StrutsException;
 import org.apache.struts2.StrutsInternalTestCase;
+import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.test.LogCapture;
 import org.apache.struts2.validator.ValidatorConfig;
 import org.apache.struts2.validator.ValidatorFactory;
@@ -30,6 +32,7 @@ import java.time.LocalDate;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 public class DefaultValidatorFactoryTest extends StrutsInternalTestCase {
 
@@ -94,5 +97,51 @@ public class DefaultValidatorFactoryTest extends StrutsInternalTestCase {
 
             assertThat(logs.messages()).isEmpty();
         }
+    }
+
+    public void testUnconvertibleParamFailsTheValidatorWhenEnabled() {
+        enableFailOnUnconvertibleParam();
+
+        Throwable thrown = catchThrowable(() -> localDateValidator("01/02/2026"));
+
+        assertThat(thrown).isInstanceOf(StrutsException.class);
+        assertThat(thrown.getCause()).isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining(LocalDateRangeFieldValidator.class.getName())
+                .hasMessageContaining("[min]")
+                .hasMessageContaining("[01/02/2026]");
+    }
+
+    public void testUnconvertibleIntParamFailsTheValidatorWhenEnabled() {
+        enableFailOnUnconvertibleParam();
+        ValidatorConfig config = new ValidatorConfig.Builder("int")
+                .addParam("fieldName", "age")
+                .addParam("min", "abc")
+                .build();
+
+        Throwable thrown = catchThrowable(() -> validatorFactory.getValidator(config));
+
+        assertThat(thrown).isInstanceOf(StrutsException.class);
+        assertThat(thrown.getCause()).isInstanceOf(ConfigurationException.class)
+                .hasMessageContaining("[min]")
+                .hasMessageContaining("[abc]");
+    }
+
+    public void testConvertibleParamAndParamWithoutPropertyStillWorkWhenEnabled() {
+        enableFailOnUnconvertibleParam();
+        ValidatorConfig config = new ValidatorConfig.Builder("required")
+                .addParam("fieldName", "name")
+                .addParam("methodName", "execute")
+                .build();
+
+        try (LogCapture logs = new LogCapture(DefaultValidatorFactory.class)) {
+            assertThat(localDateValidator("2026-02-01").getMin()).isEqualTo(LocalDate.of(2026, 2, 1));
+            assertThat(validatorFactory.getValidator(config)).isNotNull();
+            assertThat(logs.messages()).isEmpty();
+        }
+    }
+
+    private void enableFailOnUnconvertibleParam() {
+        initDispatcher(Map.of(StrutsConstants.STRUTS_VALIDATORS_FAIL_ON_UNCONVERTIBLE_PARAM, "true"));
+        validatorFactory = container.getInstance(ValidatorFactory.class);
     }
 }

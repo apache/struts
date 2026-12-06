@@ -305,14 +305,26 @@ public abstract class AbstractMultiPartRequest implements MultiPartRequest {
     }
 
     protected boolean exceedsMaxStringLength(String fieldName, String fieldValue) {
-        if (maxStringLength != null && fieldValue.length() > maxStringLength) {
+        return exceedsMaxStringLength(fieldName, fieldValue.length());
+    }
+
+    /**
+     * Checks the field length against the configured limit and records an error if it is exceeded.
+     *
+     * @param fieldName name of the form field
+     * @param length number of characters in the field, as counted by {@link String#length()}
+     * @return true if the field exceeds the limit
+     * @since 7.6.0
+     */
+    protected boolean exceedsMaxStringLength(String fieldName, long length) {
+        if (maxStringLength != null && length > maxStringLength) {
             if (LOG.isDebugEnabled()) {
-                LOG.debug("Form field: {} of size: {} bytes exceeds limit of: {}.",
-                        normalizeSpace(fieldName), fieldValue.length(), maxStringLength);
+                LOG.debug("Form field: {} of length: {} characters exceeds limit of: {}.",
+                        normalizeSpace(fieldName), length, maxStringLength);
             }
             LocalizedMessage localizedMessage = new LocalizedMessage(this.getClass(),
                     STRUTS_MESSAGES_UPLOAD_ERROR_PARAMETER_TOO_LONG_KEY, null,
-                    new Object[]{fieldName, maxStringLength, fieldValue.length()});
+                    new Object[]{fieldName, maxStringLength, length});
             addErrorIfAbsent(localizedMessage);
             return true;
         }

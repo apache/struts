@@ -20,6 +20,7 @@ package org.apache.struts2.dispatcher;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.struts2.webjars.StrutsWebJarUrlProvider;
 import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -70,8 +71,7 @@ public class DefaultStaticContentLoaderWebJarTest {
         webJarLoader.setServeStaticContent("true");
         webJarLoader.setStaticContentPath("/static");
         webJarLoader.setServeStaticBrowserCache("true");
-        org.apache.struts2.webjars.StrutsWebJarUrlProvider provider =
-            new org.apache.struts2.webjars.StrutsWebJarUrlProvider();
+        StrutsWebJarUrlProvider provider = new StrutsWebJarUrlProvider();
         provider.setEnabled(String.valueOf(enabled));
         provider.setAllowlist("");
         provider.setStaticContentPath("/static");
@@ -104,12 +104,10 @@ public class DefaultStaticContentLoaderWebJarTest {
         HttpServletResponse response = mock(HttpServletResponse.class);
         ByteArrayOutputStream captured = new ByteArrayOutputStream();
         when(response.getOutputStream()).thenReturn(new WebJarTestServletOutputStream(captured));
-        var provider = new org.apache.struts2.webjars.StrutsWebJarUrlProvider();
+        var provider = new StrutsWebJarUrlProvider();
 
         String url = provider.resolveUrl("ww5866-test/theme;dark.css", request).orElseThrow();
         assertThat(url).isEqualTo("/myapp/static/webjars/ww5866-test/1.0.0/theme%3Bdark.css");
-        // Model the decoded, context-relative path supplied by a servlet container.
-        // This does not exercise a container's path-parameter parsing.
         String decodedPath = URI.create(url).getPath().substring(request.getContextPath().length());
         webJarLoader.findStaticResource(decodedPath, request, response);
 

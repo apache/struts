@@ -23,6 +23,8 @@ import org.assertj.core.api.SoftAssertions;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.net.URI;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -119,7 +121,9 @@ public class StrutsWebJarUrlProviderTest {
             {"a?b.js", "a%3Fb.js"},
             {"a#b.js", "a%23b.js"},
             {"a%b.js", "a%25b.js"},
-            {"a+b.js", "a+b.js"},
+            {"it's.js", "it%27s.js"},
+            {"a&copy.js", "a%26copy.js"},
+            {"a+b.js", "a%2Bb.js"},
             {"\u65b0\u805e.js", "%E6%96%B0%E8%81%9E.js"},
             {"e\u0301.js", "e%CC%81.js"},
             {"\ud83d\ude00.js", "%F0%9F%98%80.js"},
@@ -128,15 +132,33 @@ public class StrutsWebJarUrlProviderTest {
             {"a<b>.js", "a%3Cb%3E.js"},
             {"a%20b.js", "a%2520b.js"},
             {"nested/jquery.min.js", "nested/jquery.min.js"},
-            {"a-._~!$&'()*+,;=:@b.js", "a-._~!$&'()*+,%3B=:@b.js"}
+            {"a-._~!$&'()*+,;=:@b.js", "a-._%7E%21%24%26%27%28%29*%2B%2C%3B%3D%3A%40b.js"}
         };
         SoftAssertions.assertSoftly(softly -> {
             for (String[] path : paths) {
                 softly.assertThat(provider.resolveUrl("jquery/" + path[0], request))
                     .as("logical file path %s", path[0])
                     .hasValue(prefix + path[1]);
+                String url = provider.resolveUrl("jquery/" + path[0], request).orElseThrow();
+                String decodedPath = URI.create(url).getPath().substring("/myapp/static/webjars/".length());
+                softly.assertThat(provider.resolveResourcePath("jquery/" + path[0]))
+                    .as("decoded resource path for %s", path[0])
+                    .hasValue("META-INF/resources/webjars/" + decodedPath);
             }
         });
+    }
+
+    @Test
+    public void preservesExplicitVersionInLocatorPath() {
+        String unversionedPath = "ww5866-test/theme;dark.css";
+        String versionedPath = "ww5866-test/1.0.0/theme;dark.css";
+
+        assertThat(provider.resolveUrl(versionedPath, request))
+            .hasValue("/myapp/static/webjars/ww5866-test/1.0.0/theme%3Bdark.css")
+            .isEqualTo(provider.resolveUrl(unversionedPath, request));
+        assertThat(provider.resolveResourcePath(versionedPath))
+            .hasValue("META-INF/resources/webjars/" + versionedPath)
+            .isEqualTo(provider.resolveResourcePath(unversionedPath));
     }
 
     @Test

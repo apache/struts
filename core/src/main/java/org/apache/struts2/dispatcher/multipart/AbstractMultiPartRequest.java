@@ -149,6 +149,14 @@ public abstract class AbstractMultiPartRequest implements MultiPartRequest {
     }
 
     /**
+     * @return {@link #maxStringLength}, or {@link Long#MAX_VALUE} when no limit is set or it is negative
+     * @since 6.14.0
+     */
+    protected long maxStringLengthCap() {
+        return maxStringLength != null && maxStringLength >= 0 ? maxStringLength : Long.MAX_VALUE;
+    }
+
+    /**
      * Checks the size of a form field against the configured limit and records an error if it is exceeded.
      *
      * @param fieldName name of the form field
@@ -157,7 +165,7 @@ public abstract class AbstractMultiPartRequest implements MultiPartRequest {
      * @since 6.14.0
      */
     protected boolean exceedsMaxStringLength(String fieldName, long size) {
-        if (maxStringLength != null && maxStringLength >= 0 && size > maxStringLength) {
+        if (size > maxStringLengthCap()) {
             if (LOG.isDebugEnabled()) {
                 LOG.debug("Form field [{}] of size [{}] bytes exceeds limit of [{}].", normalizeSpace(fieldName), size, maxStringLength);
             }

@@ -30,6 +30,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -51,7 +52,7 @@ public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
 
     private int fileCount;
     private int parameterCount;
-    private Charset charset;
+    private Charset charset = StandardCharsets.UTF_8;
 
     /**
      * Processes the upload.

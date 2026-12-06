@@ -44,6 +44,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 public class DefaultInterceptorFactoryTest extends StrutsInternalTestCase {
 
+    /**
+     * Not migrated to the shipped allowlist setting yet (WW-5662): this test builds interceptors directly, so the definition params target is not allowlisted the way the configuration provider would do it.
+     */
+    @Override
+    protected boolean isAllowlistEnabled() {
+        return false;
+    }
+
     private InterceptorFactory factory;
 
     @Override

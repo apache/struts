@@ -47,6 +47,11 @@ import freemarker.template.TemplateSequenceModel;
 
 public class TagModelTest extends StrutsInternalTestCase {
 
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{InternalBean.class};
+    }
+
     final Object ADAPTER_TEMPLATE_MODEL_CONTAINED_OBJECT = new Object();
     final Object WRAPPING_TEMPLATE_MODEL_CONTAINED_OBJECT = new Object();
 

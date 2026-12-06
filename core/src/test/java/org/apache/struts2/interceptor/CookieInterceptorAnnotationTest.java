@@ -37,6 +37,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class CookieInterceptorAnnotationTest extends StrutsInternalTestCase {
 
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{AnnotatedAction.class, ModelDrivenAction.class, Model.class};
+    }
+
     private CookieInterceptor interceptor;
 
     @Override

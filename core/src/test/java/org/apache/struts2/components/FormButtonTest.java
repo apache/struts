@@ -32,6 +32,11 @@ import org.apache.struts2.util.ValueStack;
  */
 public class FormButtonTest extends StrutsInternalTestCase {
 
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{TestBean.class};
+    }
+
     public void testPopulateComponentHtmlId1() {
         MockHttpServletRequest req = new MockHttpServletRequest();
         MockHttpServletResponse res = new MockHttpServletResponse();

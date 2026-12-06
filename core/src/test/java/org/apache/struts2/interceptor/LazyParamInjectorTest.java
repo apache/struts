@@ -32,6 +32,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 public class LazyParamInjectorTest extends StrutsInternalTestCase {
 
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{Holder.class, Bean.class};
+    }
+
     public static class Holder extends DisableParams {
         private String name;
         private Long size;

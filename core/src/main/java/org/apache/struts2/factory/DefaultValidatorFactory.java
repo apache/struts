@@ -62,6 +62,11 @@ public class DefaultValidatorFactory implements ValidatorFactory {
         this.devMode = BooleanUtils.toBoolean(devMode);
     }
 
+    @Inject(value = StrutsConstants.STRUTS_VALIDATORS_FAIL_ON_UNCONVERTIBLE_PARAM, required = false)
+    public void setFailOnUnconvertibleParam(String failOnUnconvertibleParam) {
+        this.failOnUnconvertibleParam = BooleanUtils.toBoolean(failOnUnconvertibleParam);
+    }
+
     public Validator buildValidator(String className, Map<String, Object> params, Map<String, Object> extraContext) throws Exception {
         Validator validator = (Validator) objectFactory.buildBean(className, extraContext);
         if (params != null) {
@@ -69,11 +74,6 @@ public class DefaultValidatorFactory implements ValidatorFactory {
         }
 
         return validator;
-    }
-
-    @Inject(value = StrutsConstants.STRUTS_VALIDATORS_FAIL_ON_UNCONVERTIBLE_PARAM, required = false)
-    public void setFailOnUnconvertibleParam(String failOnUnconvertibleParam) {
-        this.failOnUnconvertibleParam = BooleanUtils.toBoolean(failOnUnconvertibleParam);
     }
 
     private void setParam(String className, Validator validator, String name, Object value, Map<String, Object> extraContext) {

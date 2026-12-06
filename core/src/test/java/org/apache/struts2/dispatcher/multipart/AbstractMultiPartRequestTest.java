@@ -1126,7 +1126,7 @@ abstract class AbstractMultiPartRequestTest {
     @Test
     public void fieldFallsBackToDefaultEncoding() throws IOException {
         Charset latin2 = Charset.forName("ISO-8859-2");
-        mockRequest.setCharacterEncoding(null);
+        mockRequest.setCharacterEncoding((String) null);
         multiPart.setDefaultEncoding(latin2.name());
         mockRequest.setContent((formField("text", "zażółć") + endline + "--" + boundary + "--").getBytes(latin2));
 

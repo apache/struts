@@ -39,6 +39,9 @@ import org.apache.struts2.inject.Inject;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -304,6 +307,38 @@ public abstract class AbstractMultiPartRequest implements MultiPartRequest {
         return new StrutsRequestContext(request);
     }
 
+    /**
+     * Decodes a form field with the given charset, keeping at most {@code maxLength} characters in
+     * {@code result}. The rest of the stream is still read so the full length can be reported.
+     * The stream is closed.
+     *
+     * @return the total number of characters in the stream, as counted by {@link String#length()}
+     * @since 7.6.0
+     */
+    protected long readFormField(InputStream inputStream, Charset charset, StringBuilder result, long maxLength) throws IOException {
+        try (Reader reader = new InputStreamReader(inputStream, charset)) {
+            char[] buffer = new char[1024];
+            long total = 0;
+            for (int length; (length = reader.read(buffer)) != -1; ) {
+                if (total + length <= maxLength) {
+                    result.append(buffer, 0, length);
+                } else if (total < maxLength) {
+                    result.append(buffer, 0, (int) (maxLength - total));
+                }
+                total += length;
+            }
+            return total;
+        }
+    }
+
+    /**
+     * @return {@link #maxStringLength}, or {@link Long#MAX_VALUE} when no limit is set or it is negative
+     * @since 7.6.0
+     */
+    protected long maxStringLengthCap() {
+        return maxStringLength != null && maxStringLength >= 0 ? maxStringLength : Long.MAX_VALUE;
+    }
+
     protected boolean exceedsMaxStringLength(String fieldName, String fieldValue) {
         return exceedsMaxStringLength(fieldName, fieldValue.length());
     }
@@ -317,7 +352,7 @@ public abstract class AbstractMultiPartRequest implements MultiPartRequest {
      * @since 7.6.0
      */
     protected boolean exceedsMaxStringLength(String fieldName, long length) {
-        if (maxStringLength != null && length > maxStringLength) {
+        if (length > maxStringLengthCap()) {
             if (LOG.isDebugEnabled()) {
                 LOG.debug("Form field: {} of length: {} characters exceeds limit of: {}.",
                         normalizeSpace(fieldName), length, maxStringLength);

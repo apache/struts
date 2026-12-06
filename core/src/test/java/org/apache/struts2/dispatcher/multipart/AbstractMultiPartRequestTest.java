@@ -27,8 +27,11 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,6 +42,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 abstract class AbstractMultiPartRequestTest {
 
@@ -946,6 +950,108 @@ abstract class AbstractMultiPartRequestTest {
 
         assertThat(multiPart.getErrors()).isEmpty();
         assertThat(multiPart.getFile("file")).hasSize(1);
+    }
+
+    @Test
+    public void readFormFieldReadsWholeStream() throws IOException {
+        InputStream input = new ByteArrayInputStream("test data for stream reading".getBytes(StandardCharsets.UTF_8));
+        StringBuilder result = new StringBuilder();
+
+        multiPart.readFormField(input, StandardCharsets.UTF_8, result, Long.MAX_VALUE);
+
+        assertThat(result.toString()).isEqualTo("test data for stream reading");
+    }
+
+    @Test
+    public void readFormFieldKeepsAtMostMaxLengthCharacters() throws IOException {
+        InputStream input = new ByteArrayInputStream("A".repeat(100_000).getBytes(StandardCharsets.UTF_8));
+        StringBuilder result = new StringBuilder();
+
+        long length = multiPart.readFormField(input, StandardCharsets.UTF_8, result, 10L);
+
+        assertThat(length).isEqualTo(100_000L);
+        assertThat(result).hasSize(10);
+    }
+
+    @Test
+    public void readFormFieldCountsCharactersNotBytes() throws IOException {
+        InputStream input = new ByteArrayInputStream("ąęś".getBytes(StandardCharsets.UTF_8));
+        StringBuilder result = new StringBuilder();
+
+        long length = multiPart.readFormField(input, StandardCharsets.UTF_8, result, 3L);
+
+        assertThat(length).isEqualTo(3L);
+        assertThat(result.toString()).isEqualTo("ąęś");
+    }
+
+    @Test
+    public void readFormFieldDecodesWithGivenCharset() throws IOException {
+        Charset latin2 = Charset.forName("ISO-8859-2");
+        InputStream input = new ByteArrayInputStream("zażółć".getBytes(latin2));
+        StringBuilder result = new StringBuilder();
+
+        assertThat(multiPart.readFormField(input, latin2, result, Long.MAX_VALUE)).isEqualTo(6L);
+        assertThat(result.toString()).isEqualTo("zażółć");
+    }
+
+    @Test
+    public void readFormFieldPropagatesStreamFailure() {
+        InputStream faultyStream = new InputStream() {
+            @Override
+            public int read() throws IOException {
+                throw new IOException("Simulated stream failure");
+            }
+        };
+
+        assertThatThrownBy(() -> multiPart.readFormField(faultyStream, StandardCharsets.UTF_8, new StringBuilder(), Long.MAX_VALUE))
+                .isInstanceOf(IOException.class)
+                .hasMessage("Simulated stream failure");
+    }
+
+    @Test
+    public void readFormFieldHandlesEmptyStream() throws IOException {
+        StringBuilder result = new StringBuilder();
+
+        assertThat(multiPart.readFormField(new ByteArrayInputStream(new byte[0]), StandardCharsets.UTF_8, result, Long.MAX_VALUE)).isZero();
+        assertThat(result).isEmpty();
+    }
+
+    @Test
+    public void readFormFieldHandlesDataLargerThanBuffer() throws IOException {
+        StringBuilder largeData = new StringBuilder();
+        for (int i = 0; i < 2000; i++) {
+            largeData.append("line").append(i).append("\n");
+        }
+        StringBuilder result = new StringBuilder();
+
+        multiPart.readFormField(new ByteArrayInputStream(largeData.toString().getBytes(StandardCharsets.UTF_8)),
+                StandardCharsets.UTF_8, result, Long.MAX_VALUE);
+
+        assertThat(result.toString()).isEqualTo(largeData.toString());
+    }
+
+    @Test
+    public void negativeMaxStringLengthDisablesTheLimit() throws IOException {
+        mockRequest.setContent((formField("longText", "very long text") + endline + "--" + boundary + "--")
+                .getBytes(StandardCharsets.UTF_8));
+
+        multiPart.setMaxStringLength("-1");
+        multiPart.parse(mockRequest, tempDir);
+
+        assertThat(multiPart.getErrors()).isEmpty();
+        assertThat(multiPart.getParameterValues("longText")).containsExactly("very long text");
+    }
+
+    @Test
+    public void fieldAtMaxStringLengthIsAccepted() throws IOException {
+        mockRequest.setContent((formField("text", "0123456789") + endline + "--" + boundary + "--")
+                .getBytes(StandardCharsets.UTF_8));
+
+        multiPart.setMaxStringLength("10");
+        multiPart.parse(mockRequest, tempDir);
+
+        assertThat(multiPart.getErrors()).isEmpty();
+        assertThat(multiPart.getParameterValues("text")).containsExactly("0123456789");
     }
 
     protected String formFile(String fieldName, String filename, String content) {

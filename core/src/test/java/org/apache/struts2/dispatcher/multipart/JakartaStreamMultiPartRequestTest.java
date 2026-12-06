@@ -26,10 +26,6 @@ import org.junit.Test;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -37,7 +33,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class JakartaStreamMultiPartRequestTest extends AbstractMultiPartRequestTest {
 
@@ -82,13 +77,6 @@ public class JakartaStreamMultiPartRequestTest extends AbstractMultiPartRequestT
                 .containsExactly("struts.messages.upload.error.FileUploadSizeException");
     }
 
-    private long readStream(InputStream input, StringBuilder result, long maxLength) throws ReflectiveOperationException {
-        Method method = JakartaStreamMultiPartRequest.class.getDeclaredMethod(
-                "readStream", InputStream.class, StringBuilder.class, long.class);
-        method.setAccessible(true);
-        return (long) method.invoke(multiPart, input, result, maxLength);
-    }
-
     @Test
     public void maxSizeOfFilesBoundsBytesWrittenToDisk() throws IOException {
         String content = formFile("file1", "test1.csv", "x".repeat(1024 * 1024)) +
@@ -120,40 +108,6 @@ public class JakartaStreamMultiPartRequestTest extends AbstractMultiPartRequestT
     }
 
     @Test
-    public void readStreamProperlyHandlesResources() throws Exception {
-        // Create a test input stream with known data
-        byte[] testData = "test data for stream reading".getBytes(StandardCharsets.UTF_8);
-        InputStream testStream = new java.io.ByteArrayInputStream(testData);
-        StringBuilder result = new StringBuilder();
-
-        readStream(testStream, result, Long.MAX_VALUE);
-
-        assertThat(result.toString()).isEqualTo("test data for stream reading");
-    }
-
-    @Test
-    public void readStreamKeepsAtMostMaxLengthCharacters() throws Exception {
-        InputStream input = new java.io.ByteArrayInputStream("A".repeat(100_000).getBytes(StandardCharsets.UTF_8));
-        StringBuilder result = new StringBuilder();
-
-        long length = readStream(input, result, 10L);
-
-        assertThat(length).isEqualTo(100_000L);
-        assertThat(result).hasSize(10);
-    }
-
-    @Test
-    public void readStreamCountsCharactersNotBytes() throws Exception {
-        InputStream input = new java.io.ByteArrayInputStream("ąęś".getBytes(StandardCharsets.UTF_8));
-        StringBuilder result = new StringBuilder();
-
-        long length = readStream(input, result, 3L);
-
-        assertThat(length).isEqualTo(3L);
-        assertThat(result.toString()).isEqualTo("ąęś");
-    }
-
-    @Test
     public void maxStringLengthReportsActualLengthOfLargeField() throws IOException {
         String content = formField("longText", "x".repeat(100_000)) +
                 endline + "--" + boundary + "--";
@@ -165,50 +119,6 @@ public class JakartaStreamMultiPartRequestTest extends AbstractMultiPartRequestT
         assertThat(multiPart.getParameterValues("longText")).isNull();
         assertThat(multiPart.getErrors()).singleElement()
                 .satisfies(error -> assertThat(error.getArgs()).containsExactly("longText", 10L, 100_000L));
-    }
-
-    @Test
-    public void readStreamHandlesExceptionsProperly() throws Exception {
-        // Create a stream that throws an exception
-        InputStream faultyStream = new InputStream() {
-            @Override
-            public int read() throws IOException {
-                throw new IOException("Simulated stream failure");
-            }
-        };
-
-        assertThatThrownBy(() -> readStream(faultyStream, new StringBuilder(), Long.MAX_VALUE))
-                .isInstanceOf(InvocationTargetException.class)
-                .cause()
-                .isInstanceOf(IOException.class)
-                .hasMessage("Simulated stream failure");
-    }
-
-    @Test
-    public void readStreamHandlesEmptyStream() throws Exception {
-        // Create an empty stream
-        InputStream emptyStream = new java.io.ByteArrayInputStream(new byte[0]);
-        StringBuilder result = new StringBuilder();
-
-        assertThat(readStream(emptyStream, result, Long.MAX_VALUE)).isZero();
-        assertThat(result).isEmpty();
-    }
-
-    @Test
-    public void readStreamHandlesLargeData() throws Exception {
-        // Create a large data stream to test buffer handling
-        StringBuilder largeData = new StringBuilder();
-        for (int i = 0; i < 2000; i++) {
-            largeData.append("line").append(i).append("\n");
-        }
-        
-        byte[] testData = largeData.toString().getBytes(StandardCharsets.UTF_8);
-        InputStream largeStream = new java.io.ByteArrayInputStream(testData);
-        StringBuilder result = new StringBuilder();
-
-        readStream(largeStream, result, Long.MAX_VALUE);
-
-        assertThat(result.toString()).isEqualTo(largeData.toString());
     }
 
     @Test

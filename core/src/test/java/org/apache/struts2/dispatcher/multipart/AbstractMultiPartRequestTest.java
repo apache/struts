@@ -1054,6 +1054,64 @@ abstract class AbstractMultiPartRequestTest {
         assertThat(multiPart.getParameterValues("text")).containsExactly("0123456789");
     }
 
+    @Test
+    public void maxStringLengthReportsActualLengthOfLargeField() throws IOException {
+        String content = formField("longText", "x".repeat(100_000)) +
+                endline + "--" + boundary + "--";
+        mockRequest.setContent(content.getBytes(StandardCharsets.UTF_8));
+
+        multiPart.setMaxStringLength("10");
+        multiPart.parse(mockRequest, tempDir);
+
+        assertThat(multiPart.getParameterValues("longText")).isNull();
+        assertThat(multiPart.getErrors()).singleElement()
+                .satisfies(error -> assertThat(error.getArgs()).containsExactly("longText", 10L, 100_000L));
+    }
+
+    @Test
+    public void rejectedFieldIsAbsent() throws IOException {
+        mockRequest.setContent((formField("longText", "very long text") + endline + "--" + boundary + "--")
+                .getBytes(StandardCharsets.UTF_8));
+
+        multiPart.setMaxStringLength("10");
+        multiPart.parse(mockRequest, tempDir);
+
+        assertThat(multiPart.getParameterValues("longText")).isNull();
+    }
+
+    @Test
+    public void rejectedValueDoesNotDropOtherValuesOfSameField() throws IOException {
+        mockRequest.setContent((formField("multi", "very long text") + formField("multi", "short")
+                + endline + "--" + boundary + "--").getBytes(StandardCharsets.UTF_8));
+
+        multiPart.setMaxStringLength("10");
+        multiPart.parse(mockRequest, tempDir);
+
+        assertThat(multiPart.getParameterValues("multi")).containsExactly("short");
+    }
+
+    @Test
+    public void emptyFieldIsBoundAsEmptyString() throws IOException {
+        mockRequest.setContent((formField("empty", "") + endline + "--" + boundary + "--")
+                .getBytes(StandardCharsets.UTF_8));
+
+        multiPart.parse(mockRequest, tempDir);
+
+        assertThat(multiPart.getParameterValues("empty")).containsExactly("");
+    }
+
+    @Test
+    public void maxStringLengthCountsCharactersNotBytes() throws IOException {
+        mockRequest.setContent((formField("text", "ąęś") + endline + "--" + boundary + "--")
+                .getBytes(StandardCharsets.UTF_8));
+
+        multiPart.setMaxStringLength("3");
+        multiPart.parse(mockRequest, tempDir);
+
+        assertThat(multiPart.getErrors()).isEmpty();
+        assertThat(multiPart.getParameterValues("text")).containsExactly("ąęś");
+    }
+
     protected String formFile(String fieldName, String filename, String content) {
         return endline +
                 "--" + boundary + endline +

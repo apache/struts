@@ -22,7 +22,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.fileupload2.core.DiskFileItem;
 import org.apache.commons.fileupload2.core.RequestContext;
 import org.apache.commons.fileupload2.jakarta.servlet6.JakartaServletDiskFileUpload;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -144,8 +143,9 @@ public class JakartaMultiPartRequest extends AbstractMultiPartRequest {
      * <p>This method handles text form fields by:</p>
      * <ol>
      *   <li>Validating the field name is not null</li>
-     *   <li>Extracting the field value using the specified charset</li>
-     *   <li>Checking if the field value exceeds maximum string length</li>
+     *   <li>Reading the field value with the specified charset, keeping at most
+     *       {@code struts.multipart.maxStringLength} characters in memory</li>
+     *   <li>Skipping the field if its length exceeds the limit</li>
      *   <li>Adding the value to the parameters map</li>
      * </ol>
      * 
@@ -155,7 +155,8 @@ public class JakartaMultiPartRequest extends AbstractMultiPartRequest {
      * @param item the disk file item representing the form field
      * @param charset the character set to use for decoding the field value
      * @throws IOException if an error occurs reading the field value
-     * @see #exceedsMaxStringLength(String, String)
+     * @see #readFormField(java.io.InputStream, Charset, StringBuilder, long)
+     * @see #exceedsMaxStringLength(String, long)
      */
     protected void processNormalFormField(DiskFileItem item, Charset charset) throws IOException {
         LOG.debug("Item: {} is a normal form field", normalizeSpace(item.getName()));
@@ -166,18 +167,13 @@ public class JakartaMultiPartRequest extends AbstractMultiPartRequest {
             return;
         }
         
-        List<String> values = parameters.computeIfAbsent(fieldName, k -> new ArrayList<>());
-
-        String fieldValue = item.getString(charset);
-        if (exceedsMaxStringLength(fieldName, fieldValue)) {
+        StringBuilder fieldValue = new StringBuilder();
+        long length = readFormField(item.getInputStream(), charset, fieldValue, maxStringLengthCap());
+        if (exceedsMaxStringLength(fieldName, length)) {
             return;
         }
-        if (item.getSize() == 0) {
-            values.add(StringUtils.EMPTY);
-        } else {
-            values.add(fieldValue);
-        }
-        parameters.put(fieldName, values);
+
+        parameters.computeIfAbsent(fieldName, k -> new ArrayList<>()).add(fieldValue.toString());
     }
 
     /**

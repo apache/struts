@@ -26,8 +26,11 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.apache.commons.lang3.StringUtils.normalizeSpace;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -446,4 +449,30 @@ public class JakartaMultiPartRequestTest extends AbstractMultiPartRequestTest {
         assertThat(materialized).doesNotExist();
     }
 
+
+    @Test
+    public void oversizedFieldIsReadOnlyUpToTheLimit() throws IOException {
+        List<Integer> keptLengths = new ArrayList<>();
+        JakartaMultiPartRequest recording = new JakartaMultiPartRequest() {
+            @Override
+            protected long readFormField(InputStream inputStream, Charset charset, StringBuilder result, long maxLength) throws IOException {
+                long length = super.readFormField(inputStream, charset, result, maxLength);
+                keptLengths.add(result.length());
+                return length;
+            }
+        };
+        mockRequest.setContent((formField("longText", "x".repeat(100_000)) + endline + "--" + boundary + "--")
+                .getBytes(StandardCharsets.UTF_8));
+        recording.setMaxStringLength("10");
+        try {
+            recording.parse(mockRequest, tempDir);
+
+            assertThat(keptLengths).containsExactly(10);
+            assertThat(recording.getParameterValues("longText")).isNull();
+            assertThat(recording.getErrors()).singleElement()
+                    .satisfies(error -> assertThat(error.getArgs()).containsExactly("longText", 10L, 100_000L));
+        } finally {
+            recording.cleanUp();
+        }
+    }
 }

@@ -158,7 +158,9 @@ public abstract class AbstractMultiPartRequest implements MultiPartRequest {
      */
     protected boolean exceedsMaxStringLength(String fieldName, long size) {
         if (maxStringLength != null && size > maxStringLength) {
-            LOG.debug("Form field [{}] of size [{}] bytes exceeds limit of [{}].", normalizeSpace(fieldName), size, maxStringLength);
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("Form field [{}] of size [{}] bytes exceeds limit of [{}].", normalizeSpace(fieldName), size, maxStringLength);
+            }
             LocalizedMessage localizedMessage = new LocalizedMessage(this.getClass(),
                     "struts.messages.upload.error.parameter.too.long", null,
                     new Object[]{fieldName, maxStringLength, size});

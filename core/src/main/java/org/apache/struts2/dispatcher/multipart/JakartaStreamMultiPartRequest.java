@@ -353,8 +353,7 @@ public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
         String fieldName = itemStream.getFieldName();
         try {
             ByteArrayOutputStream fieldBytes = new ByteArrayOutputStream();
-            long size = readFormField(itemStream.openStream(), fieldBytes,
-                    maxStringLength != null && maxStringLength >= 0 ? maxStringLength : Long.MAX_VALUE);
+            long size = readFormField(itemStream.openStream(), fieldBytes, maxStringLengthCap());
             if (exceedsMaxStringLength(fieldName, size)) {
                 return;
             }

@@ -959,7 +959,7 @@ abstract class AbstractMultiPartRequestTest {
 
         multiPart.readFormField(input, StandardCharsets.UTF_8, result, Long.MAX_VALUE);
 
-        assertThat(result.toString()).isEqualTo("test data for stream reading");
+        assertThat(result).hasToString("test data for stream reading");
     }
 
     @Test
@@ -981,7 +981,7 @@ abstract class AbstractMultiPartRequestTest {
         long length = multiPart.readFormField(input, StandardCharsets.UTF_8, result, 3L);
 
         assertThat(length).isEqualTo(3L);
-        assertThat(result.toString()).isEqualTo("ąęś");
+        assertThat(result).hasToString("ąęś");
     }
 
     @Test
@@ -991,7 +991,7 @@ abstract class AbstractMultiPartRequestTest {
         StringBuilder result = new StringBuilder();
 
         assertThat(multiPart.readFormField(input, latin2, result, Long.MAX_VALUE)).isEqualTo(6L);
-        assertThat(result.toString()).isEqualTo("zażółć");
+        assertThat(result).hasToString("zażółć");
     }
 
     @Test
@@ -1027,7 +1027,7 @@ abstract class AbstractMultiPartRequestTest {
         multiPart.readFormField(new ByteArrayInputStream(largeData.toString().getBytes(StandardCharsets.UTF_8)),
                 StandardCharsets.UTF_8, result, Long.MAX_VALUE);
 
-        assertThat(result.toString()).isEqualTo(largeData.toString());
+        assertThat(result).hasToString(largeData.toString());
     }
 
     @Test

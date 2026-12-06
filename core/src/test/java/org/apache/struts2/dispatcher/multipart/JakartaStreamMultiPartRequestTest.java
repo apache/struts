@@ -23,7 +23,9 @@ import org.apache.commons.fileupload2.jakarta.servlet6.JakartaServletDiskFileUpl
 import org.apache.struts2.dispatcher.LocalizedMessage;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.Test;
+import org.mockito.Mockito;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -382,4 +384,15 @@ public class JakartaStreamMultiPartRequestTest extends AbstractMultiPartRequestT
         assertThat(multiPart.getFile("validfile")).hasSize(1);
     }
 
+
+    @Test
+    public void processFileItemAsFormFieldCalledOutsideProcessUploadDecodesAsUtf8() throws IOException {
+        FileItemInput item = Mockito.mock(FileItemInput.class);
+        Mockito.when(item.getFieldName()).thenReturn("text");
+        Mockito.when(item.getInputStream()).thenReturn(new ByteArrayInputStream("ąęś".getBytes(StandardCharsets.UTF_8)));
+
+        ((JakartaStreamMultiPartRequest) multiPart).processFileItemAsFormField(item);
+
+        assertThat(multiPart.getParameterValues("text")).containsExactly("ąęś");
+    }
 }

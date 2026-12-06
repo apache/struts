@@ -27,6 +27,8 @@ import org.apache.struts2.dispatcher.Parameter;
 import org.apache.struts2.dispatcher.HttpParameters;
 
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Map;
 import java.util.Random;
@@ -162,6 +164,22 @@ public class TokenHelper {
     }
 
     /**
+     * Compares a submitted token with the session token in time that does not depend on how many leading
+     * characters they share.
+     *
+     * @param token        the token submitted with the request, never {@code null}
+     * @param sessionToken the token stored in the session, may be {@code null}
+     * @return {@code true} only if both tokens are present and equal
+     */
+    static boolean tokensMatch(String token, String sessionToken) {
+        if (sessionToken == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8),
+                sessionToken.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
      * Checks for a valid transaction token in the current request params. If a valid token is found, it is
      * removed so the it is not valid again.
      *
@@ -186,7 +204,7 @@ public class TokenHelper {
 		String tokenSessionName = buildTokenSessionAttributeName(tokenName);
         String sessionToken = (String) session.get(tokenSessionName);
 
-        if (!token.equals(sessionToken)) {
+        if (!tokensMatch(token, sessionToken)) {
             if (LOG.isWarnEnabled()) {
                 LocalizedTextProvider localizedTextProvider = ActionContext.getContext().getContainer().getInstance(LocalizedTextProvider.class);
                 LOG.warn(localizedTextProvider.findText(TokenHelper.class, "struts.internal.invalid.token", ActionContext.getContext().getLocale(), "Form token {0} does not match the expected session token.", new Object[]{

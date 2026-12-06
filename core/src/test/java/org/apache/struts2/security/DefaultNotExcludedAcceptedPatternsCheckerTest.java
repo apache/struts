@@ -31,6 +31,20 @@ public class DefaultNotExcludedAcceptedPatternsCheckerTest extends XWorkTestCase
         assertTrue(NO_EXCLUSION_ACCEPT_ALL_PATTERNS_CHECKER.isAllowed("%{1+1}").isAllowed());
     }
 
+    public void testAddExcludedPatternsKeepsDefinedPatterns() {
+        DefaultNotExcludedAcceptedPatternsChecker checker = new DefaultNotExcludedAcceptedPatternsChecker();
+        checker.setExcludedPatterns(new DefaultExcludedPatternsChecker());
+        checker.setAcceptedPatterns(new DefaultAcceptedPatternsChecker());
+        int defined = checker.getExcludedPatterns().size();
+
+        checker.addExcludedPatterns("submit");
+
+        assertEquals(defined + 1, checker.getExcludedPatterns().size());
+        assertFalse(checker.isAllowed("submit").isAllowed());
+        assertFalse(checker.isAllowed("session.user").isAllowed());
+        assertTrue(checker.isAllowed("name").isAllowed());
+    }
+
     public static final NotExcludedAcceptedPatternsChecker NO_EXCLUSION_ACCEPT_ALL_PATTERNS_CHECKER
             = new NotExcludedAcceptedPatternsChecker() {
         @Override

@@ -60,6 +60,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 
 import static java.lang.String.format;
@@ -80,6 +81,8 @@ public class ParametersInterceptor extends MethodFilterInterceptor {
 
     private static final Pattern DMI_IGNORED_PATTERN = Pattern.compile("^(action|method):.*", Pattern.CASE_INSENSITIVE);
 
+    private static final AtomicBoolean EXCLUDE_PARAMS_WARNED = new AtomicBoolean();
+
     private int paramNameMaxLength = PARAM_NAME_MAX_LENGTH;
     private boolean devMode = false;
     private boolean dmiEnabled = false;
@@ -95,6 +98,7 @@ public class ParametersInterceptor extends MethodFilterInterceptor {
     private ProxyService proxyService;
     private ExcludedPatternsChecker excludedPatterns;
     private AcceptedPatternsChecker acceptedPatterns;
+    private String additionalExcludeParams;
     private Set<Pattern> excludedValuePatterns = null;
     private Set<Pattern> acceptedValuePatterns = null;
     private ParameterAuthorizer parameterAuthorizer;
@@ -802,11 +806,42 @@ public class ParametersInterceptor extends MethodFilterInterceptor {
     /**
      * Sets a comma-delimited list of regular expressions to match
      * parameters that should be removed from the parameter map.
+     * <p>
+     * The list <b>replaces</b> the excluded patterns defined by the framework
+     * (see {@link ExcludedPatternsChecker}), a pattern missing from the list is no longer excluded.
+     * Use {@link #setAdditionalExcludeParams(String)} to exclude more parameters and keep the patterns
+     * of the framework.
+     * </p>
      *
      * @param commaDelim A comma-delimited list of regular expressions
+     * @deprecated since 7.6.0, use {@link #setAdditionalExcludeParams(String)} instead. To replace the excluded
+     * patterns use the {@link StrutsConstants#STRUTS_OVERRIDE_EXCLUDED_PATTERNS} constant or provide your own
+     * {@link ExcludedPatternsChecker}.
      */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     public void setExcludeParams(String commaDelim) {
+        if (EXCLUDE_PARAMS_WARNED.compareAndSet(false, true)) {
+            LOG.warn("Interceptor param 'excludeParams' is deprecated, it replaces the excluded patterns defined by " +
+                    "the framework, use 'additionalExcludeParams' instead");
+        }
         excludedPatterns.setExcludedPatterns(commaDelim);
+        if (additionalExcludeParams != null) {
+            // interceptor params are applied in no particular order, keep the additional patterns in both cases
+            excludedPatterns.addExcludedPatterns(additionalExcludeParams);
+        }
+    }
+
+    /**
+     * Sets a comma-delimited list of regular expressions to match
+     * parameters that should be removed from the parameter map, in addition to the excluded patterns
+     * already defined (see {@link ExcludedPatternsChecker}), which stay in place.
+     *
+     * @param commaDelim A comma-delimited list of regular expressions
+     * @since 7.6.0
+     */
+    public void setAdditionalExcludeParams(String commaDelim) {
+        this.additionalExcludeParams = commaDelim;
+        excludedPatterns.addExcludedPatterns(commaDelim);
     }
 
     /**

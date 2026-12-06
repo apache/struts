@@ -214,6 +214,51 @@ public class AliasInterceptorTest extends XWorkTestCase {
         }
     }
 
+    public void testAdditionalExcludeParamsKeepExcludedPatternsOfTheFramework() {
+        AliasInterceptor interceptor = new AliasInterceptor();
+        container.inject(interceptor);
+
+        interceptor.setAdditionalExcludeParams("submit");
+
+        assertTrue(interceptor.isNotAcceptableExpression("submit"));
+        assertTrue(interceptor.isNotAcceptableExpression("session.user"));
+        assertFalse(interceptor.isNotAcceptableExpression("aliasDest"));
+    }
+
+    /**
+     * What {@code additionalExcludeParams} is for: {@code excludeParams} replaces the excluded patterns of the
+     * framework.
+     */
+    @SuppressWarnings("removal")
+    public void testExcludeParamsReplaceExcludedPatternsOfTheFramework() {
+        AliasInterceptor interceptor = new AliasInterceptor();
+        container.inject(interceptor);
+
+        interceptor.setExcludeParams("submit");
+
+        assertTrue(interceptor.isNotAcceptableExpression("submit"));
+        assertFalse(interceptor.isNotAcceptableExpression("session.user"));
+    }
+
+    @SuppressWarnings("removal")
+    public void testAdditionalExcludeParamsAreKeptWhateverTheOrderOfTheParams() {
+        AliasInterceptor additionalFirst = new AliasInterceptor();
+        container.inject(additionalFirst);
+        additionalFirst.setAdditionalExcludeParams("submit");
+        additionalFirst.setExcludeParams("blockedKey");
+
+        AliasInterceptor additionalLast = new AliasInterceptor();
+        container.inject(additionalLast);
+        additionalLast.setExcludeParams("blockedKey");
+        additionalLast.setAdditionalExcludeParams("submit");
+
+        for (AliasInterceptor interceptor : new AliasInterceptor[]{additionalFirst, additionalLast}) {
+            assertTrue(interceptor.isNotAcceptableExpression("submit"));
+            assertTrue(interceptor.isNotAcceptableExpression("blockedKey"));
+            assertFalse(interceptor.isNotAcceptableExpression("aliasDest"));
+        }
+    }
+
     public void testNameNotAccepted() throws Exception {
         Map<String, Object> params = new HashMap<>();
         params.put("aliasSource", "source here");

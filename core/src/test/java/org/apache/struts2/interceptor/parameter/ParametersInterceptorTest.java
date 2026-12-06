@@ -32,10 +32,12 @@ import org.apache.struts2.TestBean;
 import org.apache.struts2.text.TextProvider;
 import org.apache.struts2.XWorkTestCase;
 import org.apache.struts2.config.entities.ActionConfig;
+import org.apache.struts2.config.entities.InterceptorConfig;
 import org.apache.struts2.config.providers.MockConfigurationProvider;
 import org.apache.struts2.config.providers.StrutsDefaultConfigurationProvider;
 import org.apache.struts2.config.providers.XmlConfigurationProvider;
 import org.apache.struts2.conversion.impl.XWorkConverter;
+import org.apache.struts2.factory.InterceptorFactory;
 import org.apache.struts2.interceptor.ValidationAware;
 import org.apache.struts2.mock.MockActionInvocation;
 import org.apache.struts2.ognl.ContextNodeGuard;
@@ -104,6 +106,7 @@ public class ParametersInterceptorTest extends XWorkTestCase {
         assertEquals(expected, actual);
     }
 
+    @SuppressWarnings("removal")
     public void testParameterNameAwareCannotAcceptExcludedName() {
         ParametersInterceptor pi = createParametersInterceptor();
         pi.setExcludeParams("blockedKey");
@@ -117,6 +120,87 @@ public class ParametersInterceptorTest extends XWorkTestCase {
         pi.applyParameters(acceptsEverything, stack, HttpParameters.create(parameters).build());
 
         assertEquals(Map.of("allowedKey", "allowedValue"), actual);
+    }
+
+    public void testAdditionalExcludeParamsKeepExcludedPatternsOfTheFramework() {
+        ParametersInterceptor pi = createParametersInterceptor();
+        pi.setAdditionalExcludeParams("submit");
+
+        assertEquals(Map.of("allowedKey", "allowedValue"), applyExcludedByDefaultAnd(pi, "submit"));
+    }
+
+    /**
+     * What {@code additionalExcludeParams} is for: {@code excludeParams} replaces the excluded patterns of the
+     * framework, so what they excluded is set again unless the list repeats it.
+     */
+    @SuppressWarnings("removal")
+    public void testExcludeParamsReplaceExcludedPatternsOfTheFramework() {
+        ParametersInterceptor pi = createParametersInterceptor();
+        pi.setExcludeParams("submit");
+
+        assertEquals(Map.of("allowedKey", "allowedValue", "actionErrors", "injected", "fieldErrors", "injected"),
+                applyExcludedByDefaultAnd(pi, "submit"));
+    }
+
+    @SuppressWarnings("removal")
+    public void testAdditionalExcludeParamsAreKeptWhateverTheOrderOfTheParams() {
+        ParametersInterceptor additionalFirst = createParametersInterceptor();
+        additionalFirst.setAdditionalExcludeParams("submit");
+        additionalFirst.setExcludeParams("blockedKey");
+
+        ParametersInterceptor additionalLast = createParametersInterceptor();
+        additionalLast.setExcludeParams("blockedKey");
+        additionalLast.setAdditionalExcludeParams("submit");
+
+        for (ParametersInterceptor pi : List.of(additionalFirst, additionalLast)) {
+            final Map<String, Object> actual = injectValueStackFactory(pi);
+            ValueStack stack = createStubValueStack(actual);
+            ParameterNameAware acceptsEverything = name -> true;
+            final Map<String, Object> parameters = new HashMap<>();
+            parameters.put("allowedKey", "allowedValue");
+            parameters.put("submit", "Save");
+            parameters.put("blockedKey", "blockedValue");
+
+            pi.applyParameters(acceptsEverything, stack, HttpParameters.create(parameters).build());
+
+            assertEquals(Map.of("allowedKey", "allowedValue"), actual);
+        }
+    }
+
+    public void testAdditionalExcludeParamsAsInterceptorParam() throws Exception {
+        InterceptorConfig config = new InterceptorConfig.Builder("params", ParametersInterceptor.class.getName()).build();
+
+        ParametersInterceptor pi = (ParametersInterceptor) container.getInstance(InterceptorFactory.class)
+                .buildInterceptor(config, Map.of("additionalExcludeParams", "submit, ^custom\\..*"));
+
+        assertEquals(Map.of("allowedKey", "allowedValue"), applyExcludedByDefaultAnd(pi, "submit"));
+    }
+
+    public void testAdditionalExcludeParamsApplyOnlyToTheInterceptorTheyAreSetOn() throws Exception {
+        InterceptorConfig config = new InterceptorConfig.Builder("params", ParametersInterceptor.class.getName()).build();
+        InterceptorFactory factory = container.getInstance(InterceptorFactory.class);
+
+        ParametersInterceptor withAdditional = (ParametersInterceptor) factory
+                .buildInterceptor(config, Map.of("additionalExcludeParams", "submit"));
+        ParametersInterceptor plain = (ParametersInterceptor) factory.buildInterceptor(config, Map.of());
+
+        assertEquals(Map.of("allowedKey", "allowedValue"), applyExcludedByDefaultAnd(withAdditional, "submit"));
+        assertEquals(Map.of("allowedKey", "allowedValue", "submit", "Save"), applyExcludedByDefaultAnd(plain, "submit"));
+    }
+
+    private Map<String, Object> applyExcludedByDefaultAnd(ParametersInterceptor pi, String additionalName) {
+        final Map<String, Object> actual = injectValueStackFactory(pi);
+        ValueStack stack = createStubValueStack(actual);
+        ParameterNameAware acceptsEverything = name -> true;
+        final Map<String, Object> parameters = new HashMap<>();
+        parameters.put("allowedKey", "allowedValue");
+        parameters.put(additionalName, "Save");
+        // excluded by DefaultExcludedPatternsChecker.EXCLUDED_PATTERNS
+        parameters.put("actionErrors", "injected");
+        parameters.put("fieldErrors", "injected");
+
+        pi.applyParameters(acceptsEverything, stack, HttpParameters.create(parameters).build());
+        return actual;
     }
 
     public void testInsecureParameters() throws Exception {
@@ -646,6 +730,7 @@ public class ParametersInterceptorTest extends XWorkTestCase {
         assertEquals(1, actual.size());
     }
 
+    @SuppressWarnings("removal")
     public void testExcludedTrickyParameters() throws Exception {
         Map<String, Object> params = new HashMap<String, Object>() {
             {
@@ -885,6 +970,7 @@ public class ParametersInterceptorTest extends XWorkTestCase {
         assertEquals(true, pi.isOrdered());
     }
 
+    @SuppressWarnings("removal")
     public void testExcludedParametersAreIgnored() throws Exception {
         ParametersInterceptor pi = createParametersInterceptor();
         pi.setExcludeParams("dojo\\..*");

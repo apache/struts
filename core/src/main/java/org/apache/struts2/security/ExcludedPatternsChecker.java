@@ -18,6 +18,9 @@
  */
 package org.apache.struts2.security;
 
+import org.apache.struts2.util.TextParseUtil;
+
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -54,6 +57,28 @@ public interface ExcludedPatternsChecker {
      * @param patterns set of additional patterns
      */
     void setExcludedPatterns(Set<String> patterns);
+
+    /**
+     * Adds patterns to the excluded patterns during runtime, the patterns already defined stay in place.
+     * <p>
+     * The default implementation defines the already excluded patterns again together with the additional ones,
+     * an implementation can override it to add the patterns directly.
+     * </p>
+     *
+     * @param commaDelimitedPatterns comma delimited string with additional patterns
+     * @since 7.6.0
+     */
+    default void addExcludedPatterns(String commaDelimitedPatterns) {
+        Set<String> patterns = new LinkedHashSet<>();
+        Set<Pattern> excludedPatterns = getExcludedPatterns();
+        if (excludedPatterns != null) {
+            for (Pattern excludedPattern : excludedPatterns) {
+                patterns.add(excludedPattern.pattern());
+            }
+        }
+        patterns.addAll(TextParseUtil.commaDelimitedStringToSet(commaDelimitedPatterns));
+        setExcludedPatterns(patterns);
+    }
 
     /**
      * Allow access list of all defined excluded patterns

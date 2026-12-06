@@ -23,6 +23,7 @@ import org.apache.struts2.StrutsInternalTestCase;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.io.File;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -117,6 +118,46 @@ public class JakartaMultiPartRequestTest extends StrutsInternalTestCase {
         assertEquals(1, multiPartRequest.getErrors().size());
         assertEquals("struts.messages.upload.error.parameter.too.long", multiPartRequest.getErrors().get(0).getTextKey());
         assertTrue(java.util.Arrays.equals(new Object[]{"text", 10L, 11L}, multiPartRequest.getErrors().get(0).getArgs()));
+    }
+
+    public void testNegativeMaxStringLengthDisablesTheLimit() throws Exception {
+        multiPartRequest.setMaxStringLength("-1");
+
+        multiPartRequest.parse(formFieldRequest("text", "very long text".getBytes(StandardCharsets.UTF_8)), tempDir.getAbsolutePath());
+
+        assertTrue(multiPartRequest.getErrors().isEmpty());
+        assertTrue(java.util.Arrays.equals(new String[]{"very long text"}, multiPartRequest.getParameterValues("text")));
+    }
+
+    public void testFieldAtMaxStringLengthIsAccepted() throws Exception {
+        multiPartRequest.setMaxStringLength("10");
+
+        multiPartRequest.parse(formFieldRequest("text", "0123456789".getBytes(StandardCharsets.UTF_8)), tempDir.getAbsolutePath());
+
+        assertTrue(multiPartRequest.getErrors().isEmpty());
+        assertTrue(java.util.Arrays.equals(new String[]{"0123456789"}, multiPartRequest.getParameterValues("text")));
+    }
+
+    public void testFieldIsDecodedWithRequestEncoding() throws Exception {
+        Charset latin2 = Charset.forName("ISO-8859-2");
+        MockHttpServletRequest request = formFieldRequest("text", "za\u017c\u00f3\u0142\u0107".getBytes(latin2));
+        request.setCharacterEncoding(latin2.name());
+
+        multiPartRequest.parse(request, tempDir.getAbsolutePath());
+
+        assertTrue(java.util.Arrays.equals(new String[]{"za\u017c\u00f3\u0142\u0107"}, multiPartRequest.getParameterValues("text")));
+    }
+
+    private MockHttpServletRequest formFieldRequest(String name, byte[] value) throws java.io.IOException {
+        java.io.ByteArrayOutputStream content = new java.io.ByteArrayOutputStream();
+        content.write(("--_boundary_\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        content.write(value);
+        content.write("\r\n--_boundary_--\r\n".getBytes(StandardCharsets.UTF_8));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setMethod("POST");
+        request.setContentType("multipart/form-data; boundary=_boundary_");
+        request.setContent(content.toByteArray());
+        return request;
     }
 
     /**

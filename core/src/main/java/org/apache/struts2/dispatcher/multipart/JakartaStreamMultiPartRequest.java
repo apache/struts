@@ -24,6 +24,7 @@ import org.apache.commons.fileupload.FileUploadBase;
 import org.apache.commons.fileupload.FileUploadBase.FileSizeLimitExceededException;
 import org.apache.commons.fileupload.FileUploadException;
 import org.apache.commons.fileupload.servlet.ServletFileUpload;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.dispatcher.LocalizedMessage;
@@ -58,6 +59,8 @@ import static org.apache.commons.lang3.StringUtils.normalizeSpace;
 public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
 
     static final Logger LOG = LogManager.getLogger(JakartaStreamMultiPartRequest.class);
+
+    private String charset;
 
     /**
      * Map between file fields and file data.
@@ -226,6 +229,8 @@ public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
      */
     protected void processUpload(HttpServletRequest request, String saveDir) throws IOException, FileUploadException {
 
+        charset = StringUtils.isBlank(request.getCharacterEncoding()) ? defaultEncoding : request.getCharacterEncoding();
+
         // Sanity check that the request is a multi-part/form-data request.
         if (ServletFileUpload.isMultipartContent(request)) {
 
@@ -349,11 +354,11 @@ public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
         try {
             ByteArrayOutputStream fieldBytes = new ByteArrayOutputStream();
             long size = readFormField(itemStream.openStream(), fieldBytes,
-                    maxStringLength != null ? maxStringLength : Long.MAX_VALUE);
+                    maxStringLength != null && maxStringLength >= 0 ? maxStringLength : Long.MAX_VALUE);
             if (exceedsMaxStringLength(fieldName, size)) {
                 return;
             }
-            String fieldValue = fieldBytes.toString();
+            String fieldValue = charset != null ? fieldBytes.toString(charset) : fieldBytes.toString();
             List<String> values;
             if (!parameters.containsKey(fieldName)) {
                 values = new ArrayList<>();

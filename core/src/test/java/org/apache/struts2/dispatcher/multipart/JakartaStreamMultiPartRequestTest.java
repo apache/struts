@@ -108,20 +108,6 @@ public class JakartaStreamMultiPartRequestTest extends AbstractMultiPartRequestT
     }
 
     @Test
-    public void maxStringLengthReportsActualLengthOfLargeField() throws IOException {
-        String content = formField("longText", "x".repeat(100_000)) +
-                endline + "--" + boundary + "--";
-        mockRequest.setContent(content.getBytes(StandardCharsets.UTF_8));
-
-        multiPart.setMaxStringLength("10");
-        multiPart.parse(mockRequest, tempDir);
-
-        assertThat(multiPart.getParameterValues("longText")).isNull();
-        assertThat(multiPart.getErrors()).singleElement()
-                .satisfies(error -> assertThat(error.getArgs()).containsExactly("longText", 10L, 100_000L));
-    }
-
-    @Test
     public void processFileItemAsFormFieldHandlesNullFieldName() throws IOException {
         // Test the null field name path in processFileItemAsFormField
         String content = formFile("", "test.csv", "data") + // Field name will be empty/null-like

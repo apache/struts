@@ -57,7 +57,8 @@ public class NumberConverter extends DefaultTypeConverter {
             } else if (toType.isPrimitive()) {
                 Object convertedValue = super.convertValue(context, value, toType);
 
-                if (!isInRange((Number) convertedValue, stringValue, toType))
+                // super parsed the trimmed string as a long, so this parses too; check it before the narrowing cast
+                if (!isInRange(new BigDecimal(stringValue.trim()), stringValue, toType))
                     throw new TypeConversionException("Overflow or underflow casting: \"" + stringValue + "\" into class " + convertedValue.getClass().getName());
 
                 return convertedValue;
@@ -185,19 +186,31 @@ public class NumberConverter extends DefaultTypeConverter {
         return strValue;
     }
 
+    /**
+     * Checks a number parsed from the input against the range of the target type, before it is narrowed to that type.
+     * A {@code double} or {@code float} target accepts every value that converts to a finite value of that type, so a
+     * value that rounds to {@code MAX_VALUE} is in range and one that rounds to infinity is not.
+     *
+     * @param value       the number parsed from the input, not yet narrowed
+     * @param stringValue the input; not used for the check
+     * @param toType      the target type
+     * @return {@code true} if {@code value} fits {@code toType}
+     */
     protected boolean isInRange(Number value, String stringValue, Class toType) {
+        if (value == null) {
+            return true;
+        }
+        if (double.class == toType || Double.class == toType) {
+            return Double.isFinite(value.doubleValue());
+        }
+        if (float.class == toType || Float.class == toType) {
+            return Float.isFinite(value.floatValue());
+        }
+
         BigDecimal lowerBound;
         BigDecimal upperBound;
 
-        if (double.class == toType || Double.class == toType) {
-            // Double.MIN_VALUE is the smallest positive non-zero number
-            lowerBound = BigDecimal.valueOf(Double.MAX_VALUE).negate();
-            upperBound = BigDecimal.valueOf(Double.MAX_VALUE);
-        } else if (float.class == toType || Float.class == toType) {
-            // Float.MIN_VALUE is the smallest positive non-zero number
-            lowerBound = BigDecimal.valueOf(Float.MAX_VALUE).negate();
-            upperBound = BigDecimal.valueOf(Float.MAX_VALUE);
-        } else if (byte.class == toType || Byte.class == toType) {
+        if (byte.class == toType || Byte.class == toType) {
             lowerBound = BigDecimal.valueOf(Byte.MIN_VALUE);
             upperBound = BigDecimal.valueOf(Byte.MAX_VALUE);
         } else if (char.class == toType || Character.class == toType) {
@@ -216,21 +229,10 @@ public class NumberConverter extends DefaultTypeConverter {
             throw new IllegalArgumentException("Unexpected numeric type: " + toType.getName());
         }
 
-        BigDecimal bigValue;
-        try {
-            // DefaultTypeConverter trims the string before parsing it, so the check must too
-            bigValue = new BigDecimal(stringValue.trim());
-        } catch (NumberFormatException e) {
-            // The string can carry locale grouping ("2,147,483,648"), which BigDecimal does not parse. Check the
-            // number NumberFormat produced from it instead, before it is narrowed to the target type.
-            if (value == null) {
-                return true;
-            }
-            if ((value instanceof Double || value instanceof Float) && !Double.isFinite(value.doubleValue())) {
-                return false;
-            }
-            bigValue = toBigDecimal(value);
+        if ((value instanceof Double || value instanceof Float) && !Double.isFinite(value.doubleValue())) {
+            return false;
         }
+        BigDecimal bigValue = toBigDecimal(value);
 
         return bigValue.compareTo(lowerBound) >= 0 && bigValue.compareTo(upperBound) <= 0;
     }
@@ -243,7 +245,6 @@ public class NumberConverter extends DefaultTypeConverter {
             return new BigDecimal(bigInteger);
         }
         if (value instanceof Double || value instanceof Float) {
-            // same representation as the Double.MAX_VALUE and Float.MAX_VALUE bounds, so a parsed MAX_VALUE is in range
             return BigDecimal.valueOf(value.doubleValue());
         }
         return BigDecimal.valueOf(value.longValue());

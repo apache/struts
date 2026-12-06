@@ -149,14 +149,7 @@ public class JakartaMultiPartRequest extends AbstractMultiPartRequest {
             }
 
             long size = item.getSize();
-            if (maxStringLength != null && size > maxStringLength) {
-                LOG.debug("Form field [{}] of size [{}] bytes exceeds limit of [{}].", normalizeSpace(item.getFieldName()), size, maxStringLength);
-                String errorKey = "struts.messages.upload.error.parameter.too.long";
-                LocalizedMessage localizedMessage = new LocalizedMessage(this.getClass(), errorKey, null,
-                        new Object[]{item.getFieldName(), maxStringLength, size});
-                if (!errors.contains(localizedMessage)) {
-                    errors.add(localizedMessage);
-                }
+            if (exceedsMaxStringLength(item.getFieldName(), size)) {
                 return;
             }
             if (size == 0) {

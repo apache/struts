@@ -31,6 +31,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import static org.apache.commons.lang3.StringUtils.normalizeSpace;
+
 /**
  * Abstract class with some helper methods, it should be used
  * when starting development of another implementation of {@link MultiPartRequest}
@@ -144,6 +146,28 @@ public abstract class AbstractMultiPartRequest implements MultiPartRequest {
         LOG.debug("Preparing error message for key: [{}]", errorKey);
 
         return new LocalizedMessage(this.getClass(), errorKey, e.getMessage(), args);
+    }
+
+    /**
+     * Checks the size of a form field against the configured limit and records an error if it is exceeded.
+     *
+     * @param fieldName name of the form field
+     * @param size      size of the field in bytes
+     * @return true if the field exceeds the limit
+     * @since 6.14.0
+     */
+    protected boolean exceedsMaxStringLength(String fieldName, long size) {
+        if (maxStringLength != null && size > maxStringLength) {
+            LOG.debug("Form field [{}] of size [{}] bytes exceeds limit of [{}].", normalizeSpace(fieldName), size, maxStringLength);
+            LocalizedMessage localizedMessage = new LocalizedMessage(this.getClass(),
+                    "struts.messages.upload.error.parameter.too.long", null,
+                    new Object[]{fieldName, maxStringLength, size});
+            if (!errors.contains(localizedMessage)) {
+                errors.add(localizedMessage);
+            }
+            return true;
+        }
+        return false;
     }
 
     /* (non-Javadoc)

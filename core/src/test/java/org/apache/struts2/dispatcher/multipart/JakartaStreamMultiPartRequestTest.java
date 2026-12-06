@@ -32,6 +32,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -139,6 +140,38 @@ public class JakartaStreamMultiPartRequestTest {
         Assert.assertNull(multiPart.getParameterValues("text"));
         Assert.assertEquals(1, multiPart.getErrors().size());
         Assert.assertArrayEquals(new Object[]{"text", 10L, 11L}, multiPart.getErrors().get(0).getArgs());
+    }
+
+    @Test
+    public void negativeMaxStringLengthDisablesTheLimit() throws IOException {
+        multiPart.setMaxSize("2097152");
+        multiPart.setMaxStringLength("-1");
+
+        multiPart.parse(formFieldRequest("longText", "very long text".getBytes(StandardCharsets.UTF_8)), tempDir.toString());
+
+        Assert.assertTrue(multiPart.getErrors().isEmpty());
+        Assert.assertArrayEquals(new String[]{"very long text"}, multiPart.getParameterValues("longText"));
+    }
+
+    @Test
+    public void fieldIsDecodedWithRequestEncoding() throws IOException {
+        Charset latin2 = Charset.forName("ISO-8859-2");
+        MockHttpServletRequest request = formFieldRequest("text", "za\u017c\u00f3\u0142\u0107".getBytes(latin2));
+        request.setCharacterEncoding(latin2.name());
+
+        multiPart.parse(request, tempDir.toString());
+
+        Assert.assertArrayEquals(new String[]{"za\u017c\u00f3\u0142\u0107"}, multiPart.getParameterValues("text"));
+    }
+
+    @Test
+    public void fieldFallsBackToDefaultEncoding() throws IOException {
+        Charset latin2 = Charset.forName("ISO-8859-2");
+        multiPart.setDefaultEncoding(latin2.name());
+
+        multiPart.parse(formFieldRequest("text", "za\u017c\u00f3\u0142\u0107".getBytes(latin2)), tempDir.toString());
+
+        Assert.assertArrayEquals(new String[]{"za\u017c\u00f3\u0142\u0107"}, multiPart.getParameterValues("text"));
     }
 
     @Test

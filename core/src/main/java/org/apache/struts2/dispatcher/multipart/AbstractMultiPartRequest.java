@@ -157,7 +157,7 @@ public abstract class AbstractMultiPartRequest implements MultiPartRequest {
      * @since 6.14.0
      */
     protected boolean exceedsMaxStringLength(String fieldName, long size) {
-        if (maxStringLength != null && size > maxStringLength) {
+        if (maxStringLength != null && maxStringLength >= 0 && size > maxStringLength) {
             if (LOG.isDebugEnabled()) {
                 LOG.debug("Form field [{}] of size [{}] bytes exceeds limit of [{}].", normalizeSpace(fieldName), size, maxStringLength);
             }

@@ -76,6 +76,23 @@ public class TokenHelperTest extends TestCase {
         assertTrue(TokenHelper.validToken());
     }
 
+    public void testTokensMatchComparesWholeValue() {
+        String sessionToken = TokenHelper.generateGUID();
+        String lastCharDiffers = sessionToken.substring(0, sessionToken.length() - 1)
+                + (sessionToken.endsWith("0") ? "1" : "0");
+
+        assertTrue(TokenHelper.tokensMatch(sessionToken, sessionToken));
+        assertTrue(TokenHelper.tokensMatch(new String(sessionToken), sessionToken));
+        assertFalse(TokenHelper.tokensMatch(lastCharDiffers, sessionToken));
+        assertFalse(TokenHelper.tokensMatch(sessionToken + "0", sessionToken));
+        assertFalse(TokenHelper.tokensMatch(sessionToken.substring(1), sessionToken));
+        assertFalse(TokenHelper.tokensMatch("", sessionToken));
+    }
+
+    public void testTokensMatchRejectsMissingSessionToken() {
+        assertFalse(TokenHelper.tokensMatch("any-token", null));
+    }
+
     public void testRestoreValidatedTokenPutsBackTheValidatedToken() {
         String tokenName = "restoreTokenTest";
         String token = TokenHelper.setToken(tokenName);

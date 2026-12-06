@@ -336,4 +336,95 @@ public class NumberConverterTest extends XWorkTestCase {
         }
     }
 
+    public void testExceptionWhenGroupedNotPrimitiveIsOutOfRange() {
+        assertOutOfRange("2,147,483,648", Integer.class, MSG_OUT_OF_RANGE_CASTING);
+        assertOutOfRange("-2,147,483,649", Integer.class, MSG_OUT_OF_RANGE_CASTING);
+        assertOutOfRange("32,768", Short.class, MSG_OUT_OF_RANGE_CASTING);
+        assertOutOfRange("1,000", Byte.class, MSG_OUT_OF_RANGE_CASTING);
+        assertOutOfRange("9,223,372,036,854,775,808", Long.class, MSG_OUT_OF_RANGE_CASTING);
+    }
+
+    public void testGroupedNotPrimitiveAtTheBoundsIsConverted() {
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+
+        assertEquals(Integer.MAX_VALUE, converter.convertValue(context, null, null, null, "2,147,483,647", Integer.class));
+        assertEquals(Integer.MIN_VALUE, converter.convertValue(context, null, null, null, "-2,147,483,648", Integer.class));
+        assertEquals(Short.MIN_VALUE, converter.convertValue(context, null, null, null, "-32,768", Short.class));
+        assertEquals(Long.MAX_VALUE, converter.convertValue(context, null, null, null, "9,223,372,036,854,775,807", Long.class));
+        assertEquals(Long.MIN_VALUE, converter.convertValue(context, null, null, null, "-9,223,372,036,854,775,808", Long.class));
+    }
+
+    public void testExceptionWhenPrimitiveWithSurroundingWhitespaceIsOutOfRange() {
+        assertOutOfRange(" 2147483648", int.class, MSG_OUT_OF_RANGE_CASTING);
+        assertOutOfRange("2147483648 ", int.class, MSG_OUT_OF_RANGE_CASTING);
+    }
+
+    public void testExceptionWhenGroupedValueIsOutOfRangeInConvertToDoubleAndFloat() {
+        assertOutOfRange("1" + StringUtils.repeat(",000", 103), Double.class, MSG_OUT_OF_RANGE_CONVERTING);
+        assertOutOfRange("1" + StringUtils.repeat(",000", 13), Float.class, MSG_OUT_OF_RANGE_CONVERTING);
+    }
+
+    public void testExceptionWhenSingleGroupIsOutOfRangeInDotGroupingLocale() {
+        assertOutOfRange("1.000", Byte.class, MSG_OUT_OF_RANGE_CASTING, Locale.GERMANY);
+        assertOutOfRange("40.000", Short.class, MSG_OUT_OF_RANGE_CASTING, Locale.GERMANY);
+        assertOutOfRange("3.000.000.000", Integer.class, MSG_OUT_OF_RANGE_CASTING, Locale.GERMANY);
+    }
+
+    public void testSingleGroupInDotGroupingLocaleIsConverted() {
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.GERMANY);
+
+        assertEquals(1234, converter.convertValue(context, null, null, null, "1.234", Integer.class));
+        assertEquals((short) 32000, converter.convertValue(context, null, null, null, "32.000", Short.class));
+        assertEquals(1234.0, converter.convertValue(context, null, null, null, "1.234", Double.class));
+    }
+
+    public void testPrimitiveIsCheckedBeforeNarrowing() {
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+
+        assertEquals(12, converter.convertValue(context, null, null, null, " 12 ", int.class));
+        assertEquals((byte) 127, converter.convertValue(context, null, null, null, "127", byte.class));
+        assertEquals((short) -32768, converter.convertValue(context, null, null, null, "-32768", short.class));
+        assertOutOfRange("128", byte.class, MSG_OUT_OF_RANGE_CASTING);
+        assertOutOfRange("32768", short.class, MSG_OUT_OF_RANGE_CASTING);
+    }
+
+    public void testValueRoundingToMaxValueIsConvertedToDoubleAndFloat() {
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+
+        // above MAX_VALUE as written, but closer to it than to the next power of two, so it parses to MAX_VALUE
+        assertEquals(Double.MAX_VALUE, converter.convertValue(context, null, null, null, "1.7976931348623158E308", Double.class));
+        // Float.toString(Float.MAX_VALUE)
+        assertEquals(Float.MAX_VALUE, converter.convertValue(context, null, null, null, "3.4028235E38", Float.class));
+    }
+
+    public void testExceptionWhenValueRoundsToInfinityInConvertToDoubleAndFloat() {
+        assertOutOfRange("1.7976931348623159E308", Double.class, MSG_OUT_OF_RANGE_CONVERTING);
+        assertOutOfRange("3.4028236E38", Float.class, MSG_OUT_OF_RANGE_CONVERTING);
+    }
+
+    public void testExceptionWhenNaNIsConverted() {
+        assertOutOfRange("NaN", Integer.class, MSG_OUT_OF_RANGE_CASTING);
+        assertOutOfRange("NaN", Double.class, MSG_OUT_OF_RANGE_CONVERTING);
+    }
+
+    private void assertOutOfRange(String value, Class<?> toType, String expectedMessage) {
+        assertOutOfRange(value, toType, expectedMessage, Locale.US);
+    }
+
+    private void assertOutOfRange(String value, Class<?> toType, String expectedMessage, Locale locale) {
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(locale);
+
+        try {
+            Object converted = converter.convertValue(context, null, null, null, value, toType);
+            fail(MSG_TEST_FAILS_OUT_OF_RANGE + ": \"" + value + "\" to " + toType.getSimpleName() + " gave " + converted);
+        } catch (TypeConversionException ex) {
+            assertTrue(ex.getMessage(), ex.getMessage().startsWith(expectedMessage));
+        }
+    }
+
 }

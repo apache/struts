@@ -1112,6 +1112,29 @@ abstract class AbstractMultiPartRequestTest {
         assertThat(multiPart.getParameterValues("text")).containsExactly("ąęś");
     }
 
+    @Test
+    public void fieldIsDecodedWithRequestEncoding() throws IOException {
+        Charset latin2 = Charset.forName("ISO-8859-2");
+        mockRequest.setCharacterEncoding(latin2.name());
+        mockRequest.setContent((formField("text", "zażółć") + endline + "--" + boundary + "--").getBytes(latin2));
+
+        multiPart.parse(mockRequest, tempDir);
+
+        assertThat(multiPart.getParameterValues("text")).containsExactly("zażółć");
+    }
+
+    @Test
+    public void fieldFallsBackToDefaultEncoding() throws IOException {
+        Charset latin2 = Charset.forName("ISO-8859-2");
+        mockRequest.setCharacterEncoding(null);
+        multiPart.setDefaultEncoding(latin2.name());
+        mockRequest.setContent((formField("text", "zażółć") + endline + "--" + boundary + "--").getBytes(latin2));
+
+        multiPart.parse(mockRequest, tempDir);
+
+        assertThat(multiPart.getParameterValues("text")).containsExactly("zażółć");
+    }
+
     protected String formFile(String fieldName, String filename, String content) {
         return endline +
                 "--" + boundary + endline +

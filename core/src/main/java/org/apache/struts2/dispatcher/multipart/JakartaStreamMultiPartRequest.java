@@ -30,7 +30,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -52,6 +51,7 @@ public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
 
     private int fileCount;
     private int parameterCount;
+    private Charset charset;
 
     /**
      * Processes the upload.
@@ -61,7 +61,7 @@ public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
      */
     @Override
     protected void processUpload(HttpServletRequest request, String saveDir) throws IOException {
-        Charset charset = readCharsetEncoding(request);
+        charset = readCharsetEncoding(request);
         Path location = Path.of(saveDir);
         fileCount = 0;
         parameterCount = 0;
@@ -111,7 +111,7 @@ public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
         parameterCount++;
 
         StringBuilder fieldValue = new StringBuilder();
-        long length = readFormField(fileItemInput.getInputStream(), StandardCharsets.UTF_8, fieldValue,
+        long length = readFormField(fileItemInput.getInputStream(), charset, fieldValue,
                 maxStringLengthCap());
         if (exceedsMaxStringLength(fieldName, length)) {
             return;

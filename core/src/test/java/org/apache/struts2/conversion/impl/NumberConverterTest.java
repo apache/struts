@@ -336,4 +336,45 @@ public class NumberConverterTest extends XWorkTestCase {
         }
     }
 
+    public void testExceptionWhenGroupedNotPrimitiveIsOutOfRange() {
+        assertOutOfRange("2,147,483,648", Integer.class, MSG_OUT_OF_RANGE_CASTING);
+        assertOutOfRange("-2,147,483,649", Integer.class, MSG_OUT_OF_RANGE_CASTING);
+        assertOutOfRange("32,768", Short.class, MSG_OUT_OF_RANGE_CASTING);
+        assertOutOfRange("1,000", Byte.class, MSG_OUT_OF_RANGE_CASTING);
+        assertOutOfRange("9,223,372,036,854,775,808", Long.class, MSG_OUT_OF_RANGE_CASTING);
+    }
+
+    public void testGroupedNotPrimitiveAtTheBoundsIsConverted() {
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+
+        assertEquals(Integer.MAX_VALUE, converter.convertValue(context, null, null, null, "2,147,483,647", Integer.class));
+        assertEquals(Integer.MIN_VALUE, converter.convertValue(context, null, null, null, "-2,147,483,648", Integer.class));
+        assertEquals(Short.MIN_VALUE, converter.convertValue(context, null, null, null, "-32,768", Short.class));
+        assertEquals(Long.MAX_VALUE, converter.convertValue(context, null, null, null, "9,223,372,036,854,775,807", Long.class));
+        assertEquals(Long.MIN_VALUE, converter.convertValue(context, null, null, null, "-9,223,372,036,854,775,808", Long.class));
+    }
+
+    public void testExceptionWhenPrimitiveWithSurroundingWhitespaceIsOutOfRange() {
+        assertOutOfRange(" 2147483648", int.class, MSG_OUT_OF_RANGE_CASTING);
+        assertOutOfRange("2147483648 ", int.class, MSG_OUT_OF_RANGE_CASTING);
+    }
+
+    public void testExceptionWhenGroupedValueIsOutOfRangeInConvertToDoubleAndFloat() {
+        assertOutOfRange("1" + StringUtils.repeat(",000", 103), Double.class, MSG_OUT_OF_RANGE_CONVERTING);
+        assertOutOfRange("1" + StringUtils.repeat(",000", 13), Float.class, MSG_OUT_OF_RANGE_CONVERTING);
+    }
+
+    private void assertOutOfRange(String value, Class<?> toType, String expectedMessage) {
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+
+        try {
+            Object converted = converter.convertValue(context, null, null, null, value, toType);
+            fail(MSG_TEST_FAILS_OUT_OF_RANGE + ": \"" + value + "\" to " + toType.getSimpleName() + " gave " + converted);
+        } catch (TypeConversionException ex) {
+            assertTrue(ex.getMessage(), ex.getMessage().startsWith(expectedMessage));
+        }
+    }
+
 }

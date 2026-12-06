@@ -24,13 +24,13 @@ import org.apache.commons.fileupload.FileUploadBase;
 import org.apache.commons.fileupload.FileUploadBase.FileSizeLimitExceededException;
 import org.apache.commons.fileupload.FileUploadException;
 import org.apache.commons.fileupload.servlet.ServletFileUpload;
-import org.apache.commons.fileupload.util.Streams;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.dispatcher.LocalizedMessage;
 
 import javax.servlet.http.HttpServletRequest;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -320,6 +320,26 @@ public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
     }
 
     /**
+     * Reads the stream, keeping at most {@code maxBytes} bytes in {@code result}.
+     * The rest of the stream is still read so the full size can be reported.
+     *
+     * @return the total number of bytes in the stream
+     */
+    private long readFormField(InputStream inputStream, ByteArrayOutputStream result, long maxBytes) throws IOException {
+        try (InputStream input = inputStream) {
+            byte[] buffer = new byte[1024];
+            long total = 0;
+            for (int length; (length = input.read(buffer)) != -1; ) {
+                if (total < maxBytes) {
+                    result.write(buffer, 0, (int) Math.min(length, maxBytes - total));
+                }
+                total += length;
+            }
+            return total;
+        }
+    }
+
+    /**
      * Processes the FileItemStream as a Form Field.
      *
      * @param itemStream file item stream
@@ -327,8 +347,14 @@ public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
     protected void processFileItemStreamAsFormField(FileItemStream itemStream) {
         String fieldName = itemStream.getFieldName();
         try {
+            ByteArrayOutputStream fieldBytes = new ByteArrayOutputStream();
+            long size = readFormField(itemStream.openStream(), fieldBytes,
+                    maxStringLength != null ? maxStringLength : Long.MAX_VALUE);
+            if (exceedsMaxStringLength(fieldName, size)) {
+                return;
+            }
+            String fieldValue = fieldBytes.toString();
             List<String> values;
-            String fieldValue = Streams.asString(itemStream.openStream());
             if (!parameters.containsKey(fieldName)) {
                 values = new ArrayList<>();
                 parameters.put(fieldName, values);

@@ -102,6 +102,23 @@ public class JakartaMultiPartRequestTest extends StrutsInternalTestCase {
         assertEquals("All temporary files should be cleaned up", filesBefore, filesAfterCleanup);
     }
 
+    public void testFormFieldOverMaxStringLengthIsRejected() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setContentType("multipart/form-data; boundary=_boundary_");
+        request.setMethod("POST");
+        String content = "--_boundary_\r\nContent-Disposition: form-data; name=\"text\"\r\n\r\n"
+                + "abcdefghijk\r\n--_boundary_--\r\n";
+        request.setContent(content.getBytes(StandardCharsets.UTF_8));
+        multiPartRequest.setMaxStringLength("10");
+
+        multiPartRequest.parse(request, tempDir.getAbsolutePath());
+
+        assertNull(multiPartRequest.getParameterValues("text"));
+        assertEquals(1, multiPartRequest.getErrors().size());
+        assertEquals("struts.messages.upload.error.parameter.too.long", multiPartRequest.getErrors().get(0).getTextKey());
+        assertTrue(java.util.Arrays.equals(new Object[]{"text", 10L, 11L}, multiPartRequest.getErrors().get(0).getArgs()));
+    }
+
     /**
      * Test that all FileItem instances are tracked for cleanup, including both file uploads and form fields.
      */

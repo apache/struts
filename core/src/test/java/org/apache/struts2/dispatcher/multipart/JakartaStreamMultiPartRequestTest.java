@@ -24,13 +24,18 @@ import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mockito;
 import org.springframework.mock.web.DelegatingServletInputStream;
+import org.springframework.mock.web.MockHttpServletRequest;
 
 import javax.servlet.http.HttpServletRequest;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
 
 public class JakartaStreamMultiPartRequestTest {
 
@@ -66,5 +71,87 @@ public class JakartaStreamMultiPartRequestTest {
         multiPart.parse(request, tempDir.toString());
         LocalizedMessage next = multiPart.getErrors().iterator().next();
         Assert.assertEquals(next.getTextKey(), "struts.messages.upload.error.SizeLimitExceededException");
+    }
+
+    private static String repeat(char c, int count) {
+        char[] chars = new char[count];
+        Arrays.fill(chars, c);
+        return new String(chars);
+    }
+
+    private MockHttpServletRequest formFieldRequest(String name, byte[] value) throws IOException {
+        ByteArrayOutputStream content = new ByteArrayOutputStream();
+        content.write(("--_boundary_\r\nContent-Disposition: form-data; name=\"" + name + "\"\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        content.write(value);
+        content.write("\r\n--_boundary_--\r\n".getBytes(StandardCharsets.UTF_8));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setMethod("POST");
+        request.setContentType("multipart/form-data; boundary=_boundary_");
+        request.setContent(content.toByteArray());
+        return request;
+    }
+
+    @Test
+    public void formFieldOverMaxStringLengthIsRejected() throws IOException {
+        multiPart.setMaxSize("2097152");
+        multiPart.setMaxStringLength("10");
+
+        multiPart.parse(formFieldRequest("longText", repeat('x', 100_000).getBytes(StandardCharsets.UTF_8)), tempDir.toString());
+
+        Assert.assertNull(multiPart.getParameterValues("longText"));
+        Assert.assertEquals(1, multiPart.getErrors().size());
+        LocalizedMessage error = multiPart.getErrors().get(0);
+        Assert.assertEquals("struts.messages.upload.error.parameter.too.long", error.getTextKey());
+        Assert.assertArrayEquals(new Object[]{"longText", 10L, 100_000L}, error.getArgs());
+    }
+
+    @Test
+    public void formFieldAtMaxStringLengthIsAccepted() throws IOException {
+        multiPart.setMaxSize("2097152");
+        multiPart.setMaxStringLength("10");
+
+        multiPart.parse(formFieldRequest("text", repeat('x', 10).getBytes(StandardCharsets.UTF_8)), tempDir.toString());
+
+        Assert.assertTrue(multiPart.getErrors().isEmpty());
+        Assert.assertArrayEquals(new String[]{repeat('x', 10)}, multiPart.getParameterValues("text"));
+    }
+
+    @Test
+    public void maxStringLengthCountsBytes() throws IOException {
+        multiPart.setMaxSize("2097152");
+        multiPart.setMaxStringLength("5");
+
+        // three characters, six bytes in UTF-8
+        multiPart.parse(formFieldRequest("text", "\u0105\u0119\u015b".getBytes(StandardCharsets.UTF_8)), tempDir.toString());
+
+        Assert.assertNull(multiPart.getParameterValues("text"));
+        Assert.assertEquals(1, multiPart.getErrors().size());
+        Assert.assertArrayEquals(new Object[]{"text", 5L, 6L}, multiPart.getErrors().get(0).getArgs());
+    }
+
+    @Test
+    public void formFieldOneByteOverMaxStringLengthIsRejected() throws IOException {
+        multiPart.setMaxSize("2097152");
+        multiPart.setMaxStringLength("10");
+
+        multiPart.parse(formFieldRequest("text", repeat('x', 11).getBytes(StandardCharsets.UTF_8)), tempDir.toString());
+
+        Assert.assertNull(multiPart.getParameterValues("text"));
+        Assert.assertEquals(1, multiPart.getErrors().size());
+        Assert.assertArrayEquals(new Object[]{"text", 10L, 11L}, multiPart.getErrors().get(0).getArgs());
+    }
+
+    @Test
+    public void readFormFieldKeepsAtMostMaxBytes() throws Exception {
+        Method readFormField = JakartaStreamMultiPartRequest.class.getDeclaredMethod(
+                "readFormField", InputStream.class, ByteArrayOutputStream.class, long.class);
+        readFormField.setAccessible(true);
+        ByteArrayOutputStream result = new ByteArrayOutputStream();
+        InputStream input = new ByteArrayInputStream(repeat('A', 100_000).getBytes(StandardCharsets.UTF_8));
+
+        long size = (long) readFormField.invoke(multiPart, input, result, 10L);
+
+        Assert.assertEquals(100_000L, size);
+        Assert.assertEquals(10, result.size());
     }
 }

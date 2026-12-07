@@ -114,6 +114,22 @@ public class StrutsUrlEncoderTest {
     }
 
     @Test
+    public void decodeOnlyEncodingFallsBackToUtf8AndWarnsOnce() {
+        try (LogCapture logs = new LogCapture(StrutsUrlEncoder.class)) {
+            encoder.setEncoding("ISO-2022-CN");
+            assertEquals("%C3%A9", encoder.encode("\u00e9"));
+            assertEquals("%C3%A9", encoder.encodeFragment("\u00e9"));
+            assertEquals(1, logs.messages(Level.WARN).size());
+        }
+    }
+
+    @Test
+    public void explicitDecodeOnlyEncodingUsesConfiguredCharset() {
+        encoder.setEncoding("ISO-8859-1");
+        assertEquals("%E9", encoder.encode("\u00e9", "ISO-2022-CN"));
+    }
+
+    @Test
     public void validEncodingReplacesEarlierFallback() {
         encoder.setEncoding("UNKNOWN-8");
         encoder.setEncoding("ISO-8859-1");

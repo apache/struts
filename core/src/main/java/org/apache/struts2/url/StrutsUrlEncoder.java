@@ -27,6 +27,7 @@ import org.apache.struts2.StrutsConstants;
 import java.net.URLEncoder;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 
 public class StrutsUrlEncoder implements UrlEncoder {
 
@@ -38,24 +39,20 @@ public class StrutsUrlEncoder implements UrlEncoder {
     public void setEncoding(String encoding) {
         LOG.debug("Using default encoding: {}", encoding);
         if (StringUtils.isNotEmpty(encoding)) {
-            try {
-                charsetName = Charset.forName(encoding).name();
-            } catch (IllegalArgumentException e) {
+            charsetName = encodingCharset(encoding).orElseGet(() -> {
                 LOG.warn("Unsupported encoding '{}', using UTF-8 to encode URLs", encoding);
-                charsetName = StandardCharsets.UTF_8.name();
-            }
+                return StandardCharsets.UTF_8;
+            }).name();
         }
     }
 
     @Override
     public String encode(String input, String encoding) {
-        Charset charset;
-        try {
-            charset = Charset.forName(encoding);
-        } catch (IllegalArgumentException e) {
-            charset = charset();
-            LOG.warn("Unsupported encoding '{}', using {} to encode URL", encoding, charset.name());
-        }
+        Charset charset = encodingCharset(encoding).orElseGet(() -> {
+            Charset fallback = charset();
+            LOG.warn("Unsupported encoding '{}', using {} to encode URL", encoding, fallback.name());
+            return fallback;
+        });
         return URLEncoder.encode(input, charset);
     }
 
@@ -76,5 +73,13 @@ public class StrutsUrlEncoder implements UrlEncoder {
 
     private Charset charset() {
         return Charset.forName(charsetName);
+    }
+
+    private static Optional<Charset> encodingCharset(String name) {
+        try {
+            return Optional.of(Charset.forName(name)).filter(Charset::canEncode);
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 }

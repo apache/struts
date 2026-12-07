@@ -20,6 +20,7 @@ package org.apache.struts2.dispatcher;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.struts2.url.StrutsUrlEncoder;
 import org.apache.struts2.webjars.StrutsWebJarUrlProvider;
 import org.junit.Test;
 
@@ -72,6 +73,7 @@ public class DefaultStaticContentLoaderWebJarTest {
         webJarLoader.setStaticContentPath("/static");
         webJarLoader.setServeStaticBrowserCache("true");
         StrutsWebJarUrlProvider provider = new StrutsWebJarUrlProvider();
+        provider.setUrlEncoder(new StrutsUrlEncoder());
         provider.setEnabled(String.valueOf(enabled));
         provider.setAllowlist("");
         provider.setStaticContentPath("/static");
@@ -105,6 +107,7 @@ public class DefaultStaticContentLoaderWebJarTest {
         ByteArrayOutputStream captured = new ByteArrayOutputStream();
         when(response.getOutputStream()).thenReturn(new WebJarTestServletOutputStream(captured));
         var provider = new StrutsWebJarUrlProvider();
+        provider.setUrlEncoder(new StrutsUrlEncoder());
 
         String url = provider.resolveUrl("ww5866-test/theme;dark.css", request).orElseThrow();
         assertThat(url).isEqualTo("/myapp/static/webjars/ww5866-test/1.0.0/theme%3Bdark.css");

@@ -20,6 +20,7 @@ package org.apache.struts2.components;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.struts2.util.ValueStack;
+import org.apache.struts2.url.StrutsUrlEncoder;
 import org.apache.struts2.webjars.StrutsWebJarUrlProvider;
 import org.apache.struts2.webjars.WebJarUrlProvider;
 import org.junit.Test;
@@ -37,6 +38,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 public class WebJarTest {
+
+    private static StrutsWebJarUrlProvider strutsProvider() {
+        StrutsWebJarUrlProvider provider = new StrutsWebJarUrlProvider();
+        provider.setUrlEncoder(new StrutsUrlEncoder());
+        return provider;
+    }
 
     private WebJar newComponent(ValueStack stack, HttpServletRequest request, WebJarUrlProvider provider) {
         Map<String, Object> context = new HashMap<>();
@@ -90,7 +97,7 @@ public class WebJarTest {
         when(stack.findString(logicalPath)).thenReturn(logicalPath);
         HttpServletRequest request = mock(HttpServletRequest.class);
         when(request.getContextPath()).thenReturn("/myapp");
-        WebJar webJar = newComponent(stack, request, new StrutsWebJarUrlProvider());
+        WebJar webJar = newComponent(stack, request, strutsProvider());
         webJar.setPath(logicalPath);
         StringWriter writer = new StringWriter();
 
@@ -109,7 +116,7 @@ public class WebJarTest {
         when(stack.findString("assetUrl")).thenReturn("assetUrl");
         HttpServletRequest request = mock(HttpServletRequest.class);
         when(request.getContextPath()).thenReturn("/myapp");
-        WebJar webJar = newComponent(stack, request, new StrutsWebJarUrlProvider());
+        WebJar webJar = newComponent(stack, request, strutsProvider());
         webJar.setPath(logicalPath);
         webJar.setVar("assetUrl");
         StringWriter writer = new StringWriter();
@@ -144,7 +151,7 @@ public class WebJarTest {
         when(stack.findString(logicalPath)).thenReturn(logicalPath);
         HttpServletRequest request = mock(HttpServletRequest.class);
         when(request.getContextPath()).thenReturn("/myapp");
-        WebJar webJar = newComponent(stack, request, new StrutsWebJarUrlProvider());
+        WebJar webJar = newComponent(stack, request, strutsProvider());
         webJar.setPath(logicalPath);
         StringWriter writer = new StringWriter();
         writer.write("<script src=" + quote);

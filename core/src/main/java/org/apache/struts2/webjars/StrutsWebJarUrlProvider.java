@@ -26,10 +26,9 @@ import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.dispatcher.StaticContentLoader;
 import org.apache.struts2.inject.Inject;
+import org.apache.struts2.url.UrlEncoder;
 import org.webjars.WebJarVersionLocator;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -52,6 +51,7 @@ public class StrutsWebJarUrlProvider implements WebJarUrlProvider {
     private boolean enabled = true;
     private Set<String> allowlist = Collections.emptySet();
     private String uiStaticContentPath = StaticContentLoader.DEFAULT_STATIC_CONTENT_PATH;
+    private UrlEncoder urlEncoder;
 
     @Inject(value = StrutsConstants.STRUTS_WEBJARS_ENABLED, required = false)
     public void setEnabled(String enabled) {
@@ -75,6 +75,11 @@ public class StrutsWebJarUrlProvider implements WebJarUrlProvider {
     @Inject(StrutsConstants.STRUTS_UI_STATIC_CONTENT_PATH)
     public void setStaticContentPath(String uiStaticContentPath) {
         this.uiStaticContentPath = StaticContentLoader.Validator.validateStaticContentPath(uiStaticContentPath);
+    }
+
+    @Inject
+    public void setUrlEncoder(UrlEncoder urlEncoder) {
+        this.urlEncoder = urlEncoder;
     }
 
     @Override
@@ -116,9 +121,9 @@ public class StrutsWebJarUrlProvider implements WebJarUrlProvider {
         return Optional.of(url.toString());
     }
 
-    private static String encodeSegments(String path) {
+    private String encodeSegments(String path) {
         return Arrays.stream(path.split("/"))
-            .map(segment -> URLEncoder.encode(segment, StandardCharsets.UTF_8).replace("+", "%20"))
+            .map(urlEncoder::encodePathSegment)
             .collect(Collectors.joining("/"));
     }
 

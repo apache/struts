@@ -155,6 +155,119 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("edit", mapping.getMethod());
     }
 
+    public void testApplicationMethodInPathIsUnaffected() throws Exception {
+        assertPathMethodMapping("GET", null, "deleteConfirm", "deleteConfirm");
+    }
+
+    public void testCreateInPathIsIgnoredOnGet() throws Exception {
+        assertPathMethodMapping("GET", null, "create", "show");
+    }
+
+    public void testUpdateInPathIsIgnoredOnGet() throws Exception {
+        assertPathMethodMapping("GET", null, "update", "show");
+    }
+
+    public void testDestroyInPathIsIgnoredOnGet() throws Exception {
+        assertPathMethodMapping("GET", null, "destroy", "show");
+    }
+
+    public void testDestroyInPathIsIgnoredOnHead() throws Exception {
+        assertPathMethodMapping("HEAD", null, "destroy", null);
+    }
+
+    public void testCreateInPathAppliesOnPost() throws Exception {
+        assertPathMethodMapping("POST", null, "create", "create");
+    }
+
+    public void testUpdateInPathAppliesOnPut() throws Exception {
+        assertPathMethodMapping("PUT", null, "update", "update");
+    }
+
+    public void testDestroyInPathAppliesOnDelete() throws Exception {
+        assertPathMethodMapping("DELETE", null, "destroy", "destroy");
+    }
+
+    public void testUpdateInPathAppliesOnTunneledPost() throws Exception {
+        assertPathMethodMapping("POST", "PUT", "update", "update");
+    }
+
+    public void testDestroyInPathAppliesOnTunneledPost() throws Exception {
+        assertPathMethodMapping("POST", "DELETE", "destroy", "destroy");
+    }
+
+    public void testDestroyInPathAppliesOnPlainPost() throws Exception {
+        assertPathMethodMapping("POST", null, "destroy", "destroy");
+    }
+
+    public void testUpdateInPathAppliesOnPlainPost() throws Exception {
+        assertPathMethodMapping("POST", null, "update", "update");
+    }
+
+    public void testCreateInPathIsIgnoredOnHead() throws Exception {
+        assertPathMethodMapping("HEAD", null, "create", null);
+    }
+
+    public void testUpdateInPathIsIgnoredOnHead() throws Exception {
+        assertPathMethodMapping("HEAD", null, "update", null);
+    }
+
+    public void testCreateContinueInPathIsIgnoredOnGet() throws Exception {
+        assertPathMethodMapping("GET", null, "createContinue", "show");
+    }
+
+    public void testUpdateContinueInPathIsIgnoredOnGet() throws Exception {
+        assertPathMethodMapping("GET", null, "updateContinue", "show");
+    }
+
+    public void testCreateContinueInPathAppliesOnPost() throws Exception {
+        assertPathMethodMapping("POST", null, "createContinue", "createContinue");
+    }
+
+    public void testUpdateContinueInPathAppliesOnPut() throws Exception {
+        assertPathMethodMapping("PUT", null, "updateContinue", "updateContinue");
+    }
+
+    public void testUpdateContinueInPathAppliesOnPlainPost() throws Exception {
+        assertPathMethodMapping("POST", null, "updateContinue", "updateContinue");
+    }
+
+    /*
+     * A refused segment leaves the request to the verb convention, so the request method decides the handler
+     * and the name in the path does not. These pin that, since it is a consequence of refusing rather than an
+     * aim of it.
+     */
+    public void testUpdateInPathOnDeleteFallsBackToDestroy() throws Exception {
+        assertPathMethodMapping("DELETE", null, "update", "destroy");
+    }
+
+    public void testDestroyInPathOnPutFallsBackToUpdate() throws Exception {
+        assertPathMethodMapping("PUT", null, "destroy", "update");
+    }
+
+    public void testCreateInPathOnDeleteFallsBackToDestroy() throws Exception {
+        assertPathMethodMapping("DELETE", null, "create", "destroy");
+    }
+
+    /**
+     * Maps /animals/dog/fido/{pathMethod} and asserts which method the mapper selected. The id and the action
+     * name are asserted too, because the trailing segment is consumed whether or not it names the method.
+     */
+    private void assertPathMethodMapping(String verb, String override, String pathMethod, String expectedMethod) {
+        req.setRequestURI("/myapp/animals/dog/fido/" + pathMethod);
+        req.setServletPath("/animals/dog/fido/" + pathMethod);
+        req.setMethod(verb);
+        if (override != null) {
+            req.setParameter(RestActionMapper.HTTP_METHOD_PARAM, override);
+        }
+
+        ActionMapping mapping = mapper.getMapping(req, configManager);
+
+        assertEquals("/animals", mapping.getNamespace());
+        assertEquals("dog", mapping.getName());
+        assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
+        assertEquals(expectedMethod, mapping.getMethod());
+    }
+
     public void testSemicolonEditIsNotSpecial() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido;edit");
         req.setServletPath("/animals/dog/fido;edit");

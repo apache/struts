@@ -83,6 +83,15 @@ import java.util.HashMap;
  *  <li><code>DELETE: /movies/Thrillers      =&gt; method="destroy", id="Thrillers"</code></li>
  * </ul>
  * <p>
+ * The last segment of a <code>name/id/method</code> URL names the method to invoke, as in the
+ * <code>/movies/Thrillers/edit</code> form above. The convention methods for POST, PUT and DELETE are an
+ * exception: they are only named this way when the request carries the method the table above assigns to
+ * them, or is a POST, so that an HTML form can still reach them. <code>GET /movies/Thrillers/destroy</code>
+ * is therefore mapped as <code>GET /movies/Thrillers</code> is. When the segment is refused the request is
+ * mapped by the table above, so <code>DELETE /movies/Thrillers/update</code> reaches <code>destroy</code>.
+ * Methods an application defines itself are not affected.
+ * </p>
+ * <p>
  * To simulate the HTTP methods PUT and DELETE, since they aren't supported by HTML,
  * the HTTP parameter "_method" will be used.
  * </p>
@@ -231,7 +240,10 @@ public class RestActionMapper extends DefaultActionMapper {
                 int prevSlashPos = fullName.lastIndexOf('/', lastSlashPos - 1);
                 //WW-4589 do not overwrite explicit method name
                 if (prevSlashPos > -1 && mapping.getMethod() == null) {
-                    mapping.setMethod(fullName.substring(lastSlashPos + 1));
+                    String pathMethod = fullName.substring(lastSlashPos + 1);
+                    if (isPathMethodAllowed(pathMethod, request)) {
+                        mapping.setMethod(pathMethod);
+                    }
                     fullName = fullName.substring(0, lastSlashPos);
                     lastSlashPos = prevSlashPos;
                 }
@@ -387,6 +399,31 @@ public class RestActionMapper extends DefaultActionMapper {
 
     protected boolean isDelete(HttpServletRequest request) {
         return DELETE.equalsIgnoreCase(request.getMethod()) || DELETE.equalsIgnoreCase(request.getParameter(HTTP_METHOD_PARAM));
+    }
+
+    /**
+     * Whether a method named by the last segment of a {@code name/id/method} URL may be invoked for this request.
+     * <p>
+     * The convention methods for POST, PUT and DELETE are only named when the request carries the method the
+     * mapping table assigns to them, so that a GET or a HEAD cannot reach them through the path form. A POST is
+     * accepted for all three, because an HTML form can send no other method and posting to the path form without
+     * the {@code _method} override is an established way to reach them; a POST carrying the override counts as
+     * the overridden method, as it does everywhere else in this mapper. Every other name, including {@code edit}
+     * and the methods an application defines itself, is unaffected.
+     *
+     * @since 7.6.0
+     */
+    protected boolean isPathMethodAllowed(String method, HttpServletRequest request) {
+        if (method.equals(postMethodName) || method.equals(postContinueMethodName)) {
+            return isPost(request);
+        }
+        if (method.equals(putMethodName) || method.equals(putContinueMethodName)) {
+            return isPut(request) || isPost(request);
+        }
+        if (method.equals(deleteMethodName)) {
+            return isDelete(request) || isPost(request);
+        }
+        return true;
     }
 
     protected boolean isOptions(HttpServletRequest request) {

@@ -18,8 +18,15 @@
  */
 package org.apache.struts2.url;
 
+import org.apache.logging.log4j.Level;
+import org.apache.struts2.test.LogCapture;
 import org.junit.Before;
 import org.junit.Test;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
@@ -73,7 +80,64 @@ public class StrutsUrlEncoderTest {
     @Test
     public void testEncodeException() {
         String result = encoder.encode("a b", "UNKNOWN-8");
-        assertEquals("a b", result);
+        assertEquals("a+b", result);
+    }
+
+    @Test
+    public void unsupportedEncodingEncodesEverythingAndWarnsOnce() {
+        try (LogCapture logs = new LogCapture(StrutsUrlEncoder.class)) {
+            encoder.setEncoding("UNKNOWN-8");
+            for (int i = 0; i < 2; i++) {
+                assertEquals("a+b%C3%A9", encoder.encode("a b\u00e9"));
+                assertEquals("a%20b%3B%C3%A9", encoder.encodePathSegment("a b;\u00e9"));
+                assertEquals("a%20b%C3%A9", encoder.encodeFragment("a b\u00e9"));
+                assertEquals("a%20b%C3%A9", encoder.encodeUrl("a b\u00e9"));
+            }
+            assertEquals(1, logs.messages(Level.WARN).size());
+        }
+    }
+
+    @Test
+    public void illegalEncodingNameFallsBackToUtf8() {
+        encoder.setEncoding("not a charset!");
+        assertEquals("%C3%A9", encoder.encode("\u00e9"));
+    }
+
+    @Test
+    public void emptyOrNullEncodingKeepsUtf8WithoutWarning() {
+        try (LogCapture logs = new LogCapture(StrutsUrlEncoder.class)) {
+            encoder.setEncoding("");
+            encoder.setEncoding(null);
+            assertEquals("%C3%A9", encoder.encode("\u00e9"));
+            assertEquals(0, logs.messages(Level.WARN).size());
+        }
+    }
+
+    @Test
+    public void validEncodingReplacesEarlierFallback() {
+        encoder.setEncoding("UNKNOWN-8");
+        encoder.setEncoding("ISO-8859-1");
+        assertEquals("%E9", encoder.encode("\u00e9"));
+    }
+
+    @Test
+    public void explicitUnsupportedEncodingUsesConfiguredCharset() {
+        encoder.setEncoding("ISO-8859-1");
+        assertEquals("%E9", encoder.encode("\u00e9", "UNKNOWN-8"));
+        assertEquals("%E9", encoder.encode("\u00e9", null));
+    }
+
+    @Test
+    public void survivesSerialization() throws Exception {
+        encoder.setEncoding("ISO-8859-1");
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(encoder);
+        }
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            StrutsUrlEncoder copy = (StrutsUrlEncoder) in.readObject();
+            assertEquals("%E9", copy.encode("\u00e9"));
+        }
     }
 
     @Test

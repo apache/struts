@@ -242,7 +242,7 @@ public class XWorkConverterTest extends XWorkTestCase {
     }
 
     public void testSurroundingWhitespaceIsNotCountedAgainstMaxNumberLength() {
-        String digits = "1".repeat(1000);
+        String digits = "1." + "1".repeat(998);
 
         assertEquals(new BigDecimal(digits), converter.convertValue(context, null, null, null, new String[]{"  " + digits + "  "}, BigDecimal.class));
     }

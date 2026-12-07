@@ -20,6 +20,7 @@ package org.apache.struts2.rest.handler.jackson;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.KeyDeserializer;
 import com.fasterxml.jackson.databind.deser.std.NumberDeserializers;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import org.apache.struts2.util.BigDecimalBounds;
@@ -30,14 +31,17 @@ import java.math.BigDecimal;
 /**
  * Deserializes a {@link BigDecimal} as Jackson does and rejects a value with more than
  * {@link BigDecimalBounds#MAX_INTEGER_DIGITS} integer digits. Jackson's own read constraints already bound the
- * length of a number.
+ * length of a number. Map keys, which Jackson reads as names, are parsed within
+ * {@link BigDecimalBounds#MAX_NUMBER_LENGTH} and {@link BigDecimalBounds#MAX_INTEGER_DIGITS}.
  *
  * @since 7.6.0
  */
 public class StrutsBoundedBigDecimalDeserializer extends NumberDeserializers.BigDecimalDeserializer {
 
     public static SimpleModule module() {
-        return new SimpleModule().addDeserializer(BigDecimal.class, new StrutsBoundedBigDecimalDeserializer());
+        return new SimpleModule()
+                .addDeserializer(BigDecimal.class, new StrutsBoundedBigDecimalDeserializer())
+                .addKeyDeserializer(BigDecimal.class, new BoundedKeyDeserializer());
     }
 
     @Override
@@ -47,5 +51,17 @@ public class StrutsBoundedBigDecimalDeserializer extends NumberDeserializers.Big
             throw context.weirdNumberException(value, BigDecimal.class, BigDecimalBounds.tooManyIntegerDigitsMessage(value));
         }
         return value;
+    }
+
+    private static final class BoundedKeyDeserializer extends KeyDeserializer {
+
+        @Override
+        public Object deserializeKey(String key, DeserializationContext context) throws IOException {
+            try {
+                return BigDecimalBounds.parseBounded(key);
+            } catch (NumberFormatException e) {
+                throw context.weirdKeyException(BigDecimal.class, key, e.getMessage());
+            }
+        }
     }
 }

@@ -115,4 +115,23 @@ public class JacksonJsonHandlerTest extends TestCase {
         assertEquals(new BigDecimal("12.50"), ordinary.getAmount());
         assertEquals(new BigDecimal("1E-100000"), smallMagnitude.getAmount());
     }
+
+    public void testToObjectRejectsBigDecimalMapKeyOverMaxIntegerDigits() {
+        JacksonJsonHandler handler = new JacksonJsonHandler();
+        try {
+            handler.toObject(new MockActionInvocation(), new StringReader("{\"keyed\":{\"1E100000\":\"x\"}}"), new AmountBean());
+            fail("IOException expected");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("Number has too many integer digits"));
+        }
+    }
+
+    public void testToObjectAcceptsBigDecimalMapKeyWithinBound() throws IOException {
+        JacksonJsonHandler handler = new JacksonJsonHandler();
+        AmountBean bean = new AmountBean();
+
+        handler.toObject(new MockActionInvocation(), new StringReader("{\"keyed\":{\"12.50\":\"x\"}}"), bean);
+
+        assertEquals("x", bean.getKeyed().get(new BigDecimal("12.50")));
+    }
 }

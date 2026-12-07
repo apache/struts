@@ -37,6 +37,9 @@ import java.util.Optional;
  * (or stores it in a variable when {@code var} is set). Compose it with {@code <s:script>}/{@code <s:link>}
  * or a raw {@code <link>}/{@code <script>} element.</p>
  *
+ * <p>Each segment of the resolved path is percent-encoded, so {@code path} must be given unencoded:
+ * {@code a%20b.js} is written as {@code a%2520b.js}. The URL is not HTML-escaped.</p>
+ *
  * <b>Examples</b>
  * <pre>
  *   &lt;link rel="stylesheet" href="&lt;s:webjar path="bootstrap/css/bootstrap.min.css" /&gt;" /&gt;
@@ -88,7 +91,8 @@ public class WebJar extends ContextBean {
     }
 
     @StrutsTagAttribute(required = true,
-        description = "The version-less WebJar resource path, e.g. bootstrap/css/bootstrap.min.css")
+        description = "The version-less WebJar resource path, e.g. bootstrap/css/bootstrap.min.css. Give it unencoded: "
+            + "each segment of the resolved path is percent-encoded")
     public void setPath(String path) {
         this.path = path;
     }

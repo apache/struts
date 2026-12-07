@@ -44,6 +44,12 @@ import java.io.Writer;
  * ampersand escaping.</p>
  *
  * <b>NOTE:</b>
+ * <p>The tag writes a URL and does not HTML-escape it. In the part of <b>value</b> before '?' only characters
+ * that are never valid in a URL are percent-encoded, so an absolute or already encoded path is written unchanged;
+ * its query string is parsed into parameters and encoded. The <b>anchor</b> is percent-encoded as a URL fragment.
+ * The scheme of <b>value</b> is not checked. Do not build <b>value</b> or <b>anchor</b> from a request value.</p>
+ *
+ * <b>NOTE:</b>
  * <p>When includeParams is 'all' or 'get', the parameter defined in a &lt;param&gt;
  * tag will take precedence over any params included due to the includeParams attribute. For
  * example, in Example 3 below, if there is a id parameter in the url where the page this
@@ -161,7 +167,7 @@ public class URL extends ContextBean {
         urlProvider.setScheme(scheme);
     }
 
-    @StrutsTagAttribute(description="The target value to use, if not using action")
+    @StrutsTagAttribute(description="The target value to use, if not using action. Characters never valid in a URL are percent-encoded before '?'; the result is not HTML-escaped")
     public void setValue(String value) {
         urlProvider.setValue(value);
     }
@@ -206,7 +212,7 @@ public class URL extends ContextBean {
        urlProvider.setPortletUrlType(portletUrlType);
     }
 
-    @StrutsTagAttribute(description="The anchor for this URL")
+    @StrutsTagAttribute(description="The anchor for this URL, percent-encoded as a URL fragment; the result is not HTML-escaped")
     public void setAnchor(String anchor) {
         urlProvider.setAnchor(anchor);
     }

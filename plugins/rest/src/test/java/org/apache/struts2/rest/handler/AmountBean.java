@@ -19,10 +19,12 @@
 package org.apache.struts2.rest.handler;
 
 import java.math.BigDecimal;
+import java.util.Map;
 
 public class AmountBean {
 
     private BigDecimal amount;
+    private Map<BigDecimal, String> keyed;
 
     public BigDecimal getAmount() {
         return amount;
@@ -30,5 +32,13 @@ public class AmountBean {
 
     public void setAmount(BigDecimal amount) {
         this.amount = amount;
+    }
+
+    public Map<BigDecimal, String> getKeyed() {
+        return keyed;
+    }
+
+    public void setKeyed(Map<BigDecimal, String> keyed) {
+        this.keyed = keyed;
     }
 }

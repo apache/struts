@@ -213,6 +213,13 @@ public class StrutsUrlEncoderTest {
     }
 
     @Test
+    public void encodePathSegmentAlwaysUsesUtf8() {
+        encoder.setEncoding("ISO-8859-2");
+        assertEquals("%C3%A9%20x", encoder.encodePathSegment("\u00e9 x"));
+        assertEquals("%E9+x", encoder.encode("\u00e9 x"));
+    }
+
+    @Test
     public void newMethodsReturnNullForNull() {
         assertNull(encoder.encodeFragment(null));
         assertNull(encoder.encodeUrl(null));

@@ -46,14 +46,15 @@ public interface UrlEncoder extends Serializable {
 
     /**
      * Encodes a single URL path segment: everything but {@code A-Z a-z 0-9 - . _ *} is percent-encoded,
-     * including {@code /}, {@code ;} and {@code %}, and a space becomes {@code %20}.
+     * including {@code /}, {@code ;} and {@code %}, and a space becomes {@code %20}. The segment is always encoded as
+     * UTF-8, whatever the default encoding, because servlet containers decode request paths as UTF-8.
      *
      * @param input path segment to encode, may be {@code null}
      * @return encoded segment, or {@code null} for {@code null} input
      * @since 7.6.0
      */
     default String encodePathSegment(String input) {
-        return input == null ? null : encode(input).replace("+", "%20");
+        return input == null ? null : encode(input, StandardCharsets.UTF_8.name()).replace("+", "%20");
     }
 
     /**

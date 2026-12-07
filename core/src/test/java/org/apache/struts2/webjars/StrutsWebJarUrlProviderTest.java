@@ -189,6 +189,17 @@ public class StrutsWebJarUrlProviderTest {
     }
 
     @Test
+    public void encodesNonAsciiFileNamesAsUtf8UnderAnyEncoding() {
+        String utf8 = provider.resolveUrl("jquery/dir one/caf\u00e9;x.js", request).orElseThrow();
+        StrutsUrlEncoder iso = new StrutsUrlEncoder();
+        iso.setEncoding("ISO-8859-2");
+        provider.setUrlEncoder(iso);
+
+        assertThat(utf8).endsWith("/dir%20one/caf%C3%A9%3Bx.js");
+        assertThat(provider.resolveUrl("jquery/dir one/caf\u00e9;x.js", request)).hasValue(utf8);
+    }
+
+    @Test
     public void keepsResourceLookupPathUnencoded() {
         String filePath = "dir one/a\"?#%+\u65b0\u805e.js";
         assertThat(provider.resolveResourcePath("jquery/" + filePath))

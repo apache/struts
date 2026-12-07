@@ -23,10 +23,12 @@ import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.XWorkTestCase;
 import org.apache.struts2.mock.MockActionInvocation;
 
+import java.io.IOException;
 import java.io.Reader;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.Writer;
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Locale;
 
@@ -111,4 +113,29 @@ public class JuneauXmlHandlerTest extends XWorkTestCase {
                 .isInstanceOf(java.io.IOException.class);
     }
 
+    public void testXmlToObjectRejectsBigDecimalOverMaxIntegerDigits() {
+        for (String amount : new String[]{"1E100000", "-1E100000"}) {
+            assertThatThrownBy(() -> handler.toObject(ai, new StringReader(amountXml(amount)), new AmountBean()))
+                    .isInstanceOf(IOException.class)
+                    .hasStackTraceContaining("Number has too many integer digits");
+        }
+    }
+
+    public void testXmlToObjectRejectsOverLongNumber() {
+        assertThatThrownBy(() -> handler.toObject(ai, new StringReader(amountXml("1".repeat(1001))), new AmountBean()))
+                .isInstanceOf(IOException.class)
+                .hasStackTraceContaining("Number too long: 1001 characters, the maximum is 1000");
+    }
+
+    public void testXmlToObjectAcceptsBigDecimalWithinBound() throws Exception {
+        AmountBean bean = new AmountBean();
+
+        handler.toObject(ai, new StringReader(amountXml("12.50")), bean);
+
+        assertThat(bean.getAmount()).isEqualTo(new BigDecimal("12.50"));
+    }
+
+    private static String amountXml(String amount) {
+        return "<object><amount>" + amount + "</amount></object>";
+    }
 }

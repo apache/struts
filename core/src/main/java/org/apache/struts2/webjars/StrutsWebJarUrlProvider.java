@@ -28,10 +28,14 @@ import org.apache.struts2.dispatcher.StaticContentLoader;
 import org.apache.struts2.inject.Inject;
 import org.webjars.WebJarVersionLocator;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Default {@link WebJarUrlProvider} backed by a singleton {@link WebJarVersionLocator}
@@ -108,8 +112,14 @@ public class StrutsWebJarUrlProvider implements WebJarUrlProvider {
         if (StringUtils.isNotEmpty(contextPath) && !"/".equals(contextPath)) {
             url.append(contextPath);
         }
-        url.append(uiStaticContentPath).append(WEBJARS_URL_SEGMENT).append(versioned);
+        url.append(uiStaticContentPath).append(WEBJARS_URL_SEGMENT).append(encodeSegments(versioned));
         return Optional.of(url.toString());
+    }
+
+    private static String encodeSegments(String path) {
+        return Arrays.stream(path.split("/"))
+            .map(segment -> URLEncoder.encode(segment, StandardCharsets.UTF_8).replace("+", "%20"))
+            .collect(Collectors.joining("/"));
     }
 
     /**

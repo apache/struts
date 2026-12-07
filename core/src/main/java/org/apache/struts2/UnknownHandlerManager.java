@@ -33,6 +33,14 @@ public interface UnknownHandlerManager {
     Result handleUnknownResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode);
 
     /**
+     * Asks the UnknownHandlers for a result dedicated to the given result code.
+     *
+     * @since 7.6.0
+     * @see UnknownHandler#handleDedicatedResult(ActionContext, String, ActionConfig, String)
+     */
+    Result handleDedicatedResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode);
+
+    /**
      * Tries to handle passed methodName if cannot find method should re
      *
      * @param action Action's instance

@@ -38,13 +38,16 @@ import org.apache.struts2.result.ServletDispatcherResult;
 import jakarta.servlet.ServletContext;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 import org.easymock.Capture;
+import org.easymock.CaptureType;
 import org.easymock.IAnswer;
 import org.springframework.aop.framework.ProxyFactory;
 
@@ -277,6 +280,110 @@ public class ConventionUnknownHandlerTest extends TestCase {
         ProxyFactory proxyFactory = new ProxyFactory(targetClass.getDeclaredConstructor().newInstance());
         proxyFactory.setProxyTargetClass(true);
         return proxyFactory.getProxy().getClass();
+    }
+
+    public void testDedicatedResultFoundUnderNameCarryingTheResultCode() throws Exception {
+        Capture<ResultConfig> built = newCapture(CaptureType.ALL);
+        ConventionUnknownHandler handler = handlerFor(
+                servletContextWith("/WEB-INF/content/admin/orders-403.jsp"), capturingObjectFactory(built));
+
+        assertNotNull(handler.handleDedicatedResult(context(), "orders", ordersConfig(), "403"));
+        assertEquals("/WEB-INF/content/admin/orders-403.jsp", lastPath(built));
+    }
+
+    public void testDedicatedResultFoundUnderTheResultCodeAlone() throws Exception {
+        Capture<ResultConfig> built = newCapture(CaptureType.ALL);
+        ConventionUnknownHandler handler = handlerFor(
+                servletContextWith("/WEB-INF/content/admin/403.jsp"), capturingObjectFactory(built));
+
+        assertNotNull(handler.handleDedicatedResult(context(), "orders", ordersConfig(), "403"));
+        assertEquals("/WEB-INF/content/admin/403.jsp", lastPath(built));
+    }
+
+    public void testNoDedicatedResultWhenTheActionsOwnViewMatchesFirst() throws Exception {
+        ConventionUnknownHandler handler = handlerFor(
+                servletContextWith("/WEB-INF/content/admin/orders.jsp", "/WEB-INF/content/admin/403.jsp"),
+                capturingObjectFactory(newCapture(CaptureType.ALL)));
+
+        assertNotNull(handler.handleUnknownResult(context(), "orders", ordersConfig(), "403"));
+        assertNull(handler.handleDedicatedResult(context(), "orders", ordersConfig(), "403"));
+    }
+
+    /**
+     * The scan runs extension by extension, so the action's own view in one extension can match before a name
+     * carrying the result code in another. A dedicated result has to be the page result resolution would reach for
+     * the same code, otherwise the interceptor keeps its own status.
+     */
+    public void testDedicatedResultIsThePageResultResolutionReaches() throws Exception {
+        Capture<ResultConfig> built = newCapture(CaptureType.ALL);
+        ConventionUnknownHandler handler = handlerFor(
+                servletContextWith("/WEB-INF/content/admin/orders.jspx", "/WEB-INF/content/admin/orders-403.jsp"),
+                capturingObjectFactory(built));
+
+        assertNotNull(handler.handleUnknownResult(context(), "orders", ordersConfig(), "403"));
+        String rendered = lastPath(built);
+
+        if (handler.handleDedicatedResult(context(), "orders", ordersConfig(), "403") != null) {
+            assertEquals(rendered, lastPath(built));
+        } else {
+            assertEquals("/WEB-INF/content/admin/orders.jspx", rendered);
+        }
+    }
+
+    public void testNoDedicatedResultWhenNothingMatches() throws Exception {
+        ConventionUnknownHandler handler = handlerFor(servletContextWith(),
+                capturingObjectFactory(newCapture(CaptureType.ALL)));
+
+        assertNull(handler.handleDedicatedResult(context(), "orders", ordersConfig(), "403"));
+    }
+
+    private static ActionContext context() {
+        return ActionContext.of(new HashMap<>());
+    }
+
+    private static String lastPath(Capture<ResultConfig> built) {
+        List<ResultConfig> values = built.getValues();
+        return values.isEmpty() ? null : values.get(values.size() - 1).getParams().get("location");
+    }
+
+    private ServletContext servletContextWith(String... existingPaths) throws Exception {
+        Set<String> existing = new HashSet<>(Arrays.asList(existingPaths));
+        ServletContext servletContext = createNiceMock(ServletContext.class);
+        expect(servletContext.getResource(anyString())).andAnswer(() -> {
+            String path = (String) getCurrentArguments()[0];
+            return existing.contains(path) ? new URL("file:" + path) : null;
+        }).anyTimes();
+        replay(servletContext);
+        return servletContext;
+    }
+
+    private ObjectFactory capturingObjectFactory(Capture<ResultConfig> built) throws Exception {
+        ObjectFactory objectFactory = createNiceMock(ObjectFactory.class);
+        expect(objectFactory.buildResult(capture(built), anyObject()))
+                .andAnswer(() -> new ServletDispatcherResult("")).anyTimes();
+        replay(objectFactory);
+        return objectFactory;
+    }
+
+    private ConventionUnknownHandler handlerFor(ServletContext servletContext, ObjectFactory objectFactory) {
+        // the first scan reads the result types of the default parent package, the index scan those of the action's
+        PackageConfig defaultParent = new PackageConfig.Builder(DEFAULT_PARENT)
+                .addResultTypeConfig(dispatcherResultType()).build();
+        PackageConfig parent = new PackageConfig.Builder("admin-base")
+                .addScopedConstant(ConventionConstants.CONVENTION_RESULT_PATH, "/WEB-INF/content/")
+                .build();
+        PackageConfig actionPackage = new PackageConfig.Builder("admin").namespace("/admin").addParent(parent)
+                .addResultTypeConfig(dispatcherResultType()).build();
+        return scopedHandler(servletContext, defaultParent, actionPackage, objectFactory);
+    }
+
+    private static ResultTypeConfig dispatcherResultType() {
+        return new ResultTypeConfig.Builder("dispatcher", ServletDispatcherResult.class.getName())
+                .defaultResultParam("location").build();
+    }
+
+    private static ActionConfig ordersConfig() {
+        return new ActionConfig.Builder("admin", "orders", NoAnnotationAction.class.getName()).build();
     }
 
     private ServletContext recordingServletContext(List<String> requested) throws Exception {

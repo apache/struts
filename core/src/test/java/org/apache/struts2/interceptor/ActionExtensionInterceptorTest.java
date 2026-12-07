@@ -26,14 +26,21 @@ import org.apache.struts2.action.Action;
 import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.entities.ResultConfig;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
+import org.apache.struts2.inject.Container;
 import org.apache.struts2.mock.MockActionInvocation;
 import org.apache.struts2.mock.MockActionProxy;
+import org.apache.struts2.result.Result;
+import org.apache.struts2.UnknownHandlerManager;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class ActionExtensionInterceptorTest extends StrutsInternalTestCase {
 
@@ -79,6 +86,22 @@ public class ActionExtensionInterceptorTest extends StrutsInternalTestCase {
         assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_OK);
     }
 
+    public void testUnknownHandlerDedicatedResultIsUsedInsteadOf404() throws Exception {
+        prepare(config(List.of("html")), "second", "second", "action");
+        withUnknownHandler(mock(Result.class), mock(Result.class));
+
+        assertThat(interceptor.intercept(invocation)).isEqualTo("bad-extension");
+        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_OK);
+    }
+
+    public void testUnknownHandlerResultNotDedicatedToResultCodeSends404() throws Exception {
+        prepare(config(List.of("html")), "second", "second", "action");
+        withUnknownHandler(mock(Result.class), null);
+
+        assertThat(interceptor.intercept(invocation)).isEqualTo(Action.NONE);
+        assertThat(response.getStatus()).isEqualTo(HttpServletResponse.SC_NOT_FOUND);
+    }
+
     public void testCustomResultName() throws Exception {
         interceptor.setBadExtensionResultName("wrong-ext");
         prepare(config(List.of("html"), "wrong-ext"), "second", "second", "action");
@@ -96,6 +119,20 @@ public class ActionExtensionInterceptorTest extends StrutsInternalTestCase {
         prepare(config(List.of("html")), null, "second", null);
 
         assertThat(interceptor.intercept(invocation)).isEqualTo("success");
+    }
+
+    /**
+     * Registers an unknown handler offering {@code anyResult} for any result code, and {@code dedicatedResult} for
+     * the rejection result code specifically. A handler that found the action's own view supplies the former only.
+     */
+    private void withUnknownHandler(Result anyResult, Result dedicatedResult) {
+        UnknownHandlerManager unknownHandlerManager = mock(UnknownHandlerManager.class);
+        when(unknownHandlerManager.hasUnknownHandlers()).thenReturn(true);
+        when(unknownHandlerManager.handleUnknownResult(any(), any(), any(), eq("bad-extension"))).thenReturn(anyResult);
+        when(unknownHandlerManager.handleDedicatedResult(any(), any(), any(), eq("bad-extension"))).thenReturn(dedicatedResult);
+        Container container = mock(Container.class);
+        when(container.getInstance(UnknownHandlerManager.class)).thenReturn(unknownHandlerManager);
+        invocation.getInvocationContext().withContainer(container);
     }
 
     private ActionConfig config(List<String> extensions, String... resultNames) {

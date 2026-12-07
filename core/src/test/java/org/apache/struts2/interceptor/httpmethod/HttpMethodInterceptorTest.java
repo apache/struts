@@ -431,7 +431,7 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
         UnknownHandlerManager unknownHandlerManager = mock(UnknownHandlerManager.class);
         when(unknownHandlerManager.hasUnknownHandlers()).thenReturn(true);
         Result unknownResult = mock(Result.class);
-        when(unknownHandlerManager.handleUnknownResult(any(), any(), any(), eq("bad-request"))).thenReturn(unknownResult);
+        when(unknownHandlerManager.handleDedicatedResult(any(), any(), any(), eq("bad-request"))).thenReturn(unknownResult);
         Container mockContainer = mock(Container.class);
         when(mockContainer.getInstance(UnknownHandlerManager.class)).thenReturn(unknownHandlerManager);
         MockHttpServletResponse response = prepareRequest("get");
@@ -441,6 +441,25 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
 
         assertEquals("bad-request", resultName);
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+    }
+
+    public void testUnknownHandlerResultNotDedicatedToResultCodeSends405() throws Exception {
+        prepareActionInvocation(new HttpMethodsTestAction(), actionConfig());
+        UnknownHandlerManager unknownHandlerManager = mock(UnknownHandlerManager.class);
+        when(unknownHandlerManager.hasUnknownHandlers()).thenReturn(true);
+        // a handler that offers the action's own view for any result code, but no page dedicated to this one
+        when(unknownHandlerManager.handleUnknownResult(any(), any(), any(), eq("bad-request"))).thenReturn(mock(Result.class));
+        when(unknownHandlerManager.handleDedicatedResult(any(), any(), any(), eq("bad-request"))).thenReturn(null);
+        Container mockContainer = mock(Container.class);
+        when(mockContainer.getInstance(UnknownHandlerManager.class)).thenReturn(unknownHandlerManager);
+        MockHttpServletResponse response = prepareRequest("get");
+        ActionContext.getContext().withContainer(mockContainer);
+
+        String resultName = interceptor.intercept(invocation);
+
+        assertEquals(Action.NONE, resultName);
+        assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, response.getStatus());
+        assertEquals("POST", response.getHeader("Allow"));
     }
 
     public void testConfigRestrictsMethodWithoutAnnotation() throws Exception {

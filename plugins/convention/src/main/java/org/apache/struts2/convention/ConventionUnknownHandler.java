@@ -243,10 +243,9 @@ public class ConventionUnknownHandler implements UnknownHandler {
                 build();
     }
 
-    private Result scanResultsByExtension(String ns, String actionName, String pathPrefix,
-                                          String resultCode, ActionContext actionContext) {
+    private Match scanResultsByExtension(String ns, String actionName, String pathPrefix,
+                                         String resultCode, ActionContext actionContext) {
         Map<String, ResultTypeConfig> resultsByExtension = conventionsService.getResultTypesByExtension(parentPackage);
-        Result result = null;
         for (String ext : resultsByExtension.keySet()) {
             if (LOG.isTraceEnabled()) {
                 String fqan = ns + "/" + actionName;
@@ -256,38 +255,62 @@ public class ConventionUnknownHandler implements UnknownHandler {
             }
 
             String path = string(pathPrefix, actionName, nameSeparator, resultCode, ".", ext);
-            result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
+            Result result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
             if (result != null) {
-                break;
+                return new Match(result, true);
             }
 
             path = string(pathPrefix, actionName, ".", ext);
             result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
             if (result != null) {
-                break;
+                return new Match(result, false);
             }
 
             // Issue #6 - Scan for result-code as page name
             path = string(pathPrefix, resultCode, ".", ext);
             result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
             if (result != null) {
-                break;
+                return new Match(result, true);
             }
 
         }
-        return result;
+        return null;
     }
 
     public Result handleUnknownResult(ActionContext actionContext, String actionName,
                                       ActionConfig actionConfig, String resultCode) throws StrutsException {
 
+        Match match = scanForResult(actionContext, actionName, actionConfig, resultCode);
+        return match == null ? null : match.result;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Of the names scanned for a result code, only some carry it; the rest name the action's own view, which is what
+     * lets a result code an action returns itself, such as {@code success}, find that view. A result counts as
+     * dedicated to the result code only when the name that matched first carries it, so that this answer and the one
+     * {@link #handleUnknownResult(ActionContext, String, ActionConfig, String)} gives for the same code agree on the
+     * page.
+     * </p>
+     */
+    public Result handleDedicatedResult(ActionContext actionContext, String actionName,
+                                        ActionConfig actionConfig, String resultCode) throws StrutsException {
+
+        Match match = scanForResult(actionContext, actionName, actionConfig, resultCode);
+        return match != null && match.dedicated ? match.result : null;
+    }
+
+    private Match scanForResult(ActionContext actionContext, String actionName, ActionConfig actionConfig,
+                                String resultCode) {
+
         PackageConfig pkg = configuration.getPackageConfig(actionConfig.getPackageName());
         String ns = pkg.getNamespace();
         String pathPrefix = determinePath(actionConfig, pkg, ns);
 
-        Result result = scanResultsByExtension(ns, actionName, pathPrefix, resultCode, actionContext);
+        Match match = scanResultsByExtension(ns, actionName, pathPrefix, resultCode, actionContext);
 
-        if (result == null) {
+        if (match == null) {
             // Try /idx/action/index.jsp
             Map<String, ResultTypeConfig> resultsByExtension = conventionsService.getResultTypesByExtension(pkg);
             for (String ext : resultsByExtension.keySet()) {
@@ -297,20 +320,22 @@ public class ConventionUnknownHandler implements UnknownHandler {
                 }
 
                 String path = string(pathPrefix, actionName, "/index", nameSeparator, resultCode, ".", ext);
-                result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
+                Result result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
                 if (result != null) {
+                    match = new Match(result, true);
                     break;
                 }
 
                 path = string(pathPrefix, actionName, "/index.", ext);
                 result = findResult(path, resultCode, ext, actionContext, resultsByExtension);
                 if (result != null) {
+                    match = new Match(result, false);
                     break;
                 }
             }
         }
 
-        if (result == null && resultCode != null) {
+        if (match == null && resultCode != null) {
             //try to find an action to chain to. If the source action is "foo" and
             //the result is "bar", we will try to find an action called "foo-bar"
             //in the same package
@@ -321,11 +346,11 @@ public class ConventionUnknownHandler implements UnknownHandler {
                 String transferType = isForwardTarget(chainedToConfig) && resultTypes.containsKey("forward")
                         ? "forward" : "chain";
                 LOG.trace("Action [{}] used as {} result for [{}] and result [{}]", chainedTo, transferType, actionName, resultCode);
-                result = buildResult(chainedTo, resultCode, resultTypes.get(transferType), actionContext);
+                match = new Match(buildResult(chainedTo, resultCode, resultTypes.get(transferType), actionContext), true);
             }
         }
 
-        return result;
+        return match;
     }
 
     private boolean isForwardTarget(ActionConfig actionConfig) {
@@ -430,6 +455,19 @@ public class ConventionUnknownHandler implements UnknownHandler {
      */
     public Object handleUnknownActionMethod(Object action, String methodName) {
         return null;
+    }
+
+    /**
+     * A result the scan matched, and whether the name it matched under carries the result code.
+     */
+    private static class Match {
+        final Result result;
+        final boolean dedicated;
+
+        Match(Result result, boolean dedicated) {
+            this.result = result;
+            this.dedicated = dedicated;
+        }
     }
 
     public static class Resource {

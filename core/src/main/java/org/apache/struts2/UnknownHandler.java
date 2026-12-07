@@ -54,6 +54,30 @@ public interface UnknownHandler {
     Result handleUnknownResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) throws StrutsException;
 
     /**
+     * Handles the case when a result dedicated to a given result code is needed, rather than any result the handler
+     * can offer for the action and that code. A result name an interceptor returns to reject a request is resolved
+     * through this method, so that a view the handler found by the action's name alone does not stand in for a
+     * rejection page.
+     *
+     * <p>
+     * The default implementation returns <tt>null</tt>, leaving the rejecting interceptor to answer with its own
+     * status.
+     * </p>
+     *
+     * @since 7.6.0
+     * @param actionContext The action context
+     * @param actionName The action name
+     * @param actionConfig The action config
+     * @param resultCode The result code a dedicated result is wanted for
+     * @return A result dedicated to <tt>resultCode</tt>, can return <tt>null</tt>
+     * @throws StrutsException in case of errors
+     */
+    default Result handleDedicatedResult(ActionContext actionContext, String actionName, ActionConfig actionConfig,
+                                         String resultCode) throws StrutsException {
+        return null;
+    }
+
+    /**
      * Handles the case when an action method cannot be found.  This method is responsible both for finding the method and executing it.
      *
      * @since 2.1

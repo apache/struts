@@ -219,4 +219,29 @@ public class JacksonXmlHandlerTest extends XWorkTestCase {
         @JsonIdentityInfo(generator = ObjectIdGenerators.PropertyGenerator.class, property = "id")
         public PlainKeyed child;
     }
+
+    public void testToObjectRejectsBigDecimalOverMaxIntegerDigits() {
+        try {
+            read("<AmountBean><amount>1E100000</amount></AmountBean>", new AmountBean());
+            fail("IOException expected");
+        } catch (Exception e) {
+            assertThat(e).isInstanceOf(java.io.IOException.class).hasMessageContaining("Number has too many integer digits");
+        }
+    }
+
+    public void testToObjectRejectsBigDecimalOverMaxIntegerDigitsWhenAuthorized() {
+        bind((path, t, a) -> true, new AmountBean());
+        try {
+            read("<AmountBean><amount>1E100000</amount></AmountBean>", new AmountBean());
+            fail("IOException expected");
+        } catch (Exception e) {
+            assertThat(e).isInstanceOf(java.io.IOException.class).hasMessageContaining("Number has too many integer digits");
+        }
+    }
+
+    public void testToObjectAcceptsBigDecimalWithinBound() throws Exception {
+        AmountBean bean = read("<AmountBean><amount>12.50</amount></AmountBean>", new AmountBean());
+
+        assertEquals(new java.math.BigDecimal("12.50"), bean.getAmount());
+    }
 }

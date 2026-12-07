@@ -27,6 +27,7 @@ import org.apache.struts2.inject.Inject;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.rest.RestConstants;
 import org.apache.struts2.rest.handler.jackson.ParameterAuthorizingModule;
+import org.apache.struts2.rest.handler.jackson.StrutsBoundedBigDecimalDeserializer;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -41,7 +42,8 @@ public class JacksonJsonHandler implements AuthorizationAwareContentTypeHandler 
     private String defaultEncoding = "ISO-8859-1";
     private final ParameterAuthorizingModule parameterAuthorizingModule = new ParameterAuthorizingModule();
     private ObjectMapper mapper = new ObjectMapper()
-            .registerModule(parameterAuthorizingModule);
+            .registerModule(parameterAuthorizingModule)
+            .registerModule(StrutsBoundedBigDecimalDeserializer.module());
 
     @Override
     public void toObject(ActionInvocation invocation, Reader in, Object target) throws IOException {

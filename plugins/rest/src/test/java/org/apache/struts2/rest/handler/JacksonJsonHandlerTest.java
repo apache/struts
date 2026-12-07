@@ -21,6 +21,7 @@ package org.apache.struts2.rest.handler;
 import org.apache.struts2.mock.MockActionInvocation;
 import junit.framework.TestCase;
 
+import java.math.BigDecimal;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
@@ -89,5 +90,29 @@ public class JacksonJsonHandlerTest extends TestCase {
         JacksonJsonHandler handler = new JacksonJsonHandler();
         handler.setDefaultEncoding("UTF-8");
         assertEquals(handler.getContentType(), "application/json;charset=UTF-8");
+    }
+
+    public void testToObjectRejectsBigDecimalOverMaxIntegerDigits() {
+        JacksonJsonHandler handler = new JacksonJsonHandler();
+        for (String body : new String[]{"{\"amount\":1E100000}", "{\"amount\":\"1E100000\"}", "{\"amount\":1e100000}"}) {
+            try {
+                handler.toObject(new MockActionInvocation(), new StringReader(body), new AmountBean());
+                fail("IOException expected for " + body);
+            } catch (IOException e) {
+                assertTrue(e.getMessage(), e.getMessage().contains("Number has too many integer digits"));
+            }
+        }
+    }
+
+    public void testToObjectAcceptsBigDecimalWithinBound() throws IOException {
+        JacksonJsonHandler handler = new JacksonJsonHandler();
+        AmountBean ordinary = new AmountBean();
+        AmountBean smallMagnitude = new AmountBean();
+
+        handler.toObject(new MockActionInvocation(), new StringReader("{\"amount\":12.50}"), ordinary);
+        handler.toObject(new MockActionInvocation(), new StringReader("{\"amount\":\"1E-100000\"}"), smallMagnitude);
+
+        assertEquals(new BigDecimal("12.50"), ordinary.getAmount());
+        assertEquals(new BigDecimal("1E-100000"), smallMagnitude.getAmount());
     }
 }

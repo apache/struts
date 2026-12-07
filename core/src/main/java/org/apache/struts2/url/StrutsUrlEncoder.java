@@ -24,38 +24,41 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsConstants;
 
-import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 
 public class StrutsUrlEncoder implements UrlEncoder {
 
     private static final Logger LOG = LogManager.getLogger(StrutsUrlEncoder.class);
 
-    private String encoding = "UTF-8";
+    private String charsetName = StandardCharsets.UTF_8.name();
 
     @Inject(value = StrutsConstants.STRUTS_I18N_ENCODING, required = false)
     public void setEncoding(String encoding) {
         LOG.debug("Using default encoding: {}", encoding);
         if (StringUtils.isNotEmpty(encoding)) {
-            this.encoding = encoding;
+            charsetName = encodingCharset(encoding).orElseGet(() -> {
+                LOG.warn("Unsupported encoding '{}', using UTF-8 to encode URLs", encoding);
+                return StandardCharsets.UTF_8;
+            }).name();
         }
     }
 
     @Override
     public String encode(String input, String encoding) {
-        try {
-            return URLEncoder.encode(input, encoding);
-        } catch (UnsupportedEncodingException e) {
-            LOG.warn("Could not encode URL parameter '{}', returning value un-encoded", input);
-            return input;
-        }
+        Charset charset = encodingCharset(encoding).orElseGet(() -> {
+            Charset fallback = charset();
+            LOG.warn("Unsupported encoding '{}', using {} to encode URL", encoding, fallback.name());
+            return fallback;
+        });
+        return URLEncoder.encode(input, charset);
     }
 
     @Override
     public String encode(String input) {
-        return encode(input, encoding);
+        return URLEncoder.encode(input, charset());
     }
 
     @Override
@@ -69,11 +72,14 @@ public class StrutsUrlEncoder implements UrlEncoder {
     }
 
     private Charset charset() {
+        return Charset.forName(charsetName);
+    }
+
+    private static Optional<Charset> encodingCharset(String name) {
         try {
-            return Charset.forName(encoding);
+            return Optional.of(Charset.forName(name)).filter(Charset::canEncode);
         } catch (IllegalArgumentException e) {
-            LOG.warn("Unsupported encoding '{}', using UTF-8 to encode URL", encoding);
-            return StandardCharsets.UTF_8;
+            return Optional.empty();
         }
     }
 }

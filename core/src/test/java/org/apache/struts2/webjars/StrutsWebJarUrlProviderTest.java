@@ -174,6 +174,32 @@ public class StrutsWebJarUrlProviderTest {
     }
 
     @Test
+    public void encodesSemicolonAndSpaceTheSameUnderUnsupportedEncoding() {
+        String utf8 = provider.resolveUrl("ww5866-test/theme;dark.css", request).orElseThrow();
+        String spaced = provider.resolveUrl("jquery/dir one/a b;c.js", request).orElseThrow();
+
+        StrutsUrlEncoder unsupported = new StrutsUrlEncoder();
+        unsupported.setEncoding("UNKNOWN-8");
+        provider.setUrlEncoder(unsupported);
+
+        assertThat(utf8).isEqualTo("/myapp/static/webjars/ww5866-test/1.0.0/theme%3Bdark.css");
+        assertThat(spaced).endsWith("/dir%20one/a%20b%3Bc.js");
+        assertThat(provider.resolveUrl("ww5866-test/theme;dark.css", request)).hasValue(utf8);
+        assertThat(provider.resolveUrl("jquery/dir one/a b;c.js", request)).hasValue(spaced);
+    }
+
+    @Test
+    public void encodesNonAsciiFileNamesAsUtf8UnderAnyEncoding() {
+        String utf8 = provider.resolveUrl("jquery/dir one/caf\u00e9;x.js", request).orElseThrow();
+        StrutsUrlEncoder iso = new StrutsUrlEncoder();
+        iso.setEncoding("ISO-8859-2");
+        provider.setUrlEncoder(iso);
+
+        assertThat(utf8).endsWith("/dir%20one/caf%C3%A9%3Bx.js");
+        assertThat(provider.resolveUrl("jquery/dir one/caf\u00e9;x.js", request)).hasValue(utf8);
+    }
+
+    @Test
     public void keepsResourceLookupPathUnencoded() {
         String filePath = "dir one/a\"?#%+\u65b0\u805e.js";
         assertThat(provider.resolveResourcePath("jquery/" + filePath))

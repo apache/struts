@@ -21,6 +21,7 @@ package org.apache.struts2.json;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.json.annotations.JSON;
+import org.apache.struts2.util.BigDecimalBounds;
 
 import java.beans.BeanInfo;
 import java.beans.IntrospectionException;
@@ -127,11 +128,23 @@ public class JSONPopulator {
             this.populateObject(convertedValue, (Map) value);
             return convertedValue;
         } else if (BigDecimal.class.equals(clazz)) {
-            return new BigDecimal(value.toString());
+            BigDecimal decimal = new BigDecimal(boundedNumberText(value));
+            if (BigDecimalBounds.exceedsMaxIntegerDigits(decimal)) {
+                throw new JSONException(BigDecimalBounds.tooManyIntegerDigitsMessage(decimal));
+            }
+            return decimal;
         } else if (BigInteger.class.equals(clazz)) {
-            return new BigInteger(value.toString());
+            return new BigInteger(boundedNumberText(value));
         } else
             throw new JSONException("Incompatible types for property " + method.getName());
+    }
+
+    private static String boundedNumberText(Object value) throws JSONException {
+        String text = value.toString();
+        if (text.length() > BigDecimalBounds.MAX_NUMBER_LENGTH) {
+            throw new JSONException(BigDecimalBounds.tooLongMessage(text.length()));
+        }
+        return text;
     }
 
     private static boolean isJSONPrimitive(Class<?> clazz) {

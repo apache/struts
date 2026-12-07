@@ -22,6 +22,7 @@ import org.junit.Before;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 public class StrutsUrlEncoderTest {
 
@@ -87,6 +88,89 @@ public class StrutsUrlEncoderTest {
         String result = encoder.encode("\u65b0\u805e");
 
         assertEquals("%E6%96%B0%E8%81%9E", result);
+    }
+
+    @Test
+    public void encodeFragmentEncodesInvalidCharacters() {
+        assertEquals("a%20b%22x", encoder.encodeFragment("a b\"x"));
+    }
+
+    @Test
+    public void encodeFragmentKeepsHashRouteAndQuery() {
+        assertEquals("/users/1?tab=a", encoder.encodeFragment("/users/1?tab=a"));
+    }
+
+    @Test
+    public void encodeFragmentKeepsValidPercentEscapes() {
+        assertEquals("a%20b", encoder.encodeFragment("a%20b"));
+    }
+
+    @Test
+    public void encodeFragmentEncodesLonePercent() {
+        assertEquals("50%25%25zz", encoder.encodeFragment("50%%zz"));
+    }
+
+    @Test
+    public void encodeFragmentEncodesHash() {
+        assertEquals("a%23b", encoder.encodeFragment("a#b"));
+    }
+
+    @Test
+    public void encodeFragmentUsesUtf8ByDefault() {
+        assertEquals("%C3%A9", encoder.encodeFragment("\u00e9"));
+    }
+
+    @Test
+    public void encodeFragmentUsesConfiguredEncoding() {
+        encoder.setEncoding("ISO-8859-1");
+        assertEquals("%E9", encoder.encodeFragment("\u00e9"));
+    }
+
+    @Test
+    public void encodeUrlKeepsValidAbsoluteUrl() {
+        assertEquals("https://example.org/a%20b/c;x=1/d.html",
+            encoder.encodeUrl("https://example.org/a%20b/c;x=1/d.html"));
+    }
+
+    @Test
+    public void encodeUrlEncodesOnlyInvalidCharacters() {
+        assertEquals("dir/a%20b%22x%3C%3E%60%7B%7D%7C%5C%5E.html#s",
+            encoder.encodeUrl("dir/a b\"x<>`{}|\\^.html#s"));
+    }
+
+    @Test
+    public void encodeUrlEncodesControlCharacters() {
+        assertEquals("a%0Ab%09c%7F", encoder.encodeUrl("a\nb\tc\u007F"));
+    }
+
+    @Test
+    public void encodePathSegmentMatchesWebJarRules() {
+        assertEquals("a%20b%2F%3Bc%25%7E*", encoder.encodePathSegment("a b/;c%~*"));
+    }
+
+    @Test
+    public void newMethodsReturnNullForNull() {
+        assertNull(encoder.encodeFragment(null));
+        assertNull(encoder.encodeUrl(null));
+        assertNull(encoder.encodePathSegment(null));
+    }
+
+    @Test
+    public void thirdPartyEncoderGetsDefaults() {
+        UrlEncoder custom = new UrlEncoder() {
+            @Override
+            public String encode(String input, String encoding) {
+                return encoder.encode(input, encoding);
+            }
+
+            @Override
+            public String encode(String input) {
+                return encoder.encode(input);
+            }
+        };
+        assertEquals("a%20b", custom.encodeFragment("a b"));
+        assertEquals("a%20b", custom.encodeUrl("a b"));
+        assertEquals("a%20b", custom.encodePathSegment("a b"));
     }
 
     @Before

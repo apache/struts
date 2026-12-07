@@ -19,6 +19,7 @@
 package org.apache.struts2.url;
 
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
 
 /**
  * URL Encoder used internally by Struts
@@ -42,5 +43,42 @@ public interface UrlEncoder extends Serializable {
      * @return encoded string
      */
     String encode(String input);
+
+    /**
+     * Encodes a single URL path segment: everything but {@code A-Z a-z 0-9 - . _ *} is percent-encoded,
+     * including {@code /}, {@code ;} and {@code %}, and a space becomes {@code %20}.
+     *
+     * @param input path segment to encode, may be {@code null}
+     * @return encoded segment, or {@code null} for {@code null} input
+     * @since 7.6.0
+     */
+    default String encodePathSegment(String input) {
+        return input == null ? null : encode(input).replace("+", "%20");
+    }
+
+    /**
+     * Encodes a URL fragment (the part after {@code #}): characters outside the RFC 3986 fragment set are
+     * percent-encoded, while {@code /}, {@code ?} and existing {@code %XX} sequences are kept.
+     *
+     * @param input fragment to encode, may be {@code null}
+     * @return encoded fragment, or {@code null} for {@code null} input
+     * @since 7.6.0
+     */
+    default String encodeFragment(String input) {
+        return UrlPercentEncoding.encodeFragment(input, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Percent-encodes only the characters that are never valid in a URL (space, {@code " < > ` { } | \ ^},
+     * control and non-ASCII characters); reserved characters and {@code %} are kept, so an absolute or
+     * already-encoded URL passes through unchanged.
+     *
+     * @param input URL to encode, may be {@code null}
+     * @return encoded URL, or {@code null} for {@code null} input
+     * @since 7.6.0
+     */
+    default String encodeUrl(String input) {
+        return UrlPercentEncoding.encodeInvalid(input, StandardCharsets.UTF_8);
+    }
 
 }

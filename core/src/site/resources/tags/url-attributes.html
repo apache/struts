@@ -27,7 +27,7 @@
         <td class="tag-attribute"></td>
         <td class="tag-attribute">false</td>
         <td class="tag-attribute">String</td>
-        <td class="tag-attribute">The anchor for this URL</td>
+        <td class="tag-attribute">The anchor for this URL, percent-encoded as a URL fragment; the result is not HTML-escaped</td>
     </tr>
     <tr>
         <td class="tag-attribute">encode</td>
@@ -123,7 +123,7 @@
         <td class="tag-attribute"></td>
         <td class="tag-attribute">false</td>
         <td class="tag-attribute">String</td>
-        <td class="tag-attribute">The target value to use, if not using action</td>
+        <td class="tag-attribute">The target value to use, if not using action. Characters never valid in a URL are percent-encoded before '?'; the result is not HTML-escaped</td>
     </tr>
     <tr>
         <td class="tag-attribute">var</td>

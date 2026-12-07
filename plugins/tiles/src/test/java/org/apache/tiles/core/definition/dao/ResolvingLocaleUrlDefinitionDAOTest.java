@@ -28,14 +28,19 @@ import org.apache.tiles.core.definition.NoSuchDefinitionException;
 import org.apache.tiles.core.definition.digester.DigesterDefinitionsReader;
 import org.apache.tiles.core.definition.pattern.BasicPatternDefinitionResolver;
 import org.apache.tiles.core.definition.pattern.PatternDefinitionResolver;
+import org.apache.tiles.core.definition.pattern.PrefixedPatternDefinitionResolver;
 import org.apache.tiles.core.definition.pattern.wildcard.WildcardDefinitionPatternMatcherFactory;
 import org.apache.tiles.request.ApplicationContext;
 import org.apache.tiles.request.ApplicationResource;
+import org.apache.tiles.request.locale.PostfixedApplicationResource;
 import org.apache.tiles.request.locale.URLApplicationResource;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -44,6 +49,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.easymock.EasyMock.createMock;
 import static org.easymock.EasyMock.expect;
@@ -51,8 +58,11 @@ import static org.easymock.EasyMock.replay;
 import static org.easymock.EasyMock.reset;
 import static org.easymock.EasyMock.verify;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Tests {@link ResolvingLocaleUrlDefinitionDAO}.
@@ -387,5 +397,87 @@ public class ResolvingLocaleUrlDefinitionDAOTest {
         attribute = definition.getAttribute("footer");
         child = definitionDao.getDefinition((String) attribute.getValue(), null);
         assertNotNull(child);
+    }
+
+    @Test
+    public void testLoadDefinitionsRegistersPatternsOnceAndPublishesAfterInheritance() {
+        AtomicBoolean publishedBeforeResolve = new AtomicBoolean(false);
+        AtomicInteger resolveCalls = new AtomicInteger();
+        AtomicInteger storeCalls = new AtomicInteger();
+
+        PrefixedPatternDefinitionResolver<Locale> resolver = new PrefixedPatternDefinitionResolver<>() {
+            @Override
+            public Map<String, Definition> storeDefinitionPatterns(Map<String, Definition> localeDefsMap,
+                                                                   Locale customizationKey) {
+                storeCalls.incrementAndGet();
+                return super.storeDefinitionPatterns(localeDefsMap, customizationKey);
+            }
+        };
+        resolver.registerDefinitionPatternMatcherFactory("WILDCARD", new WildcardDefinitionPatternMatcherFactory());
+
+        ResolvingLocaleUrlDefinitionDAO dao = new ResolvingLocaleUrlDefinitionDAO(applicationContext) {
+            @Override
+            protected void resolveInheritances(Map<String, Definition> map, Locale locale) {
+                resolveCalls.incrementAndGet();
+                if (locale2definitionMap.containsKey(locale)) {
+                    publishedBeforeResolve.set(true);
+                }
+                super.resolveInheritances(map, locale);
+            }
+        };
+        dao.setPatternDefinitionResolver(resolver);
+        dao.setSources(List.of(url1));
+        dao.setReader(new DigesterDefinitionsReader());
+
+        Map<String, Definition> loaded = dao.loadDefinitions(Locale.US);
+        assertNotNull(loaded);
+        assertEquals("Pattern matchers must be registered once per locale load", 1, storeCalls.get());
+        assertEquals(1, resolveCalls.get());
+        assertFalse("Definitions map must not be published before resolveInheritances completes",
+            publishedBeforeResolve.get());
+
+        dao.loadDefinitions(Locale.US);
+        assertEquals("Cached locale load must not re-register pattern matchers", 1, storeCalls.get());
+    }
+
+    @Test
+    public void testFailedInheritanceRemovesRegisteredPatternPaths() {
+        String brokenXml = "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n"
+            + "<!DOCTYPE tiles-definitions PUBLIC "
+            + "\"-//Apache Software Foundation//DTD Tiles Configuration 3.0//EN\" "
+            + "\"http://tiles.apache.org/dtds/tiles-config_3_0.dtd\">\n"
+            + "<tiles-definitions>\n"
+            + "  <definition name=\"WILDCARD:page.*\" template=\"/pages/{1}.jsp\"/>\n"
+            + "  <definition name=\"broken.child\" extends=\"missing.parent\"/>\n"
+            + "</tiles-definitions>\n";
+        ApplicationResource brokenResource = new PostfixedApplicationResource("/WEB-INF/broken-tiles.xml") {
+            @Override
+            public long getLastModified() {
+                return 1L;
+            }
+
+            @Override
+            public InputStream getInputStream() {
+                return new ByteArrayInputStream(brokenXml.getBytes(StandardCharsets.UTF_8));
+            }
+        };
+        ApplicationContext ctx = createMock(ApplicationContext.class);
+        expect(ctx.getResource(brokenResource, Locale.ROOT)).andReturn(brokenResource).anyTimes();
+        expect(ctx.getResource(brokenResource, Locale.ENGLISH)).andReturn(null).anyTimes();
+        expect(ctx.getResource(brokenResource, Locale.US)).andReturn(null).anyTimes();
+        replay(ctx);
+
+        PrefixedPatternDefinitionResolver<Locale> resolver = new PrefixedPatternDefinitionResolver<>();
+        resolver.registerDefinitionPatternMatcherFactory("WILDCARD", new WildcardDefinitionPatternMatcherFactory());
+
+        ResolvingLocaleUrlDefinitionDAO dao = new ResolvingLocaleUrlDefinitionDAO(ctx);
+        dao.setPatternDefinitionResolver(resolver);
+        dao.setSources(List.of(brokenResource));
+        dao.setReader(new DigesterDefinitionsReader());
+
+        assertThrows(NoSuchDefinitionException.class, () -> dao.getDefinition("page.home", Locale.US));
+        assertNull("Orphaned pattern matchers must be removed when inheritance fails",
+            resolver.resolveDefinition("page.home", Locale.US));
+        assertTrue(dao.locale2definitionMap.isEmpty());
     }
 }

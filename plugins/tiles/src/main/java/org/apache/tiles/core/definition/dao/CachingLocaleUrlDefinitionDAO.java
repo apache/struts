@@ -26,9 +26,12 @@ import org.apache.tiles.request.ApplicationContext;
 import org.apache.tiles.request.ApplicationResource;
 import org.apache.tiles.request.locale.LocaleUtil;
 
+import java.util.ArrayDeque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * <p>
@@ -60,6 +63,12 @@ public class CachingLocaleUrlDefinitionDAO extends BaseLocaleUrlDefinitionDAO im
     public static final int DEFAULT_MAX_CACHED_LOCALES = 1000;
 
     /**
+     * Default upper bound on the number of dynamically pattern-resolved definitions cached per locale.
+     * Static definitions loaded from configuration files are never evicted.
+     */
+    public static final int DEFAULT_MAX_CACHED_DEFINITIONS_PER_LOCALE = 1000;
+
+    /**
      * The locale-specific set of definitions objects.
      *
      * @since 2.1.0
@@ -71,6 +80,11 @@ public class CachingLocaleUrlDefinitionDAO extends BaseLocaleUrlDefinitionDAO im
      * eldest entry is evicted (and reloaded on demand if requested again).
      */
     protected int maxCachedLocales = DEFAULT_MAX_CACHED_LOCALES;
+
+    /**
+     * Maximum number of dynamically pattern-resolved definitions retained per locale.
+     */
+    protected int maxCachedDefinitionsPerLocale = DEFAULT_MAX_CACHED_DEFINITIONS_PER_LOCALE;
 
     /**
      * Flag that, when <code>true</code>, enables automatic checking of URLs
@@ -120,6 +134,16 @@ public class CachingLocaleUrlDefinitionDAO extends BaseLocaleUrlDefinitionDAO im
     }
 
     /**
+     * Sets the maximum number of dynamically pattern-resolved definitions cached per locale.
+     * Static definitions loaded from configuration files are never evicted.
+     *
+     * @param maxCachedDefinitionsPerLocale the maximum number of dynamically cached definitions per locale; values below 1 are treated as 1
+     */
+    public synchronized void setMaxCachedDefinitionsPerLocale(int maxCachedDefinitionsPerLocale) {
+        this.maxCachedDefinitionsPerLocale = Math.max(1, maxCachedDefinitionsPerLocale);
+    }
+
+    /**
      * {@inheritDoc}
      */
     public void setPatternDefinitionResolver(
@@ -137,14 +161,23 @@ public class CachingLocaleUrlDefinitionDAO extends BaseLocaleUrlDefinitionDAO im
         }
         Map<String, Definition> definitions = getDefinitions(customizationKey);
         if (definitions != null) {
-            retValue = definitions.get(name);
+            retValue = getCachedDefinition(definitions, name);
 
             if (retValue == null) {
-                retValue = getDefinitionFromResolver(name, customizationKey);
-
-                if (retValue != null) {
-                    synchronized (definitions) {
-                        definitions.put(name, retValue);
+                synchronized (this) {
+                    Map<String, Definition> currentDefinitions = locale2definitionMap.get(customizationKey);
+                    if (currentDefinitions == null) {
+                        currentDefinitions = checkAndloadDefinitions(customizationKey);
+                    }
+                    definitions = currentDefinitions;
+                    if (definitions != null) {
+                        retValue = getCachedDefinition(definitions, name);
+                        if (retValue == null) {
+                            retValue = getDefinitionFromResolver(name, customizationKey);
+                            if (retValue != null && locale2definitionMap.get(customizationKey) == definitions) {
+                                putDynamicDefinition(definitions, name, retValue, maxCachedDefinitionsPerLocale);
+                            }
+                        }
                     }
                 }
             }
@@ -160,8 +193,10 @@ public class CachingLocaleUrlDefinitionDAO extends BaseLocaleUrlDefinitionDAO im
         if (customizationKey == null) {
             customizationKey = Locale.ROOT;
         }
-        Map<String, Definition> retValue = locale2definitionMap
-            .get(customizationKey);
+        Map<String, Definition> retValue;
+        synchronized (this) {
+            retValue = locale2definitionMap.get(customizationKey);
+        }
         if (retValue == null || (checkRefresh && refreshRequired())) {
             retValue = checkAndloadDefinitions(customizationKey);
         }
@@ -202,14 +237,19 @@ public class CachingLocaleUrlDefinitionDAO extends BaseLocaleUrlDefinitionDAO im
      * @since 2.1.0
      */
     protected synchronized Map<String, Definition> checkAndloadDefinitions(Locale customizationKey) {
-        Map<String, Definition> existingDefinitions = locale2definitionMap.get(customizationKey);
-        boolean definitionsAlreadyLoaded = existingDefinitions != null;
-        if (definitionsAlreadyLoaded) {
-            return existingDefinitions;
-        }
         if (checkRefresh && refreshRequired()) {
+            if (definitionResolver != null) {
+                for (Locale cachedLocale : locale2definitionMap.keySet()) {
+                    definitionResolver.removePatternPaths(cachedLocale);
+                }
+                definitionResolver.clearPatternPaths(customizationKey);
+            }
             locale2definitionMap.clear();
-            definitionResolver.clearPatternPaths(customizationKey);
+            lastModifiedDates.clear();
+        }
+        Map<String, Definition> existingDefinitions = locale2definitionMap.get(customizationKey);
+        if (existingDefinitions != null) {
+            return existingDefinitions;
         }
         loadDefinitions(customizationKey);
         return locale2definitionMap.get(customizationKey);
@@ -244,7 +284,7 @@ public class CachingLocaleUrlDefinitionDAO extends BaseLocaleUrlDefinitionDAO im
         Map<String, Definition> defsMap = definitionResolver
             .storeDefinitionPatterns(copyDefinitionMap(localeDefsMap),
                 customizationKey);
-        locale2definitionMap.put(customizationKey, defsMap);
+        locale2definitionMap.put(customizationKey, wrapDefinitionsMap(defsMap));
         return localeDefsMap;
     }
 
@@ -302,5 +342,85 @@ public class CachingLocaleUrlDefinitionDAO extends BaseLocaleUrlDefinitionDAO im
     protected Map<String, Definition> copyDefinitionMap(
         Map<String, Definition> localeDefsMap) {
         return localeDefsMap;
+    }
+
+    protected Map<String, Definition> wrapDefinitionsMap(Map<String, Definition> definitions) {
+        return new BoundedLocaleDefinitionsMap(definitions);
+    }
+
+    private static Definition getCachedDefinition(Map<String, Definition> definitions, String name) {
+        if (definitions instanceof BoundedLocaleDefinitionsMap bounded) {
+            return bounded.get(name);
+        }
+        synchronized (definitions) {
+            return definitions.get(name);
+        }
+    }
+
+    private static void putDynamicDefinition(Map<String, Definition> definitions, String name, Definition definition,
+                                             int maxDynamicEntries) {
+        if (definitions instanceof BoundedLocaleDefinitionsMap bounded) {
+            bounded.putDynamic(name, definition, maxDynamicEntries);
+        } else {
+            synchronized (definitions) {
+                definitions.put(name, definition);
+            }
+        }
+    }
+
+    /**
+     * Synchronized per-locale definitions map that retains all static definitions loaded from configuration
+     * files while bounding the number of dynamically pattern-resolved definitions with FIFO eviction.
+     */
+    private static final class BoundedLocaleDefinitionsMap extends LinkedHashMap<String, Definition> {
+
+        private final Set<String> staticKeys;
+        private final ArrayDeque<String> dynamicKeyOrder = new ArrayDeque<>();
+
+        BoundedLocaleDefinitionsMap(Map<String, Definition> staticDefinitions) {
+            super(staticDefinitions);
+            this.staticKeys = new HashSet<>(staticDefinitions.keySet());
+        }
+
+        @Override
+        public synchronized Definition get(Object key) {
+            return super.get(key);
+        }
+
+        @Override
+        public synchronized Definition getOrDefault(Object key, Definition defaultValue) {
+            return super.getOrDefault(key, defaultValue);
+        }
+
+        @Override
+        public synchronized boolean containsKey(Object key) {
+            return super.containsKey(key);
+        }
+
+        @Override
+        public synchronized boolean isEmpty() {
+            return super.isEmpty();
+        }
+
+        @Override
+        public synchronized int size() {
+            return super.size();
+        }
+
+        synchronized void putDynamic(String name, Definition definition, int maxDynamicEntries) {
+            if (staticKeys.contains(name)) {
+                return;
+            }
+            if (!super.containsKey(name)) {
+                while (dynamicKeyOrder.size() >= maxDynamicEntries) {
+                    String eldest = dynamicKeyOrder.pollFirst();
+                    if (eldest != null) {
+                        super.remove(eldest);
+                    }
+                }
+                dynamicKeyOrder.addLast(name);
+            }
+            super.put(name, definition);
+        }
     }
 }

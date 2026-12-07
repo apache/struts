@@ -29,6 +29,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.rest.RestConstants;
 import org.apache.struts2.rest.handler.jackson.ParameterAuthorizingModule;
+import org.apache.struts2.rest.handler.jackson.StrutsBoundedBigDecimalDeserializer;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -51,6 +52,7 @@ public class JacksonXmlHandler implements AuthorizationAwareContentTypeHandler {
         mapper = new XmlMapper(new XmlFactory(), null);
         mapper.registerModule(parameterAuthorizingModule);
         mapper.registerModule(new JacksonXmlModule());
+        mapper.registerModule(StrutsBoundedBigDecimalDeserializer.module());
     }
 
     @Override

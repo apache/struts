@@ -333,8 +333,10 @@ public class RestActionInvocation extends DefaultActionInvocation {
     // don't return any content for PUT, DELETE, and POST where there are no errors
     // or backward compatible restrictToGET flag is set to true
     private boolean shouldRestrictToGET() {
+        String method = ServletActionContext.getRequest().getMethod();
         return !hasErrors
-                && !"get".equalsIgnoreCase(ServletActionContext.getRequest().getMethod())
+                && !"get".equalsIgnoreCase(method)
+                && !"head".equalsIgnoreCase(method)
                 && restrictToGet;
     }
 

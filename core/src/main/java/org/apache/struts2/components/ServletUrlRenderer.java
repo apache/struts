@@ -31,6 +31,7 @@ import org.apache.struts2.StrutsException;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
 import org.apache.struts2.url.QueryStringParser;
+import org.apache.struts2.url.UrlEncoder;
 import org.apache.struts2.views.util.UrlHelper;
 
 import java.io.IOException;
@@ -51,6 +52,7 @@ public class ServletUrlRenderer implements UrlRenderer {
     private ActionMapper actionMapper;
     private UrlHelper urlHelper;
     private QueryStringParser queryStringParser;
+    private UrlEncoder urlEncoder;
 
     @Override
     @Inject
@@ -61,6 +63,11 @@ public class ServletUrlRenderer implements UrlRenderer {
     @Inject
     public void setUrlHelper(UrlHelper urlHelper) {
         this.urlHelper = urlHelper;
+    }
+
+    @Inject
+    public void setUrlEncoder(UrlEncoder urlEncoder) {
+        this.urlEncoder = urlEncoder;
     }
 
     @Inject
@@ -102,11 +109,11 @@ public class ServletUrlRenderer implements UrlRenderer {
             if (_value != null && _value.indexOf('?') > 0) {
                 _value = _value.substring(0, _value.indexOf('?'));
             }
-            result = urlHelper.buildUrl(_value, urlComponent.getHttpServletRequest(), urlComponent.getHttpServletResponse(), urlComponent.getParameters(), scheme, urlComponent.isIncludeContext(), urlComponent.isEncode(), urlComponent.isForceAddSchemeHostAndPort(), urlComponent.isEscapeAmp());
+            result = urlHelper.buildUrl(urlEncoder.encodeUrl(_value), urlComponent.getHttpServletRequest(), urlComponent.getHttpServletResponse(), urlComponent.getParameters(), scheme, urlComponent.isIncludeContext(), urlComponent.isEncode(), urlComponent.isForceAddSchemeHostAndPort(), urlComponent.isEscapeAmp());
         }
         if (StringUtils.isNotEmpty(urlComponent.getAnchor())) {
             String anchor = urlComponent.findString(urlComponent.getAnchor());
-            result += '#' + anchor;
+            result += '#' + urlEncoder.encodeFragment(anchor);
         }
 
         if (urlComponent.isPutInContext()) {

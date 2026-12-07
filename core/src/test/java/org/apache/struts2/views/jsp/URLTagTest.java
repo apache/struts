@@ -753,6 +753,87 @@ public class URLTagTest extends AbstractUITagTest {
             strutsBodyTagsAreReflectionEqual(tag, freshTag));
     }
 
+    public void testValueIsUrlEncoded() throws Exception {
+        tag.setValue("dir/a b\"x.html");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals("dir/a%20b%22x.html", writer.toString());
+    }
+
+    public void testAnchorIsUrlEncoded() throws Exception {
+        tag.setValue("list.action");
+        tag.setAnchor("a b\"x");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals("list.action#a%20b%22x", writer.toString());
+    }
+
+    public void testValueAndAnchorEncodedWithVar() throws Exception {
+        tag.setValue("dir/a b\"x.html");
+        tag.setAnchor("a b\"x");
+        tag.setVar("u");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals("", writer.toString());
+        assertEquals("dir/a%20b%22x.html#a%20b%22x", stack.findString("u"));
+        assertEquals("dir/a%20b%22x.html#a%20b%22x", request.getAttribute("u"));
+    }
+
+    public void testAbsoluteValueWithEscapesAndPathParamsUnchanged() throws Exception {
+        tag.setValue("https://example.org/a%20b/c;x=1/d.html");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals("https://example.org/a%20b/c;x=1/d.html", writer.toString());
+    }
+
+    public void testAnchorWithNestedParam() throws Exception {
+        tag.setValue("list.action");
+        tag.setAnchor("a b\"x");
+
+        ParamTag paramTag = new ParamTag();
+        paramTag.setPageContext(pageContext);
+        paramTag.setName("p");
+        paramTag.setValue("%{'a b\"x'}");
+
+        tag.doStartTag();
+        paramTag.doStartTag();
+        paramTag.doEndTag();
+        tag.doEndTag();
+
+        assertEquals("list.action?p=a+b%22x#a%20b%22x", writer.toString());
+    }
+
+    public void testAnchorWithAction() throws Exception {
+        request.setRequestURI("/public/about");
+
+        tag.setAction("team");
+        tag.setIncludeParams("none");
+        tag.setAnchor("a b\"x");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals("/team.action#a%20b%22x", writer.toString());
+    }
+
+    public void testHashRouteAnchorUnchanged() throws Exception {
+        tag.setValue("app.html");
+        tag.setAnchor("/users/1");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals("app.html#/users/1", writer.toString());
+    }
+
     public void testAnchor_clearTagStateSet() throws Exception {
         request.setScheme("https");
         request.setServerName("localhost");

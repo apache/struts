@@ -188,6 +188,46 @@ public class ParametersInterceptorTest extends XWorkTestCase {
         assertEquals(Map.of("allowedKey", "allowedValue", "submit", "Save"), applyExcludedByDefaultAnd(plain, "submit"));
     }
 
+    /**
+     * WW-4498: {@code additionalExcludeParams} set through {@code struts.xml} apply per interceptor stack. Two stacks
+     * each add another name, there is one action per stack and both actions get the same request parameters.
+     */
+    public void testAdditionalExcludeParamsApplyPerInterceptorStack() throws Exception {
+        XmlConfigurationProvider provider = new StrutsXmlConfigurationProvider("xwork-additional-exclude-params-test.xml");
+        container.inject(provider);
+        loadConfigurationProviders(provider);
+
+        SimpleAction excludesBlah = executeWithParamsOfBothStacks("excludesBlah");
+        assertNull(excludesBlah.getBlah());
+        assertEquals("aliasSourceValue", excludesBlah.getAliasSource());
+
+        SimpleAction excludesAliasSource = executeWithParamsOfBothStacks("excludesAliasSource");
+        assertEquals("blahValue", excludesAliasSource.getBlah());
+        assertNull(excludesAliasSource.getAliasSource());
+    }
+
+    private SimpleAction executeWithParamsOfBothStacks(String actionName) throws Exception {
+        final Map<String, Object> parameters = new HashMap<>();
+        parameters.put("foo", "17");
+        parameters.put("bar", "23");
+        parameters.put("blah", "blahValue");
+        parameters.put("aliasSource", "aliasSourceValue");
+        // excluded by DefaultExcludedPatternsChecker.EXCLUDED_PATTERNS
+        parameters.put("actionMessages", "injected");
+
+        ActionContext extraContext = ActionContext.of().withParameters(HttpParameters.create(parameters).build());
+        ActionProxy proxy = actionProxyFactory.createActionProxy("", actionName, null, extraContext.getContextMap());
+
+        // SimpleAction returns ERROR while foo equals bar, as it does when no parameter is set
+        assertEquals(Action.SUCCESS, proxy.execute());
+
+        SimpleAction action = (SimpleAction) proxy.getAction();
+        assertEquals(17, action.getFoo());
+        assertEquals(23, action.getBar());
+        assertTrue(action.getActionMessages().isEmpty());
+        return action;
+    }
+
     private Map<String, Object> applyExcludedByDefaultAnd(ParametersInterceptor pi, String additionalName) {
         final Map<String, Object> actual = injectValueStackFactory(pi);
         ValueStack stack = createStubValueStack(actual);

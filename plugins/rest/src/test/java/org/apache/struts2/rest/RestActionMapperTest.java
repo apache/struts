@@ -117,6 +117,76 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
     }
 
+    public void testDeleteTunnelAppliesOnPost() throws Exception {
+        req.setRequestURI("/myapp/animals/dog/fido");
+        req.setServletPath("/animals/dog/fido");
+        req.setMethod("POST");
+        req.setParameter(RestActionMapper.HTTP_METHOD_PARAM, "DELETE");
+
+        ActionMapping mapping = mapper.getMapping(req, configManager);
+
+        assertEquals("/animals", mapping.getNamespace());
+        assertEquals("dog", mapping.getName());
+        assertEquals("destroy", mapping.getMethod());
+        assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
+    }
+
+    public void testDeleteTunnelIsIgnoredOnGet() throws Exception {
+        req.setRequestURI("/myapp/animals/dog/fido");
+        req.setServletPath("/animals/dog/fido");
+        req.setMethod("GET");
+        req.setParameter(RestActionMapper.HTTP_METHOD_PARAM, "DELETE");
+
+        ActionMapping mapping = mapper.getMapping(req, configManager);
+
+        assertEquals("/animals", mapping.getNamespace());
+        assertEquals("dog", mapping.getName());
+        assertEquals("show", mapping.getMethod());
+        assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
+    }
+
+    public void testDeleteTunnelIsIgnoredOnHead() throws Exception {
+        req.setRequestURI("/myapp/animals/dog/fido");
+        req.setServletPath("/animals/dog/fido");
+        req.setMethod("HEAD");
+        req.setParameter(RestActionMapper.HTTP_METHOD_PARAM, "DELETE");
+
+        ActionMapping mapping = mapper.getMapping(req, configManager);
+
+        assertEquals("/animals", mapping.getNamespace());
+        assertEquals("dog", mapping.getName());
+        assertNull(mapping.getMethod());
+        assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
+    }
+
+    public void testDeleteTunnelIsIgnoredOnPut() throws Exception {
+        req.setRequestURI("/myapp/animals/dog/fido");
+        req.setServletPath("/animals/dog/fido");
+        req.setMethod("PUT");
+        req.setParameter(RestActionMapper.HTTP_METHOD_PARAM, "DELETE");
+
+        ActionMapping mapping = mapper.getMapping(req, configManager);
+
+        assertEquals("/animals", mapping.getNamespace());
+        assertEquals("dog", mapping.getName());
+        assertEquals("update", mapping.getMethod());
+        assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
+    }
+
+    public void testPutTunnelIsIgnoredOnGet() throws Exception {
+        req.setRequestURI("/myapp/animals/dog/fido");
+        req.setServletPath("/animals/dog/fido");
+        req.setMethod("GET");
+        req.setParameter(RestActionMapper.HTTP_METHOD_PARAM, "PUT");
+
+        ActionMapping mapping = mapper.getMapping(req, configManager);
+
+        assertEquals("/animals", mapping.getNamespace());
+        assertEquals("dog", mapping.getName());
+        assertEquals("show", mapping.getMethod());
+        assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
+    }
+
     public void testGetIdMapping() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido");
         req.setServletPath("/animals/dog/fido");
@@ -193,6 +263,10 @@ public class RestActionMapperTest extends TestCase {
 
     public void testDestroyInPathAppliesOnTunneledPost() throws Exception {
         assertPathMethodMapping("POST", "DELETE", "destroy", "destroy");
+    }
+
+    public void testDestroyInPathIsIgnoredOnTunneledPut() throws Exception {
+        assertPathMethodMapping("PUT", "DELETE", "destroy", "update");
     }
 
     public void testDestroyInPathAppliesOnPlainPost() throws Exception {

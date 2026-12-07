@@ -41,12 +41,16 @@ rules. Łukasz chose **fragment rules** so hash routes and pre-encoded anchors s
 
 ### `org.apache.struts2.url.UrlEncoder`
 
-Three new `default` methods, overridden in `StrutsUrlEncoder`. All use `%20` for a space (never `+`) and the
+Three new `default` methods; `encodeFragment` and `encodeUrl` are overridden in `StrutsUrlEncoder`. All use `%20` for a space (never `+`) and the
 configured encoding (`struts.i18n.encoding`, default UTF-8) for non-ASCII. Default bodies give existing
 third-party implementations the Struts behaviour, so they keep compiling and working.
 
-- `encodePathSegment(String)` — percent-encodes everything outside RFC 3986 `pchar`, so `/`, `?` and
-  `%` are encoded. Used by WebJars.
+- `encodePathSegment(String)` — the encoding WW-5866 shipped, moved onto the bean: `encode(input)` with `+`
+  replaced by `%20`. Everything but `A-Z a-z 0-9 - . _ *` is encoded, including `/`, `?`, `%` and `;` (an
+  unencoded `;` would become a servlet path parameter). Used by WebJars; the merged
+  `StrutsWebJarUrlProviderTest` expectations pin it. Implemented once as a default method — it only calls the
+  abstract `encode(String)`, so `StrutsUrlEncoder` does not override it. (Changed from a `pchar` rule during
+  planning: `pchar` keeps `;` and the sub-delims and would break the WW-5866 tests.)
 - `encodeFragment(String)` — percent-encodes everything outside RFC 3986 fragment characters
   (`pchar / "/" / "?"`). A `%` followed by two hex digits is kept; a lone `%` becomes `%25`.
 - `encodeUrl(String)` — percent-encodes only characters never valid in a URL: space, `"`, `<`, `>`, backtick,
@@ -63,6 +67,7 @@ third-party implementations the Struts behaviour, so they keep compiling and wor
 
 `encodeSegments` maps each segment through `UrlEncoder.encodePathSegment`; the private `URLEncoder` call and
 `+`→`%20` replace go. Note: encoding now follows `struts.i18n.encoding` instead of hard-coded UTF-8.
+Tests that build the provider with `new` inject a `StrutsUrlEncoder` (no null guard in production code).
 
 ## Tests
 

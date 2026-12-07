@@ -37,6 +37,7 @@ public class NumberConverterTest extends XWorkTestCase {
     private final static String MSG_OUT_OF_RANGE_CONVERTING = "Overflow or underflow converting";
     private final static String MSG_UNPARSEABLE_NUMBER = "Unparseable number";
     private final static String MSG_NUMBER_TOO_LONG = "Number too long";
+    private final static String MSG_TOO_MANY_INTEGER_DIGITS = "Number has too many integer digits";
     private final static String MSG_TEST_FAILS_NUMBER_TOO_LONG = "TypeConversionException expected when NUMBER TOO LONG";
     private final static String MSG_TEST_FAILS_OUT_OF_RANGE = "TypeConversionException expected when OUT OF RANGE";
     private final static String MSG_TEST_FAILS_UNPARSEABLE_NUMBER = "TypeConversionException expected when UNPARSEABLE NUMBER";
@@ -112,13 +113,79 @@ public class NumberConverterTest extends XWorkTestCase {
         // given
         NumberConverter converter = new NumberConverter();
         Map<String, Object> context = createContextWithLocale(new Locale("en", "US"));
-        String digits = StringUtils.repeat('1', 1000);
+        String digits = "1." + StringUtils.repeat('1', 998);
 
         // when
         Object value = converter.convertValue(context, null, null, null, digits, BigDecimal.class);
 
         // then
         assertEquals(new BigDecimal(digits), value);
+    }
+
+    public void testBigDecimalWithMaxIntegerDigitsIsAccepted() throws Exception {
+        // given
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+        String digits = "1" + StringUtils.repeat('0', 339);
+
+        // when
+        Object value = converter.convertValue(context, null, null, null, digits, BigDecimal.class);
+
+        // then
+        assertEquals(new BigDecimal(digits), value);
+    }
+
+    public void testBigDecimalOverMaxIntegerDigitsIsRejected() {
+        // given
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+        String digits = "1" + StringUtils.repeat('0', 340);
+
+        // when
+        try {
+            converter.convertValue(context, null, null, null, digits, BigDecimal.class);
+            fail("TypeConversionException expected when TOO MANY INTEGER DIGITS");
+        } catch (TypeConversionException e) {
+            // then
+            assertTrue(e.getMessage().startsWith(MSG_TOO_MANY_INTEGER_DIGITS));
+        }
+    }
+
+    public void testBigDecimalWithLargeExponentIsRejected() {
+        // given
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+
+        for (String value : new String[]{"1E100000", "-1E100000"}) {
+            // when
+            try {
+                converter.convertValue(context, null, null, null, value, BigDecimal.class);
+                fail("TypeConversionException expected when TOO MANY INTEGER DIGITS: " + value);
+            } catch (TypeConversionException e) {
+                // then
+                assertTrue(e.getMessage().startsWith(MSG_TOO_MANY_INTEGER_DIGITS));
+            }
+        }
+    }
+
+    public void testBigDecimalOverrideOfConvertToBigDecimalIsStillBounded() {
+        // given
+        NumberConverter converter = new NumberConverter() {
+            @Override
+            protected Object convertToBigDecimal(Map<String, Object> context, String stringValue) {
+                return new BigDecimal("1E100000");
+            }
+        };
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+
+        // when
+        try {
+            converter.convertValue(context, null, null, null, "1", BigDecimal.class);
+            fail("TypeConversionException expected when TOO MANY INTEGER DIGITS");
+        } catch (TypeConversionException e) {
+            // then
+            assertTrue(e.getMessage().startsWith(MSG_TOO_MANY_INTEGER_DIGITS));
+        }
     }
 
     public void testExceptionWhenNumberIsTooLong() {

@@ -21,6 +21,7 @@ package org.apache.struts2.conversion.impl;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.conversion.TypeConversionException;
+import org.apache.struts2.util.BigDecimalBounds;
 
 import java.lang.reflect.Member;
 import java.math.BigDecimal;
@@ -35,19 +36,20 @@ public class NumberConverter extends DefaultTypeConverter {
 
     private static final Logger LOG = LogManager.getLogger(NumberConverter.class);
 
-    // Longest accepted numeric string; parsing it as BigInteger/BigDecimal is quadratic in its length
-    private static final int MAX_NUMBER_LENGTH = 1000;
-
     public Object convertValue(Map<String, Object> context, Object target, Member member, String propertyName, Object value, Class toType) {
         if (value instanceof String) {
             String stringValue = String.valueOf(value);
 
-            if (stringValue.length() > MAX_NUMBER_LENGTH) {
-                throw new TypeConversionException("Number too long: " + stringValue.length() + " characters, the maximum is " + MAX_NUMBER_LENGTH);
+            if (stringValue.length() > BigDecimalBounds.MAX_NUMBER_LENGTH) {
+                throw new TypeConversionException(BigDecimalBounds.tooLongMessage(stringValue.length()));
             }
 
             if (toType == BigDecimal.class) {
-                return convertToBigDecimal(context, stringValue);
+                Object decimal = convertToBigDecimal(context, stringValue);
+                if (BigDecimalBounds.exceedsMaxIntegerDigits(decimal)) {
+                    throw new TypeConversionException(BigDecimalBounds.tooManyIntegerDigitsMessage((BigDecimal) decimal));
+                }
+                return decimal;
             } else if (toType == BigInteger.class) {
                 return new BigInteger(stringValue);
             } else if (toType == Double.class || toType == double.class) {

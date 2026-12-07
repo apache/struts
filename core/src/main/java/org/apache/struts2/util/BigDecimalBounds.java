@@ -21,8 +21,9 @@ package org.apache.struts2.util;
 import java.math.BigDecimal;
 
 /**
- * Bounds the number of integer digits emitted when a {@link BigDecimal} is formatted, so the length of the output
- * follows the precision of the value rather than its scale.
+ * Bounds the size of a {@link BigDecimal}: the number of integer digits, so the length of formatted output follows
+ * the precision of the value rather than its scale, and the length of the text a value is parsed from.
+ * The bounds apply when a value is converted from text as well as when it is formatted.
  *
  * @since 7.5.0
  */
@@ -33,6 +34,14 @@ public final class BigDecimalBounds {
      */
     public static final int MAX_INTEGER_DIGITS = 340;
 
+    /**
+     * Longest accepted numeric text; parsing it as a {@link BigDecimal} or {@link java.math.BigInteger} is quadratic
+     * in its length.
+     *
+     * @since 7.6.0
+     */
+    public static final int MAX_NUMBER_LENGTH = 1000;
+
     private BigDecimalBounds() {
     }
 
@@ -41,7 +50,49 @@ public final class BigDecimalBounds {
      * {@link #MAX_INTEGER_DIGITS} integer digits and should be rendered with {@link BigDecimal#toString()} instead
      */
     public static boolean exceedsMaxIntegerDigits(Object value) {
+        return value instanceof BigDecimal decimal && integerDigits(decimal) > MAX_INTEGER_DIGITS;
+    }
+
+    /**
+     * @return the number of digits left of the decimal point when the value is written out in full; zero or negative
+     * for a value below one
+     * @since 7.6.0
+     */
+    public static long integerDigits(BigDecimal value) {
         // long: precision - scale overflows int at the edge of the scale range
-        return value instanceof BigDecimal decimal && (long) decimal.precision() - decimal.scale() > MAX_INTEGER_DIGITS;
+        return (long) value.precision() - value.scale();
+    }
+
+    /**
+     * Parses the text as {@link BigDecimal#BigDecimal(String)} does, within {@link #MAX_NUMBER_LENGTH} and
+     * {@link #MAX_INTEGER_DIGITS}.
+     *
+     * @throws NumberFormatException when the text is malformed, longer than {@link #MAX_NUMBER_LENGTH} or the value
+     *                               has more than {@link #MAX_INTEGER_DIGITS} integer digits
+     * @since 7.6.0
+     */
+    public static BigDecimal parseBounded(String text) {
+        if (text.length() > MAX_NUMBER_LENGTH) {
+            throw new NumberFormatException(tooLongMessage(text.length()));
+        }
+        BigDecimal value = new BigDecimal(text);
+        if (exceedsMaxIntegerDigits(value)) {
+            throw new NumberFormatException(tooManyIntegerDigitsMessage(value));
+        }
+        return value;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    public static String tooLongMessage(int length) {
+        return "Number too long: " + length + " characters, the maximum is " + MAX_NUMBER_LENGTH;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    public static String tooManyIntegerDigitsMessage(BigDecimal value) {
+        return "Number has too many integer digits: " + integerDigits(value) + ", the maximum is " + MAX_INTEGER_DIGITS;
     }
 }

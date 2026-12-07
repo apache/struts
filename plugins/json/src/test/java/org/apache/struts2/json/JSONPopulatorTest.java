@@ -326,4 +326,47 @@ public class JSONPopulatorTest {
         populator.populateObject(bean, jsonMap);
         assertEquals(LocalDateTime.of(2026, 2, 27, 14, 30), bean.getCustomFormatDateTime());
     }
+
+    @Test
+    public void testBigDecimalOverMaxIntegerDigitsIsRejected() throws Exception {
+        assertPopulateFails("bigDecimal", "1E100000", "Number has too many integer digits");
+    }
+
+    @Test
+    public void testBigDecimalOverLongStringIsRejected() throws Exception {
+        assertPopulateFails("bigDecimal", "1".repeat(1001), "Number too long: 1001 characters, the maximum is 1000");
+    }
+
+    @Test
+    public void testBigIntegerOverLongStringIsRejected() throws Exception {
+        assertPopulateFails("bigInteger", "1".repeat(1001), "Number too long: 1001 characters, the maximum is 1000");
+    }
+
+    @Test
+    public void testBigDecimalWithMaxIntegerDigitsIsAccepted() throws Exception {
+        String digits = "1" + "0".repeat(339);
+        Bean bean = new Bean();
+
+        new JSONPopulator().populateObject(bean, Map.of("bigDecimal", digits));
+
+        assertEquals(new BigDecimal(digits), bean.getBigDecimal());
+    }
+
+    @Test
+    public void testBigDecimalFromDoubleTokenIsAccepted() throws Exception {
+        Bean bean = new Bean();
+
+        new JSONPopulator().populateObject(bean, Map.of("bigDecimal", 1.0E300));
+
+        assertEquals(new BigDecimal("1.0E300"), bean.getBigDecimal());
+    }
+
+    private static void assertPopulateFails(String property, Object value, String messageStart) throws Exception {
+        try {
+            new JSONPopulator().populateObject(new Bean(), Map.of(property, value));
+            fail("JSONException expected for " + property);
+        } catch (JSONException e) {
+            assertTrue(e.getMessage(), e.getMessage().startsWith(messageStart));
+        }
+    }
 }

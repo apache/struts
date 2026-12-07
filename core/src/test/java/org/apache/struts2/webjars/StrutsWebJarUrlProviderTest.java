@@ -19,6 +19,7 @@
 package org.apache.struts2.webjars;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.apache.struts2.url.StrutsUrlEncoder;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.Before;
 import org.junit.Test;
@@ -37,6 +38,7 @@ public class StrutsWebJarUrlProviderTest {
     @Before
     public void setUp() {
         provider = new StrutsWebJarUrlProvider();
+        provider.setUrlEncoder(new StrutsUrlEncoder());
         provider.setEnabled("true");
         provider.setAllowlist("");
         provider.setStaticContentPath("/static");

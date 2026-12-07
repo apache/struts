@@ -26,6 +26,8 @@ import org.apache.struts2.StrutsConstants;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 
 public class StrutsUrlEncoder implements UrlEncoder {
 
@@ -54,5 +56,24 @@ public class StrutsUrlEncoder implements UrlEncoder {
     @Override
     public String encode(String input) {
         return encode(input, encoding);
+    }
+
+    @Override
+    public String encodeFragment(String input) {
+        return UrlPercentEncoding.encodeFragment(input, charset());
+    }
+
+    @Override
+    public String encodeUrl(String input) {
+        return UrlPercentEncoding.encodeInvalid(input, charset());
+    }
+
+    private Charset charset() {
+        try {
+            return Charset.forName(encoding);
+        } catch (IllegalArgumentException e) {
+            LOG.warn("Unsupported encoding '{}', using UTF-8 to encode URL", encoding);
+            return StandardCharsets.UTF_8;
+        }
     }
 }

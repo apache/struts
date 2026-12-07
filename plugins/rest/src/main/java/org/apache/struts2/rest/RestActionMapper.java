@@ -398,7 +398,7 @@ public class RestActionMapper extends DefaultActionMapper {
     }
 
     protected boolean isDelete(HttpServletRequest request) {
-        return DELETE.equalsIgnoreCase(request.getMethod()) || DELETE.equalsIgnoreCase(request.getParameter(HTTP_METHOD_PARAM));
+        return DELETE.equalsIgnoreCase(request.getMethod()) || isPost(request) && DELETE.equalsIgnoreCase(request.getParameter(HTTP_METHOD_PARAM));
     }
 
     /**

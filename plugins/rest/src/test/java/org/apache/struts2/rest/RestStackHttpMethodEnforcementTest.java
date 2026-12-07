@@ -120,6 +120,14 @@ public class RestStackHttpMethodEnforcementTest extends XWorkTestCase {
         assertMappedRequest("tunneled", "DELETE", null, "destroy", 200, null, 1);
     }
 
+    public void testTunneledDeleteIsIgnoredOnGet() throws Exception {
+        assertMappedRequest("native", "GET", "delete", "show", 200, null, 1);
+    }
+
+    public void testTunneledPutIsIgnoredOnGet() throws Exception {
+        assertMappedRequest("native", "GET", "put", "show", 200, null, 1);
+    }
+
     private void assertMappedRequest(String actionName, String verb, String override, String actionMethod,
                                      int status, String allow, int invocations) throws Exception {
         String path = "/rest/" + actionName + "/1";
@@ -166,6 +174,11 @@ public class RestStackHttpMethodEnforcementTest extends XWorkTestCase {
 
         @HttpDelete
         public String destroy() {
+            invocations++;
+            return NONE;
+        }
+
+        public String show() {
             invocations++;
             return NONE;
         }

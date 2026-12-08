@@ -18,8 +18,10 @@
  */
 package org.apache.struts2.views.jsp.ui;
 
+import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.TestBean;
 import org.apache.struts2.TestAction;
+import org.apache.struts2.components.Submit;
 import org.apache.struts2.views.jsp.AbstractUITagTest;
 
 import java.util.HashMap;
@@ -744,5 +746,86 @@ public class SubmitTest extends AbstractUITagTest {
         tag.doEndTag();
 
         verify(TextFieldTag.class.getResource("Submit-14.txt"));
+    }
+
+    public void testInjectEscapeHtmlBodyFlag() throws Exception {
+        initDispatcherWithConfigs("struts-default.xml, struts-escape-body.xml");
+        assertEquals("true", container.getInstance(String.class, StrutsConstants.STRUTS_UI_ESCAPE_HTML_BODY));
+        createMocks();
+
+        SubmitTag tag = new SubmitTag();
+        tag.setPageContext(pageContext);
+
+        tag.doStartTag();
+
+        assertTrue(((Submit) tag.getComponent()).escapeHtmlBody());
+
+        tag.doEndTag();
+    }
+
+    public void testTagAttributeTakesPrecedenceOverInjectEscapeHtmlBodyFlag() throws Exception {
+        initDispatcherWithConfigs("struts-default.xml, struts-escape-body.xml");
+        assertEquals("true", container.getInstance(String.class, StrutsConstants.STRUTS_UI_ESCAPE_HTML_BODY));
+        createMocks();
+
+        SubmitTag tag = new SubmitTag();
+        tag.setPageContext(pageContext);
+        tag.setEscapeHtmlBody(false);
+
+        tag.doStartTag();
+
+        assertFalse(((Submit) tag.getComponent()).escapeHtmlBody());
+
+        tag.doEndTag();
+    }
+
+    public void testInjectEscapeHtmlBodyFlagEscapesRenderedBody() throws Exception {
+        initDispatcherWithConfigs("struts-default.xml, struts-escape-body.xml");
+        createMocks();
+
+        SubmitTag tag = new SubmitTag();
+        tag.setPageContext(pageContext);
+        tag.setTheme("simple");
+        tag.setType("button");
+
+        StrutsBodyContent body = new StrutsBodyContent(null);
+        body.print("<b>x</b>");
+        tag.setBodyContent(body);
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        String output = writer.toString();
+        assertTrue(output, output.contains("&lt;b&gt;x&lt;/b&gt;"));
+        assertFalse(output, output.contains("<b>x</b>"));
+    }
+
+    public void testTagAttributeTrueWithoutGlobalFlag() throws Exception {
+        SubmitTag tag = new SubmitTag();
+        tag.setPageContext(pageContext);
+        tag.setEscapeHtmlBody(true);
+
+        tag.doStartTag();
+
+        assertTrue(((Submit) tag.getComponent()).escapeHtmlBody());
+
+        tag.doEndTag();
+    }
+
+    public void testEscapeHtmlBody_clearTagStateSet() throws Exception {
+        SubmitTag tag = new SubmitTag();
+        tag.setPerformClearTagStateForTagPoolingServers(true);
+        tag.setPageContext(pageContext);
+        tag.setEscapeHtmlBody(true);
+
+        tag.doStartTag();
+        setComponentTagClearTagState(tag, true);
+        tag.doEndTag();
+
+        SubmitTag freshTag = new SubmitTag();
+        freshTag.setPerformClearTagStateForTagPoolingServers(true);
+        freshTag.setPageContext(pageContext);
+        assertTrue("escapeHtmlBody must be reset by clearTagStateForTagPoolingServers()",
+                strutsBodyTagsAreReflectionEqual(tag, freshTag));
     }
 }

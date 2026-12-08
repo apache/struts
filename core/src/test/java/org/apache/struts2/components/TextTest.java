@@ -72,6 +72,40 @@ public class TextTest extends StrutsInternalTestCase {
         assertEquals("<b>&lt;i&gt;</b> 5", render(text, ""));
     }
 
+    public void testEscapeHtmlParamsEscapesObjectToString() {
+        Object user = new Object() {
+            @Override
+            public String toString() {
+                return "<i>";
+            }
+        };
+        Text text = newParamsText(user, 5);
+        text.setEscapeHtmlParams(true);
+
+        assertEquals("<b>&lt;i&gt;</b> 5", render(text, ""));
+    }
+
+    public void testEscapeHtmlParamsEscapesCollection() {
+        Text text = newParamsText(List.of("<i>"), 5);
+        text.setEscapeHtmlParams(true);
+
+        assertEquals("<b>[&lt;i&gt;]</b> 5", render(text, ""));
+    }
+
+    public void testEscapeHtmlParamsKeepsDateFormatting() {
+        ActionContext.getContext().getValueStack().push(new TestAction());
+        java.util.Date date = new java.util.Date(0);
+        Text text = newText("messageFormatKey");
+        text.addParameter(12);
+        text.addParameter(date);
+        text.addParameter("<i>");
+        text.setEscapeHtmlParams(true);
+
+        String expected = new java.text.MessageFormat("Params are {0} {1} {2}", ActionContext.getContext().getLocale())
+                .format(new Object[]{12, date, "&lt;i&gt;"});
+        assertEquals(expected, render(text, ""));
+    }
+
     public void testEscapeHtmlParamsKeepsNullParam() {
         Text text = newParamsText(null, 5);
         text.setEscapeHtmlParams(true);

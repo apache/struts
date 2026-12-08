@@ -58,9 +58,11 @@ TagEscaper level:
   is inert — add both).
 - `Text`: field `escapeHtmlParams` injected from the constant (`required = false`), plus a
   `@StrutsTagAttribute` setter that overrides it. In `end()`, before `TextProviderHelper.getText`, each
-  `CharSequence` param is passed through
+  param other than `null`, `Number`, `Date` and `Calendar` is passed through (as `toString()`)
   `tagEscaper.escape(EscapeConfig.builder(TagOrigin.TEXT).target(EscapeTarget.PARAM).html(true).build(), ...)`;
-  non-`CharSequence` params (numbers, dates) pass through untouched. Skipped when the whole message is
+  numbers, dates and `null` pass through untouched so `MessageFormat` number/date elements keep working
+  (widened from "only `CharSequence`" after the final review: an object or collection param would
+  otherwise reach the page unescaped through its `toString()`). Skipped when the whole message is
   already HTML- or XML-escaped (`escapeHtml` / `escapeXml`), to avoid double escaping.
 - `TextTag` (JSP): holds the attribute as `Boolean` (null by default) and passes it to the component
   only when set, so the global setting is not overwritten (the WW-5907 trap); reset in

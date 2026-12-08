@@ -36,6 +36,7 @@ import org.apache.struts2.views.annotations.StrutsTagAttribute;
 import java.io.IOException;
 import java.io.Writer;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 
@@ -75,7 +76,7 @@ import java.util.List;
  *      <li>escapeXml (Boolean) - Escape XML, replacing HTML escaping. Defaults to false</li>
  *      <li>escapeCsv (Boolean) - Escape CSV. Defaults to false</li>
  *      <li>escapeHtmlParams (Boolean) - HTML-escape the values of nested param tags before they are formatted into
- *      the message; the message itself is not escaped. Skipped when escapeHtml or escapeXml is set. Defaults to the
+ *      the message (numbers and dates are left for the message format); the message itself is not escaped. Skipped when escapeHtml or escapeXml is set. Defaults to the
  *      struts.ui.escapeHtmlParams setting (false)</li>
  * </ul>
  *
@@ -266,9 +267,13 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
                 .build();
         List<Object> escaped = new ArrayList<>(values.size());
         for (Object value : values) {
-            escaped.add(value instanceof CharSequence text ? tagEscaper.escape(config, text.toString()) : value);
+            escaped.add(keepsFormatting(value) ? value : tagEscaper.escape(config, value.toString()));
         }
         return escaped;
+    }
+
+    private static boolean keepsFormatting(Object value) {
+        return value == null || value instanceof java.lang.Number || value instanceof java.util.Date || value instanceof Calendar;
     }
 
     private String prepare(String value) {

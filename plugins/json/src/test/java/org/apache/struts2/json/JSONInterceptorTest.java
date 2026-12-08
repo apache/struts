@@ -1027,7 +1027,7 @@ public class JSONInterceptorTest extends StrutsTestCase {
     }
 
     /**
-     * WW-5906: a value rejected by an excluded value pattern is logged by parameter name and reason, never by value.
+     * A value rejected by an excluded value pattern is logged by parameter name and reason, never by value.
      */
     public void testExcludedValuePatternRejectionDoesNotLogValue() throws Exception {
         this.request.setContent("{\"foo\":\"SECRET-VALUE-5906\", \"bar\":\"okvalue\"}".getBytes());
@@ -1051,7 +1051,7 @@ public class JSONInterceptorTest extends StrutsTestCase {
     }
 
     /**
-     * WW-5906: a value that matches no accepted value pattern is logged by parameter name and reason, never by value.
+     * A value that matches no accepted value pattern is logged by parameter name and reason, never by value.
      */
     public void testAcceptedValuePatternRejectionDoesNotLogValue() throws Exception {
         this.request.setContent("{\"foo\":\"allowed\", \"bar\":\"SECRET-VALUE-5906\"}".getBytes());
@@ -1082,7 +1082,7 @@ public class JSONInterceptorTest extends StrutsTestCase {
     private List<String> interceptCapturingWarnings(JSONInterceptor interceptor) throws Exception {
         List<String> messages = new CopyOnWriteArrayList<>();
         Logger logger = (Logger) LogManager.getLogger(JSONInterceptor.class);
-        AbstractAppender appender = new AbstractAppender("JSONInterceptorTest-WW-5906", null, null, false, Property.EMPTY_ARRAY) {
+        AbstractAppender appender = new AbstractAppender("JSONInterceptorTest", null, null, false, Property.EMPTY_ARRAY) {
             @Override
             public void append(LogEvent event) {
                 if (event.getLevel().isMoreSpecificThan(Level.WARN)) {

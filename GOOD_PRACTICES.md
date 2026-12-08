@@ -29,7 +29,7 @@ Security concerns are not code-quality findings: follow [`SECURITY.md`](SECURITY
 ## Rules
 
 ### Match the test class's style; new test classes are JUnit 4
-**Rule:** A test added to an existing class uses that class's style; a new test class uses JUnit 4. Never add JUnit 5 (Jupiter).
+**Rule:** A test added to an existing class uses that class's style; a new test class uses JUnit 4, and JUnit 3 classes move to JUnit 4 through follow-up tickets. Never add JUnit 5 (Jupiter).
 **Why:** Classes extending `XWorkTestCase` are JUnit 3: they run only `public void testXxx()` methods, and an `@Test`-annotated method in one of them silently never runs while the suite stays green. See the Testing section of [`CLAUDE.md`](CLAUDE.md).
 **In this PR:** In a JUnit 3 class, name the method `testXxx()` with no annotations; in a JUnit 4 class, use `@Test`. A brand-new test class is JUnit 4.
 **Follow-up:** Migrate a touched JUnit 3 class to JUnit 4: drop the `XWorkTestCase` inheritance and carry its setup over (container, configuration manager). This is a real piece of work, so it gets its own ticket rather than riding along in an unrelated PR.

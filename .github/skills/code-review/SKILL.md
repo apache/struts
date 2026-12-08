@@ -14,6 +14,7 @@ tend to go wrong in this codebase.
 
 Deeper references, when a review needs them:
 
+- [`GOOD_PRACTICES.md`](../../../GOOD_PRACTICES.md) — code conventions, what belongs in a PR and what is a follow-up
 - [`CLAUDE.md`](../../../CLAUDE.md) — build commands, test style (JUnit 3 vs 4), PR conventions
 - [`SECURITY.md`](../../../SECURITY.md) — the vulnerability reporting process (source of truth)
 - [`THREAT_MODEL.md`](../../../THREAT_MODEL.md) — scope, trust boundaries, known non-findings
@@ -33,7 +34,8 @@ style already in the file it joins:
   `org.junit.jupiter` in a diff.
 - **JUnit 4 style** — classes using `import org.junit.Test`.
 
-Both styles are widespread and neither is being migrated away from.
+Both styles are widespread. New test classes are JUnit 4; JUnit 3 classes move to JUnit 4 through
+follow-up tickets, never as a side effect of an unrelated change.
 
 AssertJ assertions and Mockito mocks are both available and widely used.
 Introducing JUnit 5 is a build-infrastructure change that needs its own `WW-`

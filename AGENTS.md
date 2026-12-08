@@ -23,6 +23,9 @@ Do not open a public GitHub issue, Jira issue, pull request, mailing list thread
 
 ## Rules for AI Agents
 
+- **Follow the code conventions in [`GOOD_PRACTICES.md`](GOOD_PRACTICES.md).** Read it before writing code. Claude users run the
+  `reviewing-code-quality` skill before opening a pull request, then the security check; improvements that reach beyond the
+  change go in a "Suggested follow-ups" section of the PR description, not into the PR.
 - **Never submit a pull request that fixes a suspected vulnerability.** Before opening any PR, verify the change is not a security patch — OGNL injection,
   parameter filtering bypass, file upload exploit, authentication or authorization bypass, RCE, SSRF, path traversal, deserialization, XSS in framework
   components, etc. If it is, stop and direct the researcher to report it privately to `security@struts.apache.org` instead. Vulnerability fixes go through

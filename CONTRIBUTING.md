@@ -72,7 +72,8 @@ interceptor stack → `Action` → `Result`.
   mvn clean install -Pjakartaee11
   ```
 
-Tests use JUnit 5 with AssertJ assertions and Mockito for mocking.
+Tests use JUnit 4 (some older classes are JUnit 3 style) with AssertJ assertions and Mockito for mocking.
+See the Testing section of [CLAUDE.md](CLAUDE.md) before adding a test.
 
 ## Finding something to work on
 
@@ -96,6 +97,9 @@ request must reference a `WW-XXXX` ticket ID.
   `Fixes [WW-XXXX](https://issues.apache.org/jira/browse/WW-XXXX)`.
 - Continuous integration must pass, and reviewers expect code changes to come
   with tests.
+- Follow the code conventions in [GOOD_PRACTICES.md](GOOD_PRACTICES.md). Improvements
+  that reach beyond your change go in a "Suggested follow-ups" section of the PR
+  description rather than into the PR.
 
 ## Reporting security issues
 

@@ -37,7 +37,7 @@ public class NumberConverterTest extends XWorkTestCase {
     private final static String MSG_OUT_OF_RANGE_CONVERTING = "Overflow or underflow converting";
     private final static String MSG_UNPARSEABLE_NUMBER = "Unparseable number";
     private final static String MSG_NUMBER_TOO_LONG = "Number too long";
-    private final static String MSG_TOO_MANY_INTEGER_DIGITS = "Number has too many integer digits";
+    private static final String MSG_TOO_MANY_INTEGER_DIGITS = "Number has too many integer digits";
     private final static String MSG_TEST_FAILS_NUMBER_TOO_LONG = "TypeConversionException expected when NUMBER TOO LONG";
     private final static String MSG_TEST_FAILS_OUT_OF_RANGE = "TypeConversionException expected when OUT OF RANGE";
     private final static String MSG_TEST_FAILS_UNPARSEABLE_NUMBER = "TypeConversionException expected when UNPARSEABLE NUMBER";
@@ -122,7 +122,7 @@ public class NumberConverterTest extends XWorkTestCase {
         assertEquals(new BigDecimal(digits), value);
     }
 
-    public void testBigDecimalWithMaxIntegerDigitsIsAccepted() throws Exception {
+    public void testBigDecimalWithMaxIntegerDigitsIsAccepted() {
         // given
         NumberConverter converter = new NumberConverter();
         Map<String, Object> context = createContextWithLocale(Locale.US);

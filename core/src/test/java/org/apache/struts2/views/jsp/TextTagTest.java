@@ -815,6 +815,69 @@ public class TextTagTest extends AbstractTagTest {
                 strutsBodyTagsAreReflectionEqual(tag, freshTag));
     }
 
+    public void testInjectEscapeHtmlParamsFlag() throws Exception {
+        initDispatcherWithConfigs("struts-default.xml, struts-escape-params.xml");
+        createMocks();
+
+        TextTag paramsTag = new TextTag();
+        paramsTag.setPageContext(pageContext);
+        paramsTag.setName("foo.escape.params");
+        paramsTag.doStartTag();
+
+        assertTrue(((Text) paramsTag.getComponent()).escapeHtmlParams());
+
+        paramsTag.doEndTag();
+    }
+
+    public void testTagAttributeTakesPrecedenceOverInjectEscapeHtmlParamsFlag() throws Exception {
+        initDispatcherWithConfigs("struts-default.xml, struts-escape-params.xml");
+        createMocks();
+
+        TextTag paramsTag = new TextTag();
+        paramsTag.setPageContext(pageContext);
+        paramsTag.setName("foo.escape.params");
+        paramsTag.setEscapeHtmlParams(false);
+        paramsTag.doStartTag();
+
+        assertFalse(((Text) paramsTag.getComponent()).escapeHtmlParams());
+
+        paramsTag.doEndTag();
+    }
+
+    public void testInjectEscapeHtmlParamsFlagEscapesRenderedParam() throws Exception {
+        initDispatcherWithConfigs("struts-default.xml, struts-escape-params.xml");
+        createMocks();
+
+        TextTag paramsTag = new TextTag();
+        paramsTag.setPageContext(pageContext);
+        paramsTag.setName("foo.escape.params");
+        paramsTag.doStartTag();
+        ((Text) paramsTag.getComponent()).addParameter("<i>");
+        ((Text) paramsTag.getComponent()).addParameter(5);
+        paramsTag.doEndTag();
+
+        assertEquals("<b>&lt;i&gt;</b> 5", writer.toString());
+    }
+
+    public void testEscapeHtmlParams_clearTagStateSet() throws Exception {
+        tag.setPerformClearTagStateForTagPoolingServers(true);  // Explicitly request tag state clearing.
+        tag.setName("foo.escape.params");
+        tag.setEscapeHtmlParams(true);
+        tag.doStartTag();
+        setComponentTagClearTagState(tag, true);  // Ensure component tag state clearing is set true (to match tag).
+        ((Text) tag.component).addParameter("<i>");
+        ((Text) tag.component).addParameter(5);
+        tag.doEndTag();
+        assertEquals("<b>&lt;i&gt;</b> 5", writer.toString());
+
+        TextTag freshTag = new TextTag();
+        freshTag.setPerformClearTagStateForTagPoolingServers(true);
+        freshTag.setPageContext(pageContext);
+        assertTrue("Tag state after doEndTag() and explicit tag state clearing is inequal to new Tag with pageContext/parent set.  " +
+                "May indicate that clearTagStateForTagPoolingServers() calls are not working properly.",
+                strutsBodyTagsAreReflectionEqual(tag, freshTag));
+    }
+
     /**
      * todo remove ActionContext set after LocalizedTextUtil is fixed to not use ThreadLocal
      *

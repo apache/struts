@@ -767,25 +767,7 @@ public class JSONInterceptorTest extends StrutsTestCase {
         this.invocation.setAction(action);
         this.invocation.getStack().push(action);
 
-        List<String> messages = new CopyOnWriteArrayList<>();
-        Logger logger = (Logger) LogManager.getLogger(JSONInterceptor.class);
-        AbstractAppender appender = new AbstractAppender("JSONInterceptorTest", null, null, false, Property.EMPTY_ARRAY) {
-            @Override
-            public void append(LogEvent event) {
-                messages.add(event.getMessage().getFormattedMessage());
-            }
-        };
-        appender.start();
-        logger.addAppender(appender);
-        Level previousLevel = logger.getLevel();
-        Configurator.setLevel(logger.getName(), Level.WARN);
-        try {
-            interceptor.intercept(this.invocation);
-        } finally {
-            Configurator.setLevel(logger.getName(), previousLevel);
-            logger.removeAppender(appender);
-            appender.stop();
-        }
+        List<String> messages = interceptCapturingWarnings(interceptor);
 
         assertFalse(messages.isEmpty());
         for (String message : messages) {
@@ -1093,8 +1075,9 @@ public class JSONInterceptorTest extends StrutsTestCase {
     }
 
     /**
-     * Runs the interceptor with WARN enabled for {@link JSONInterceptor} and returns the WARN messages. The logger's
-     * previous configuration is restored afterwards, including removing a logger config this method had to create.
+     * Runs the interceptor with WARN enabled for {@link JSONInterceptor} and returns the messages logged at WARN or
+     * above. The logger's previous configuration is restored afterwards, including removing a logger config this
+     * method had to create.
      */
     private List<String> interceptCapturingWarnings(JSONInterceptor interceptor) throws Exception {
         List<String> messages = new CopyOnWriteArrayList<>();
@@ -1102,7 +1085,7 @@ public class JSONInterceptorTest extends StrutsTestCase {
         AbstractAppender appender = new AbstractAppender("JSONInterceptorTest-WW-5906", null, null, false, Property.EMPTY_ARRAY) {
             @Override
             public void append(LogEvent event) {
-                if (event.getLevel() == Level.WARN) {
+                if (event.getLevel().isMoreSpecificThan(Level.WARN)) {
                     messages.add(event.getMessage().getFormattedMessage());
                 }
             }

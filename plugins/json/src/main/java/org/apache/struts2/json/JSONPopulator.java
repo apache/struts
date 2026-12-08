@@ -132,6 +132,9 @@ public class JSONPopulator {
             if (BigDecimalBounds.exceedsMaxIntegerDigits(decimal)) {
                 throw new JSONException(BigDecimalBounds.tooManyIntegerDigitsMessage(decimal));
             }
+            if (BigDecimalBounds.exceedsMaxFractionDigits(decimal)) {
+                throw new JSONException(BigDecimalBounds.tooManyFractionDigitsMessage(decimal));
+            }
             return decimal;
         } else if (BigInteger.class.equals(clazz)) {
             return new BigInteger(boundedNumberText(value));

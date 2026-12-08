@@ -30,9 +30,11 @@ import java.math.BigDecimal;
 
 /**
  * Deserializes a {@link BigDecimal} as Jackson does and rejects a value with more than
- * {@link BigDecimalBounds#MAX_INTEGER_DIGITS} integer digits. Jackson's own read constraints already bound the
+ * {@link BigDecimalBounds#MAX_INTEGER_DIGITS} integer digits or more than
+ * {@link BigDecimalBounds#MAX_FRACTION_DIGITS} fraction digits. Jackson's own read constraints already bound the
  * length of a number. Map keys, which Jackson reads as names, are parsed within
- * {@link BigDecimalBounds#MAX_NUMBER_LENGTH} and {@link BigDecimalBounds#MAX_INTEGER_DIGITS}.
+ * {@link BigDecimalBounds#MAX_NUMBER_LENGTH}, {@link BigDecimalBounds#MAX_INTEGER_DIGITS} and
+ * {@link BigDecimalBounds#MAX_FRACTION_DIGITS}.
  *
  * @since 7.6.0
  */
@@ -49,6 +51,9 @@ public class StrutsBoundedBigDecimalDeserializer extends NumberDeserializers.Big
         BigDecimal value = super.deserialize(parser, context);
         if (BigDecimalBounds.exceedsMaxIntegerDigits(value)) {
             throw context.weirdNumberException(value, BigDecimal.class, BigDecimalBounds.tooManyIntegerDigitsMessage(value));
+        }
+        if (BigDecimalBounds.exceedsMaxFractionDigits(value)) {
+            throw context.weirdNumberException(value, BigDecimal.class, BigDecimalBounds.tooManyFractionDigitsMessage(value));
         }
         return value;
     }

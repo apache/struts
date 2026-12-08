@@ -333,6 +333,30 @@ public class JSONPopulatorTest {
     }
 
     @Test
+    public void testBigDecimalOverMaxFractionDigitsIsRejected() throws Exception {
+        assertPopulateFails("bigDecimal", "1E-100000", "Number has too many fraction digits: 100000, the maximum is 340");
+    }
+
+    @Test
+    public void testBigDecimalWithMaxFractionDigitsIsAccepted() throws Exception {
+        String digits = "0." + "0".repeat(339) + "1";
+        Bean bean = new Bean();
+
+        new JSONPopulator().populateObject(bean, Map.of("bigDecimal", digits));
+
+        assertEquals(new BigDecimal(digits), bean.getBigDecimal());
+    }
+
+    @Test
+    public void testBigDecimalFromSmallestDoubleTokenIsAccepted() throws Exception {
+        Bean bean = new Bean();
+
+        new JSONPopulator().populateObject(bean, Map.of("bigDecimal", Double.MIN_VALUE));
+
+        assertEquals(new BigDecimal("4.9E-324"), bean.getBigDecimal());
+    }
+
+    @Test
     public void testBigDecimalOverLongStringIsRejected() throws Exception {
         assertPopulateFails("bigDecimal", "1".repeat(1001), "Number too long: 1001 characters, the maximum is 1000");
     }

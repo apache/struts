@@ -139,6 +139,19 @@ public class XStreamHandlerTest extends XWorkTestCase {
         }
     }
 
+    public void testXmlToObjectRejectsBigDecimalOverMaxFractionDigits() {
+        ai.setAction(new SimpleAction());
+
+        for (String amount : new String[]{"1E-100000", "-1E-100000"}) {
+            try {
+                handler.toObject(ai, new StringReader(amountXml(amount)), new AmountBean());
+                fail("ConversionException expected for " + amount);
+            } catch (ConversionException e) {
+                assertThat(e).hasMessageContaining("Number has too many fraction digits");
+            }
+        }
+    }
+
     public void testXmlToObjectRejectsOverLongNumber() {
         ai.setAction(new SimpleAction());
 

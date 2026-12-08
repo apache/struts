@@ -26,8 +26,8 @@ import org.apache.struts2.util.BigDecimalBounds;
 import java.math.BigDecimal;
 
 /**
- * Parses a {@link BigDecimal} within {@link BigDecimalBounds#MAX_NUMBER_LENGTH} and
- * {@link BigDecimalBounds#MAX_INTEGER_DIGITS}.
+ * Parses a {@link BigDecimal} within {@link BigDecimalBounds#MAX_NUMBER_LENGTH},
+ * {@link BigDecimalBounds#MAX_INTEGER_DIGITS} and {@link BigDecimalBounds#MAX_FRACTION_DIGITS}.
  *
  * @since 7.6.0
  */

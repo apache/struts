@@ -229,6 +229,15 @@ public class JacksonXmlHandlerTest extends XWorkTestCase {
         }
     }
 
+    public void testToObjectRejectsBigDecimalOverMaxFractionDigits() {
+        try {
+            read("<AmountBean><amount>1E-100000</amount></AmountBean>", new AmountBean());
+            fail("IOException expected");
+        } catch (Exception e) {
+            assertThat(e).isInstanceOf(java.io.IOException.class).hasMessageContaining("Number has too many fraction digits");
+        }
+    }
+
     public void testToObjectRejectsBigDecimalOverMaxIntegerDigitsWhenAuthorized() {
         bind((path, t, a) -> true, new AmountBean());
         try {

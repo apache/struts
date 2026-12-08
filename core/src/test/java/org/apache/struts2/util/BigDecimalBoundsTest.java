@@ -22,6 +22,7 @@ import org.junit.Test;
 
 import java.math.BigDecimal;
 
+import static org.apache.struts2.util.BigDecimalBounds.exceedsMaxFractionDigits;
 import static org.apache.struts2.util.BigDecimalBounds.integerDigits;
 import static org.apache.struts2.util.BigDecimalBounds.parseBounded;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,6 +32,8 @@ public class BigDecimalBoundsTest {
 
     private static final String DIGITS_340 = "1" + "0".repeat(339);
     private static final String DIGITS_341 = "1" + "0".repeat(340);
+    private static final String FRACTION_340 = "0." + "0".repeat(339) + "1";
+    private static final String FRACTION_341 = "0." + "0".repeat(340) + "1";
 
     @Test
     public void parseBoundedAcceptsMaxIntegerDigits() {
@@ -45,8 +48,35 @@ public class BigDecimalBoundsTest {
     }
 
     @Test
-    public void parseBoundedAcceptsLargeNegativeExponent() {
-        assertThat(parseBounded("1E-100000")).isEqualTo(new BigDecimal("1E-100000"));
+    public void parseBoundedAcceptsMaxFractionDigits() {
+        assertThat(parseBounded(FRACTION_340)).isEqualTo(new BigDecimal(FRACTION_340));
+    }
+
+    @Test
+    public void parseBoundedAcceptsDoubleMinValue() {
+        String text = Double.toString(Double.MIN_VALUE);
+
+        assertThat(parseBounded(text)).isEqualTo(new BigDecimal(text));
+    }
+
+    @Test
+    public void parseBoundedRejectsOneFractionDigitOverMax() {
+        assertThatThrownBy(() -> parseBounded(FRACTION_341))
+                .isInstanceOf(NumberFormatException.class)
+                .hasMessage("Number has too many fraction digits: 341, the maximum is 340");
+    }
+
+    @Test
+    public void parseBoundedRejectsLargeNegativeExponent() {
+        assertThatThrownBy(() -> parseBounded("1E-100000"))
+                .isInstanceOf(NumberFormatException.class)
+                .hasMessage("Number has too many fraction digits: 100000, the maximum is 340");
+    }
+
+    @Test
+    public void exceedsMaxFractionDigitsIsFalseForOtherTypes() {
+        assertThat(exceedsMaxFractionDigits(1.0E-300)).isFalse();
+        assertThat(exceedsMaxFractionDigits(null)).isFalse();
     }
 
     @Test

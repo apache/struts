@@ -110,10 +110,32 @@ public class JacksonJsonHandlerTest extends TestCase {
         AmountBean smallMagnitude = new AmountBean();
 
         handler.toObject(new MockActionInvocation(), new StringReader("{\"amount\":12.50}"), ordinary);
-        handler.toObject(new MockActionInvocation(), new StringReader("{\"amount\":\"1E-100000\"}"), smallMagnitude);
+        handler.toObject(new MockActionInvocation(), new StringReader("{\"amount\":4.9E-324}"), smallMagnitude);
 
         assertEquals(new BigDecimal("12.50"), ordinary.getAmount());
-        assertEquals(new BigDecimal("1E-100000"), smallMagnitude.getAmount());
+        assertEquals(new BigDecimal("4.9E-324"), smallMagnitude.getAmount());
+    }
+
+    public void testToObjectRejectsBigDecimalOverMaxFractionDigits() {
+        JacksonJsonHandler handler = new JacksonJsonHandler();
+        for (String body : new String[]{"{\"amount\":1E-100000}", "{\"amount\":\"1E-100000\"}", "{\"amount\":1e-100000}"}) {
+            try {
+                handler.toObject(new MockActionInvocation(), new StringReader(body), new AmountBean());
+                fail("IOException expected for " + body);
+            } catch (IOException e) {
+                assertTrue(e.getMessage(), e.getMessage().contains("Number has too many fraction digits"));
+            }
+        }
+    }
+
+    public void testToObjectRejectsBigDecimalMapKeyOverMaxFractionDigits() {
+        JacksonJsonHandler handler = new JacksonJsonHandler();
+        try {
+            handler.toObject(new MockActionInvocation(), new StringReader("{\"keyed\":{\"1E-100000\":\"x\"}}"), new AmountBean());
+            fail("IOException expected");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("Number has too many fraction digits"));
+        }
     }
 
     public void testToObjectRejectsBigDecimalMapKeyOverMaxIntegerDigits() {

@@ -22,9 +22,13 @@ import org.apache.struts2.ActionContext;
 import org.apache.struts2.StrutsInternalTestCase;
 import org.apache.struts2.TestAction;
 import org.apache.struts2.components.escape.EscapeConfig;
+import org.apache.struts2.components.escape.EscapeTarget;
+import org.apache.struts2.components.escape.TagEscaper;
 import org.apache.struts2.components.escape.TagOrigin;
 
 import java.io.StringWriter;
+import java.util.ArrayList;
+import java.util.List;
 
 public class TextTest extends StrutsInternalTestCase {
 
@@ -48,6 +52,104 @@ public class TextTest extends StrutsInternalTestCase {
         assertEquals("1 &lt; 2", render(text, ""));
     }
 
+    public void testParamsNotEscapedByDefault() {
+        Text text = newParamsText("<i>x</i>", 5);
+
+        assertEquals("<b><i>x</i></b> 5", render(text, ""));
+    }
+
+    public void testEscapeHtmlParamsEscapesTextParamsOnly() {
+        Text text = newParamsText("<i>x</i>", 5);
+        text.setEscapeHtmlParams(true);
+
+        assertEquals("<b>&lt;i&gt;x&lt;/i&gt;</b> 5", render(text, ""));
+    }
+
+    public void testEscapeHtmlParamsEscapesStringBuilder() {
+        Text text = newParamsText(new StringBuilder("<i>"), 5);
+        text.setEscapeHtmlParams(true);
+
+        assertEquals("<b>&lt;i&gt;</b> 5", render(text, ""));
+    }
+
+    public void testEscapeHtmlParamsKeepsNullParam() {
+        Text text = newParamsText(null, 5);
+        text.setEscapeHtmlParams(true);
+
+        assertEquals("<b>null</b> 5", render(text, ""));
+    }
+
+    public void testEscapeHtmlParamsSkippedWhenEscapeHtml() {
+        Text text = newParamsText("<i>", 5);
+        text.setEscapeHtmlParams(true);
+        text.setEscapeHtml(true);
+
+        assertEquals("&lt;b&gt;&lt;i&gt;&lt;/b&gt; 5", render(text, ""));
+    }
+
+    public void testEscapeHtmlParamsSkippedWhenEscapeXml() {
+        Text text = newParamsText("<i>", 5);
+        text.setEscapeHtmlParams(true);
+        text.setEscapeXml(true);
+
+        assertEquals("&lt;b&gt;&lt;i&gt;&lt;/b&gt; 5", render(text, ""));
+    }
+
+    public void testEscapeHtmlParamsThenJavaScript() {
+        Text text = newParamsText("<i>", 5);
+        text.setEscapeHtmlParams(true);
+        text.setEscapeJavaScript(true);
+
+        assertEquals("<b>&lt;i&gt;<\\/b> 5", render(text, ""));
+    }
+
+    public void testEscapeHtmlParamsAppliesToVar() {
+        Text text = newParamsText("<i>", 5);
+        text.setEscapeHtmlParams(true);
+        text.setVar("msg");
+
+        assertEquals("", render(text, ""));
+        assertEquals("<b>&lt;i&gt;</b> 5", ActionContext.getContext().getValueStack().findValue("#msg"));
+    }
+
+    public void testCustomTagEscaperReceivesParamTarget() {
+        Text text = newParamsText("<i>", 5);
+        ListRecordingTagEscaper escaper = new ListRecordingTagEscaper();
+        text.setTagEscaper(escaper);
+        text.setEscapeHtmlParams(true);
+
+        render(text, "");
+
+        assertEquals(2, escaper.configs.size());
+        assertEquals(EscapeConfig.builder(TagOrigin.TEXT).target(EscapeTarget.PARAM).html(true).build(),
+                escaper.configs.get(0));
+        assertEquals("<i>", escaper.values.get(0));
+        assertEquals(EscapeTarget.VALUE, escaper.configs.get(1).target());
+    }
+
+    public void testInjectedDefaultEnablesParamEscaping() {
+        Text text = newParamsText("<i>", 5);
+        text.setDefaultEscapeHtmlParams("true");
+
+        assertEquals("<b>&lt;i&gt;</b> 5", render(text, ""));
+    }
+
+    public void testAttributeOverridesInjectedDefault() {
+        Text text = newParamsText("<i>", 5);
+        text.setDefaultEscapeHtmlParams("true");
+        text.setEscapeHtmlParams(false);
+
+        assertEquals("<b><i></b> 5", render(text, ""));
+    }
+
+    private Text newParamsText(Object first, Object second) {
+        ActionContext.getContext().getValueStack().push(new TestAction());
+        Text text = newText("foo.escape.params");
+        text.addParameter(first);
+        text.addParameter(second);
+        return text;
+    }
+
     private Text newText(String name) {
         Text text = new Text(ActionContext.getContext().getValueStack());
         container.inject(text);
@@ -60,5 +162,17 @@ public class TextTest extends StrutsInternalTestCase {
         text.start(out);
         text.end(out, body);
         return out.toString();
+    }
+
+    private static final class ListRecordingTagEscaper implements TagEscaper {
+        final List<EscapeConfig> configs = new ArrayList<>();
+        final List<String> values = new ArrayList<>();
+
+        @Override
+        public String escape(EscapeConfig config, String value) {
+            configs.add(config);
+            values.add(value);
+            return value;
+        }
     }
 }

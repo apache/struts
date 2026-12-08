@@ -227,6 +227,13 @@ public final class StrutsConstants {
     public static final String STRUTS_UI_ESCAPE_HTML_BODY = "struts.ui.escapeHtmlBody";
 
     /**
+     * A global flag to HTML-escape the values of param tags nested in the text tag, can be overwritten per tag
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_UI_ESCAPE_HTML_PARAMS = "struts.ui.escapeHtmlParams";
+
+    /**
      * The {@link org.apache.struts2.components.HtmlConstraintProvider} implementation used to derive
      * HTML5 constraint attributes from an action's validators.
      *

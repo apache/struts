@@ -19,7 +19,10 @@
 package org.apache.struts2.components;
 
 import org.apache.struts2.util.ValueStack;
+import org.apache.commons.lang3.BooleanUtils;
+import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.components.escape.EscapeConfig;
+import org.apache.struts2.components.escape.EscapeTarget;
 import org.apache.struts2.components.escape.TagEscaper;
 import org.apache.struts2.components.escape.TagOrigin;
 import org.apache.struts2.inject.Inject;
@@ -71,6 +74,9 @@ import java.util.List;
  *      <li>escapeJavaScript (Boolean) - Escape for a JavaScript string literal, applied after HTML escaping and before XML escaping when those are set (escapeXml replaces HTML escaping). Escapes / as \/, so &lt;/b&gt; becomes &lt;\/b&gt;. Defaults to false</li>
  *      <li>escapeXml (Boolean) - Escape XML, replacing HTML escaping. Defaults to false</li>
  *      <li>escapeCsv (Boolean) - Escape CSV. Defaults to false</li>
+ *      <li>escapeHtmlParams (Boolean) - HTML-escape the values of nested param tags before they are formatted into
+ *      the message; the message itself is not escaped. Skipped when escapeHtml or escapeXml is set. Defaults to the
+ *      struts.ui.escapeHtmlParams setting (false)</li>
  * </ul>
  *
  * <!-- END SNIPPET: params -->
@@ -135,6 +141,7 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
     private boolean escapeJavaScript = false;
     private boolean escapeXml = false;
     private boolean escapeCsv = false;
+    private boolean escapeHtmlParams = false;
 
     private TagEscaper tagEscaper;
 
@@ -167,6 +174,31 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
         this.escapeCsv = escapeCsv;
     }
 
+    /**
+     * @since 7.6.0
+     */
+    @StrutsTagAttribute(description="Whether to HTML-escape the values of nested param tags before they are formatted into the message; the message itself is not escaped. Skipped when escapeHtml or escapeXml is set. Defaults to the struts.ui.escapeHtmlParams setting", type="Boolean", defaultValue="false")
+    public void setEscapeHtmlParams(boolean escapeHtmlParams) {
+        this.escapeHtmlParams = escapeHtmlParams;
+    }
+
+    /**
+     * The global default of {@link #setEscapeHtmlParams(boolean)}, a tag attribute overrides it.
+     *
+     * @since 7.6.0
+     */
+    @Inject(value = StrutsConstants.STRUTS_UI_ESCAPE_HTML_PARAMS, required = false)
+    public void setDefaultEscapeHtmlParams(String escapeHtmlParams) {
+        this.escapeHtmlParams = BooleanUtils.toBoolean(escapeHtmlParams);
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    public boolean escapeHtmlParams() {
+        return escapeHtmlParams;
+    }
+
     @Override
     public boolean usesBody() {
         // overriding this to true such that EVAL_BODY_BUFFERED is return and
@@ -185,7 +217,7 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
             defaultMessage = actualName;
         }
 
-        String msg = TextProviderHelper.getText(actualName, defaultMessage, values, getStack());
+        String msg = TextProviderHelper.getText(actualName, defaultMessage, prepareParams(), getStack());
 
         if (msg != null) {
             try {
@@ -222,6 +254,21 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
     @Inject
     public void setTagEscaper(TagEscaper tagEscaper) {
         this.tagEscaper = tagEscaper;
+    }
+
+    private List<Object> prepareParams() {
+        if (!escapeHtmlParams || escapeHtml || escapeXml || values.isEmpty()) {
+            return values;
+        }
+        EscapeConfig config = EscapeConfig.builder(TagOrigin.TEXT)
+                .target(EscapeTarget.PARAM)
+                .html(true)
+                .build();
+        List<Object> escaped = new ArrayList<>(values.size());
+        for (Object value : values) {
+            escaped.add(value instanceof CharSequence text ? tagEscaper.escape(config, text.toString()) : value);
+        }
+        return escaped;
     }
 
     private String prepare(String value) {

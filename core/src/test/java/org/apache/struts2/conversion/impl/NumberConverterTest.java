@@ -38,6 +38,7 @@ public class NumberConverterTest extends XWorkTestCase {
     private final static String MSG_UNPARSEABLE_NUMBER = "Unparseable number";
     private final static String MSG_NUMBER_TOO_LONG = "Number too long";
     private static final String MSG_TOO_MANY_INTEGER_DIGITS = "Number has too many integer digits";
+    private static final String MSG_TOO_MANY_FRACTION_DIGITS = "Number has too many fraction digits";
     private final static String MSG_TEST_FAILS_NUMBER_TOO_LONG = "TypeConversionException expected when NUMBER TOO LONG";
     private final static String MSG_TEST_FAILS_OUT_OF_RANGE = "TypeConversionException expected when OUT OF RANGE";
     private final static String MSG_TEST_FAILS_UNPARSEABLE_NUMBER = "TypeConversionException expected when UNPARSEABLE NUMBER";
@@ -113,7 +114,7 @@ public class NumberConverterTest extends XWorkTestCase {
         // given
         NumberConverter converter = new NumberConverter();
         Map<String, Object> context = createContextWithLocale(new Locale("en", "US"));
-        String digits = "1." + StringUtils.repeat('1', 998);
+        String digits = StringUtils.repeat('0', 659) + "1." + StringUtils.repeat('1', 339);
 
         // when
         Object value = converter.convertValue(context, null, null, null, digits, BigDecimal.class);
@@ -164,6 +165,36 @@ public class NumberConverterTest extends XWorkTestCase {
             } catch (TypeConversionException e) {
                 // then
                 assertTrue(e.getMessage().startsWith(MSG_TOO_MANY_INTEGER_DIGITS));
+            }
+        }
+    }
+
+    public void testBigDecimalWithMaxFractionDigitsIsAccepted() {
+        // given
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+        String digits = "0." + StringUtils.repeat('0', 339) + "1";
+
+        // when
+        Object value = converter.convertValue(context, null, null, null, digits, BigDecimal.class);
+
+        // then
+        assertEquals(new BigDecimal(digits), value);
+    }
+
+    public void testBigDecimalOverMaxFractionDigitsIsRejected() {
+        // given
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+
+        for (String value : new String[]{"0." + StringUtils.repeat('0', 340) + "1", "1E-100000", "-1E-100000"}) {
+            // when
+            try {
+                converter.convertValue(context, null, null, null, value, BigDecimal.class);
+                fail("TypeConversionException expected when TOO MANY FRACTION DIGITS: " + value);
+            } catch (TypeConversionException e) {
+                // then
+                assertTrue(e.getMessage(), e.getMessage().startsWith(MSG_TOO_MANY_FRACTION_DIGITS));
             }
         }
     }

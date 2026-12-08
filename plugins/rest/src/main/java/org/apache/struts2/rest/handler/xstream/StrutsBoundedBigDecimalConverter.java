@@ -22,8 +22,8 @@ import com.thoughtworks.xstream.converters.basic.BigDecimalConverter;
 import org.apache.struts2.util.BigDecimalBounds;
 
 /**
- * Converts a {@link java.math.BigDecimal} as XStream does, within {@link BigDecimalBounds#MAX_NUMBER_LENGTH} and
- * {@link BigDecimalBounds#MAX_INTEGER_DIGITS}.
+ * Converts a {@link java.math.BigDecimal} as XStream does, within {@link BigDecimalBounds#MAX_NUMBER_LENGTH},
+ * {@link BigDecimalBounds#MAX_INTEGER_DIGITS} and {@link BigDecimalBounds#MAX_FRACTION_DIGITS}.
  *
  * @since 7.6.0
  */

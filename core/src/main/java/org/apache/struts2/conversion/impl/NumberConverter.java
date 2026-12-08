@@ -49,6 +49,9 @@ public class NumberConverter extends DefaultTypeConverter {
                 if (BigDecimalBounds.exceedsMaxIntegerDigits(decimal)) {
                     throw new TypeConversionException(BigDecimalBounds.tooManyIntegerDigitsMessage((BigDecimal) decimal));
                 }
+                if (BigDecimalBounds.exceedsMaxFractionDigits(decimal)) {
+                    throw new TypeConversionException(BigDecimalBounds.tooManyFractionDigitsMessage((BigDecimal) decimal));
+                }
                 return decimal;
             } else if (toType == BigInteger.class) {
                 return new BigInteger(stringValue);

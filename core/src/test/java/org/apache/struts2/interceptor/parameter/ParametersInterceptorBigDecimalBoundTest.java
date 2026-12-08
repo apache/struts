@@ -70,11 +70,12 @@ public class ParametersInterceptorBigDecimalBoundTest extends XWorkTestCase {
         assertThat(conversionErrors()).isEmpty();
     }
 
-    public void testLargeNegativeExponentBinds() {
-        apply(Map.of("amount", new String[]{"1E-100000"}));
+    public void testLargeNegativeExponentIsConversionErrorAndLeftUnset() {
+        apply(Map.of("amount", new String[]{"1E-100000"}, "name", new String[]{"bound"}));
 
-        assertThat(action.getAmount()).isEqualTo(new BigDecimal("1E-100000"));
-        assertThat(conversionErrors()).isEmpty();
+        assertThat(action.getAmount()).isNull();
+        assertThat(action.getName()).isEqualTo("bound");
+        assertThat(conversionErrors()).containsKey("amount");
     }
 
     private void apply(Map<String, Object> params) {

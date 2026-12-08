@@ -121,6 +121,14 @@ public class JuneauXmlHandlerTest extends XWorkTestCase {
         }
     }
 
+    public void testXmlToObjectRejectsBigDecimalOverMaxFractionDigits() {
+        for (String amount : new String[]{"1E-100000", "-1E-100000"}) {
+            assertThatThrownBy(() -> handler.toObject(ai, new StringReader(amountXml(amount)), new AmountBean()))
+                    .isInstanceOf(IOException.class)
+                    .hasStackTraceContaining("Number has too many fraction digits");
+        }
+    }
+
     public void testXmlToObjectRejectsOverLongNumber() {
         assertThatThrownBy(() -> handler.toObject(ai, new StringReader(amountXml("1".repeat(1001))), new AmountBean()))
                 .isInstanceOf(IOException.class)

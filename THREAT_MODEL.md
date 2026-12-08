@@ -414,11 +414,11 @@ Struts' security work.)*
    `escapeHtml`). A tag body is the application's own markup and is written as is, unless
    the application turns body escaping on with `escapeHtmlBody` or
    `struts.ui.escapeHtmlBody`. URL-valued attributes are built by the URL renderer, which
-   URL-encodes and ampersand-escapes them instead. This is the framework encoding *its own output*: §9's "no output encoding for the
-   application's own data" covers markup the application writes, not a value it hands
-   to a tag. *Violation:* a tag writing a value it renders into HTML unescaped, so
-   request-derived data reaching a tag attribute, label or message lands in the page as
-   markup.
+   URL-encodes and ampersand-escapes them instead. This is the framework encoding
+   *its own output*: §9's "no output encoding for the application's own data" covers
+   markup the application writes, not a value it hands to a tag. *Violation:* a tag
+   writing a value it renders into HTML unescaped, so request-derived data reaching a
+   tag attribute, label or message lands in the page as markup.
    *Severity:* moderate (XSS through framework-emitted markup), subject to the bulletin
    rating scale's mitigation clauses. *(documented — CVE-2011-2087 / WW-3597, S2-083,
    S2-087.)*

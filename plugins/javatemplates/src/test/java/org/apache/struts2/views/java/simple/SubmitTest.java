@@ -152,6 +152,96 @@ public class SubmitTest extends AbstractCommonAttributesTest {
         assertEquals(expected, output);
     }
 
+    public void testRenderButtonWithLabelEscapesHtmlByDefault() {
+        tag.setName("name");
+        tag.setValue("val1");
+        tag.setLabel("<b>Save</b>");
+        tag.setType("button");
+
+        tag.evaluateParams();
+        map.putAll(tag.getAttributes());
+        theme.renderTag(getTagName(), context);
+        theme.renderTag(getTagName() + "-close", context);
+        String output = writer.getBuffer().toString();
+        String expected = s("<button name='name' type='submit' value='val1' id='name'>&lt;b&gt;Save&lt;/b&gt;</button>");
+        assertEquals(expected, output);
+    }
+
+    public void testRenderButtonWithBodyHonorsEscapeHtmlBody() {
+        tag.setName("name");
+        tag.setValue("val1");
+        tag.setType("button");
+        tag.setEscapeHtmlBody(true);
+
+        tag.evaluateParams();
+        map.putAll(tag.getAttributes());
+        theme.renderTag(getTagName(), context);
+
+        tag.addParameter("body", "<b>Save</b>");
+        map.clear();
+        map.putAll(tag.getAttributes());
+        theme.renderTag(getTagName() + "-close", context);
+        String output = writer.getBuffer().toString();
+        String expected = s("<button name='name' type='submit' value='val1' id='name'>&lt;b&gt;Save&lt;/b&gt;</button>");
+        assertEquals(expected, output);
+    }
+
+    public void testRenderButtonLabelIsEscapedWithEscapeHtmlBodyOn() {
+        tag.setEscapeHtmlBody(true);
+
+        assertEquals(s("<button name='name' type='submit' value='val1' id='name'>&lt;b&gt;bold&lt;/b&gt; &amp; more</button>"),
+                renderButton("<b>bold</b> & more", null));
+    }
+
+    public void testRenderButtonLabelIsEscapedWithEscapeHtmlBodyOff() {
+        tag.setEscapeHtmlBody(false);
+
+        assertEquals(s("<button name='name' type='submit' value='val1' id='name'>&lt;b&gt;bold&lt;/b&gt; &amp; more</button>"),
+                renderButton("<b>bold</b> & more", null));
+    }
+
+    public void testRenderButtonBodyNotEscapedWithEscapeHtmlBodyOff() {
+        tag.setEscapeHtmlBody(false);
+
+        assertEquals(s("<button name='name' type='submit' value='val1' id='name'><b>bold</b></button>"),
+                renderButton(null, "<b>bold</b>"));
+    }
+
+    public void testRenderButtonBodyEscapedByGlobalSetting() {
+        tag.setEscapeHtmlBody("true");
+
+        assertEquals(s("<button name='name' type='submit' value='val1' id='name'>&lt;b&gt;bold&lt;/b&gt;</button>"),
+                renderButton(null, "<b>bold</b>"));
+    }
+
+    public void testRenderButtonBodyWinsOverLabel() {
+        tag.setEscapeHtmlBody(true);
+
+        assertEquals(s("<button name='name' type='submit' value='val1' id='name'>&lt;b&gt;bold&lt;/b&gt;</button>"),
+                renderButton("ignored", "<b>bold</b>"));
+    }
+
+    private String renderButton(String label, String body) {
+        tag.setName("name");
+        tag.setValue("val1");
+        tag.setType("button");
+        if (label != null) {
+            tag.setLabel(label);
+        }
+
+        tag.evaluateParams();
+        map.putAll(tag.getAttributes());
+        theme.renderTag(getTagName(), context);
+
+        if (body != null) {
+            tag.addParameter("body", body);
+        }
+        map.clear();
+        map.putAll(tag.getAttributes());
+        theme.renderTag(getTagName() + "-close", context);
+        return writer.getBuffer().toString();
+    }
+
     @Override
     protected void setUp() throws Exception {
         super.setUp();

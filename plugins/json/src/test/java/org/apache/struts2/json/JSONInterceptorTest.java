@@ -22,7 +22,9 @@ import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Configuration;
 import org.apache.logging.log4j.core.config.Configurator;
 import org.apache.logging.log4j.core.config.Property;
 import org.apache.struts2.ActionContext;
@@ -1040,6 +1042,91 @@ public class JSONInterceptorTest extends StrutsTestCase {
 
         assertEquals("allowed", action.getFoo());
         assertNull(action.getBar());
+    }
+
+    /**
+     * WW-5906: a value rejected by an excluded value pattern is logged by parameter name and reason, never by value.
+     */
+    public void testExcludedValuePatternRejectionDoesNotLogValue() throws Exception {
+        this.request.setContent("{\"foo\":\"SECRET-VALUE-5906\", \"bar\":\"okvalue\"}".getBytes());
+        this.request.addHeader("Content-Type", "application/json");
+
+        JSONInterceptor interceptor = createInterceptor();
+        interceptor.setExcludedValuePatterns("SECRET-VALUE-5906");
+        TestAction action = new TestAction();
+
+        this.invocation.setAction(action);
+        this.invocation.getStack().push(action);
+
+        List<String> warnings = interceptCapturingWarnings(interceptor);
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("[foo]"));
+        assertTrue(warnings.get(0), warnings.get(0).contains("excluded value pattern"));
+        assertFalse(warnings.get(0), warnings.get(0).contains("SECRET-VALUE-5906"));
+        assertNull(action.getFoo());
+        assertEquals("okvalue", action.getBar());
+    }
+
+    /**
+     * WW-5906: a value that matches no accepted value pattern is logged by parameter name and reason, never by value.
+     */
+    public void testAcceptedValuePatternRejectionDoesNotLogValue() throws Exception {
+        this.request.setContent("{\"foo\":\"allowed\", \"bar\":\"SECRET-VALUE-5906\"}".getBytes());
+        this.request.addHeader("Content-Type", "application/json");
+
+        JSONInterceptor interceptor = createInterceptor();
+        interceptor.setAcceptedValuePatterns("allowed");
+        TestAction action = new TestAction();
+
+        this.invocation.setAction(action);
+        this.invocation.getStack().push(action);
+
+        List<String> warnings = interceptCapturingWarnings(interceptor);
+
+        assertEquals(warnings.toString(), 1, warnings.size());
+        assertTrue(warnings.get(0), warnings.get(0).contains("[bar]"));
+        assertTrue(warnings.get(0), warnings.get(0).contains("accepted value pattern"));
+        assertFalse(warnings.get(0), warnings.get(0).contains("SECRET-VALUE-5906"));
+        assertEquals("allowed", action.getFoo());
+        assertNull(action.getBar());
+    }
+
+    /**
+     * Runs the interceptor with WARN enabled for {@link JSONInterceptor} and returns the WARN messages. The logger's
+     * previous configuration is restored afterwards, including removing a logger config this method had to create.
+     */
+    private List<String> interceptCapturingWarnings(JSONInterceptor interceptor) throws Exception {
+        List<String> messages = new CopyOnWriteArrayList<>();
+        Logger logger = (Logger) LogManager.getLogger(JSONInterceptor.class);
+        AbstractAppender appender = new AbstractAppender("JSONInterceptorTest-WW-5906", null, null, false, Property.EMPTY_ARRAY) {
+            @Override
+            public void append(LogEvent event) {
+                if (event.getLevel() == Level.WARN) {
+                    messages.add(event.getMessage().getFormattedMessage());
+                }
+            }
+        };
+        LoggerContext context = (LoggerContext) LogManager.getContext(false);
+        Configuration configuration = context.getConfiguration();
+        boolean hadLoggerConfig = configuration.getLoggers().containsKey(logger.getName());
+        Level previousLevel = hadLoggerConfig ? configuration.getLoggers().get(logger.getName()).getLevel() : null;
+        appender.start();
+        logger.addAppender(appender);
+        Configurator.setLevel(logger.getName(), Level.WARN);
+        try {
+            interceptor.intercept(this.invocation);
+        } finally {
+            if (hadLoggerConfig) {
+                Configurator.setLevel(logger.getName(), previousLevel);
+            } else {
+                configuration.removeLogger(logger.getName());
+                context.updateLoggers();
+            }
+            logger.removeAppender(appender);
+            appender.stop();
+        }
+        return messages;
     }
 
     public void testExcludePropertiesAppliedToInputWhenEnabled() throws Exception {

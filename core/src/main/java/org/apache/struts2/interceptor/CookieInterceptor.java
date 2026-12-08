@@ -39,6 +39,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
+import static org.apache.commons.lang3.StringUtils.normalizeSpace;
+
 /**
  * <!-- START SNIPPET: description -->
  *
@@ -271,13 +273,16 @@ public class CookieInterceptor extends AbstractInterceptor {
 
                 if (isAcceptableName(name)) {
                     if (cookiesNameSet.contains("*")) {
-                        LOG.debug("Contains cookie name [*] in configured cookies name set, cookie with name [{}] with value [{}] will be injected", name, value);
+                        if (LOG.isDebugEnabled()) {
+                            LOG.debug("Contains cookie name [*] in configured cookies name set, cookie with name [{}] with value [{}] will be injected",
+                                    normalizeSpace(name), normalizeSpace(value));
+                        }
                         populateCookieValueIntoStack(name, value, cookiesMap, stack, action);
                     } else if (cookiesNameSet.contains(cookie.getName())) {
                         populateCookieValueIntoStack(name, value, cookiesMap, stack, action);
                     }
                 } else {
-                    LOG.warn("Cookie name [{}] with value [{}] was rejected!", name, value);
+                    LOG.warn("Cookie name [{}] was rejected!", normalizeSpace(name));
                 }
             }
         }
@@ -308,12 +313,12 @@ public class CookieInterceptor extends AbstractInterceptor {
         AcceptedPatternsChecker.IsAccepted accepted = acceptedPatternsChecker.isAccepted(name);
         if (accepted.isAccepted()) {
             if (LOG.isTraceEnabled()) {
-                LOG.trace("Cookie [{}] matches acceptedPattern [{}]", name, accepted.getAcceptedPattern());
+                LOG.trace("Cookie [{}] matches acceptedPattern [{}]", normalizeSpace(name), accepted.getAcceptedPattern());
             }
             return true;
         }
         if (LOG.isTraceEnabled()) {
-            LOG.trace("Cookie [{}] doesn't match acceptedPattern [{}]", name, accepted.getAcceptedPattern());
+            LOG.trace("Cookie [{}] doesn't match acceptedPattern [{}]", normalizeSpace(name), accepted.getAcceptedPattern());
         }
         return false;
     }
@@ -328,12 +333,12 @@ public class CookieInterceptor extends AbstractInterceptor {
         ExcludedPatternsChecker.IsExcluded excluded = excludedPatternsChecker.isExcluded(name);
         if (excluded.isExcluded()) {
             if (LOG.isTraceEnabled()) {
-                LOG.trace("Cookie [{}] matches excludedPattern [{}]", name, excluded.getExcludedPattern());
+                LOG.trace("Cookie [{}] matches excludedPattern [{}]", normalizeSpace(name), excluded.getExcludedPattern());
             }
             return true;
         }
         if (LOG.isTraceEnabled()) {
-            LOG.trace("Cookie [{}] doesn't match excludedPattern [{}]", name, excluded.getExcludedPattern());
+            LOG.trace("Cookie [{}] doesn't match excludedPattern [{}]", normalizeSpace(name), excluded.getExcludedPattern());
         }
         return false;
     }
@@ -355,7 +360,10 @@ public class CookieInterceptor extends AbstractInterceptor {
     protected void populateCookieValueIntoStack(String cookieName, String cookieValue, Map<String, String> cookiesMap, ValueStack stack, Object action) {
         Object target = parameterAuthorizer.resolveTarget(action);
         if (!parameterAuthorizer.isAuthorized(cookieName, target, action)) {
-            LOG.debug("Cookie [{}] rejected by @StrutsParameter authorization on target [{}]", cookieName, target.getClass().getSimpleName());
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("Cookie [{}] rejected by @StrutsParameter authorization on target [{}]",
+                        normalizeSpace(cookieName), target.getClass().getSimpleName());
+            }
             return;
         }
         parameterAllowlister.primeAllowlistForPath(cookieName, target, action);
@@ -384,9 +392,11 @@ public class CookieInterceptor extends AbstractInterceptor {
             // we'll inject it into Struts' action
             if (LOG.isDebugEnabled()) {
                 if (cookiesValueSet.isEmpty())
-                    LOG.debug("no cookie value is configured, cookie with name [{}] with value [{}] will be injected", cookieName, cookieValue);
+                    LOG.debug("no cookie value is configured, cookie with name [{}] with value [{}] will be injected",
+                            normalizeSpace(cookieName), normalizeSpace(cookieValue));
                 else if (cookiesValueSet.contains("*"))
-                    LOG.debug("interceptor is configured to accept any value, cookie with name [{}] with value [{}] will be injected", cookieName, cookieValue);
+                    LOG.debug("interceptor is configured to accept any value, cookie with name [{}] with value [{}] will be injected",
+                            normalizeSpace(cookieName), normalizeSpace(cookieValue));
             }
             cookiesMap.put(cookieName, cookieValue);
             stack.setParameter(cookieName, cookieValue);
@@ -395,7 +405,10 @@ public class CookieInterceptor extends AbstractInterceptor {
             // if cookiesValues is specified, the cookie's value must match before we
             // inject them into Struts' action
             if (cookiesValueSet.contains(cookieValue)) {
-                LOG.debug("both configured cookie name and value matched, cookie [{}] with value [{}] will be injected", cookieName, cookieValue);
+                if (LOG.isDebugEnabled()) {
+                    LOG.debug("both configured cookie name and value matched, cookie [{}] with value [{}] will be injected",
+                            normalizeSpace(cookieName), normalizeSpace(cookieValue));
+                }
 
                 cookiesMap.put(cookieName, cookieValue);
                 stack.setParameter(cookieName, cookieValue);
@@ -412,7 +425,9 @@ public class CookieInterceptor extends AbstractInterceptor {
      */
     protected void injectIntoCookiesAwareAction(Object action, Map<String, String> cookiesMap) {
         if (action instanceof CookiesAware cookiesAware) {
-            LOG.debug("Action [{}] implements CookiesAware, injecting cookies map [{}]", action, cookiesMap);
+            if (LOG.isDebugEnabled()) {
+                LOG.debug("Action [{}] implements CookiesAware, injecting cookies map [{}]", action, normalizeSpace(String.valueOf(cookiesMap)));
+            }
             cookiesAware.withCookies(cookiesMap);
         }
     }

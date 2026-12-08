@@ -34,11 +34,18 @@ import org.apache.struts2.interceptor.parameter.ParameterAllowlister;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizer;
 import org.apache.struts2.interceptor.parameter.StrutsParameter;
 import org.apache.struts2.ognl.ThreadAllowlist;
+import org.apache.struts2.test.LogCapture;
 import org.apache.struts2.util.ValueStack;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.config.Configuration;
+import org.apache.logging.log4j.core.config.Configurator;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.easymock.EasyMock.createMock;
@@ -474,6 +481,102 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
         assertFalse(excludedName.get(sessionCookieName));
         assertFalse(excludedName.get(appCookieName));
         assertFalse(excludedName.get(reqCookieName));
+    }
+
+    /**
+     * WW-5906: a cookie whose name fails the accepted pattern is logged by name only, never with its value, and the
+     * check covers every cookie of the request, not only the configured ones.
+     */
+    public void testRejectedCookieIsLoggedWithoutItsValue() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(
+            new Cookie("__Host-session", "SESSION-VALUE-9f3a"),
+            new Cookie("remember-me", "REMEMBER-VALUE-77c1"),
+            new Cookie("cookie1", "cookie1value")
+        );
+        ServletActionContext.setRequest(request);
+
+        MockActionWithCookieAware action = new MockActionWithCookieAware();
+        ActionContext.getContext().getValueStack().push(action);
+
+        ActionInvocation invocation = (ActionInvocation) createMock(ActionInvocation.class);
+        expect(invocation.getAction()).andReturn(action);
+        expect(invocation.invoke()).andReturn(Action.SUCCESS);
+        replay(invocation);
+
+        CookieInterceptor interceptor = new CookieInterceptor();
+        interceptor.setExcludedPatternsChecker(new DefaultExcludedPatternsChecker());
+        interceptor.setAcceptedPatternsChecker(new DefaultAcceptedPatternsChecker());
+        disableAuthorizationGate(interceptor);
+        interceptor.setCookiesName("cookie1");
+
+        try (LogCapture logs = new LogCapture(CookieInterceptor.class)) {
+            interceptor.intercept(invocation);
+
+            List<String> warnings = logs.messages(Level.WARN);
+            assertEquals(warnings.toString(), 2, warnings.size());
+            assertTrue(warnings.toString(), warnings.stream().anyMatch(m -> m.contains("[__Host-session]")));
+            assertTrue(warnings.toString(), warnings.stream().anyMatch(m -> m.contains("[remember-me]")));
+            for (String message : logs.messages()) {
+                assertFalse(message, message.contains("SESSION-VALUE-9f3a"));
+                assertFalse(message, message.contains("REMEMBER-VALUE-77c1"));
+            }
+        }
+
+        assertEquals(Collections.singletonMap("cookie1", "cookie1value"), action.getCookiesMap());
+        assertEquals("cookie1value", action.getCookie1());
+        verify(invocation);
+    }
+
+    /**
+     * WW-5906: the DEBUG messages that echo an accepted cookie's name and value pass them through normalizeSpace,
+     * as WW-5752 did for the other request-derived log messages.
+     */
+    public void testAcceptedCookieValueDoesNotInjectLineBreaksIntoDebugLog() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("cookie1", "a\r\n12:00:00 ERROR forged"));
+        ServletActionContext.setRequest(request);
+
+        MockActionWithCookieAware action = new MockActionWithCookieAware();
+        ActionContext.getContext().getValueStack().push(action);
+
+        ActionInvocation invocation = (ActionInvocation) createMock(ActionInvocation.class);
+        expect(invocation.getAction()).andReturn(action);
+        expect(invocation.invoke()).andReturn(Action.SUCCESS);
+        replay(invocation);
+
+        CookieInterceptor interceptor = new CookieInterceptor();
+        interceptor.setExcludedPatternsChecker(new DefaultExcludedPatternsChecker());
+        interceptor.setAcceptedPatternsChecker(new DefaultAcceptedPatternsChecker());
+        disableAuthorizationGate(interceptor);
+        interceptor.setCookiesName("*");
+
+        String loggerName = LogManager.getLogger(CookieInterceptor.class).getName();
+        LoggerContext context = (LoggerContext) LogManager.getContext(false);
+        Configuration configuration = context.getConfiguration();
+        boolean hadLoggerConfig = configuration.getLoggers().containsKey(loggerName);
+        Level previousLevel = hadLoggerConfig ? configuration.getLoggers().get(loggerName).getLevel() : null;
+        Configurator.setLevel(loggerName, Level.DEBUG);
+        try (LogCapture logs = new LogCapture(CookieInterceptor.class)) {
+            interceptor.intercept(invocation);
+
+            assertFalse(logs.messages(Level.DEBUG).isEmpty());
+            assertTrue(logs.messages().toString(), logs.messages().stream().anyMatch(m -> m.contains("12:00:00 ERROR forged")));
+            for (String message : logs.messages()) {
+                assertFalse(message, message.contains("\n") || message.contains("\r"));
+            }
+        } finally {
+            if (hadLoggerConfig) {
+                Configurator.setLevel(loggerName, previousLevel);
+            } else {
+                configuration.removeLogger(loggerName);
+                context.updateLoggers();
+            }
+        }
+
+        // only the log line is normalized; the bound value is unchanged
+        assertEquals("a\r\n12:00:00 ERROR forged", action.getCookie1());
+        verify(invocation);
     }
 
     public void testCookieIsBoundAsAParameter() {

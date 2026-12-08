@@ -15,7 +15,7 @@
 - Ticket: commit messages start with `WW-5911` (this branch is named `WW-5909-text-param-escaping`; the PR title is `WW-5911 ...`).
 - Setting key `struts.ui.escapeHtmlParams`, constant `StrutsConstants.STRUTS_UI_ESCAPE_HTML_PARAMS`, default `false`; tag attribute `escapeHtmlParams`.
 - The `escapeHtml` default of `<s:text>` stays `false`; bundle message markup is never escaped by this feature.
-- Only `CharSequence` params are escaped; any other type (numbers, dates, `null`) is passed to `MessageFormat` unchanged.
+- Every param except `null`, `Number`, `Date` and `Calendar` is escaped (as `toString()`); those four pass to `MessageFormat` unchanged (widened from "only `CharSequence`" in the final-review fix pass).
 - Param escaping is skipped when `escapeHtml` or `escapeXml` is on for the tag.
 - `Param.java` is not modified; no other parent tag changes.
 - New class `EscapeTarget` gets a class-level `@since 7.6.0` only; new members on existing types (`EscapeConfig.target()`, `Builder.target(...)`, the constant, `Text`/`TextTag` setters) get `@since 7.6.0`.

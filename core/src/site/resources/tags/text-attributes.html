@@ -30,6 +30,14 @@
         <td class="tag-attribute">Whether to escape HTML. When false the value is emitted as raw HTML, an XSS risk unless the value is trusted</td>
     </tr>
     <tr>
+        <td class="tag-attribute">escapeHtmlParams</td>
+        <td class="tag-attribute">false</td>
+        <td class="tag-attribute">false</td>
+        <td class="tag-attribute">false</td>
+        <td class="tag-attribute">Boolean</td>
+        <td class="tag-attribute">Whether to HTML-escape the values of nested param tags before they are formatted into the message; the message itself is not escaped. Skipped when escapeHtml or escapeXml is set. Defaults to the struts.ui.escapeHtmlParams setting</td>
+    </tr>
+    <tr>
         <td class="tag-attribute">escapeJavaScript</td>
         <td class="tag-attribute">false</td>
         <td class="tag-attribute">false</td>

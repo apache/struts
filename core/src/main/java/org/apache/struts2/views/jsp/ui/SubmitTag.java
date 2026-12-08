@@ -38,7 +38,7 @@ public class SubmitTag extends AbstractClosingTag {
     protected String method;
     protected String type;
     protected String src;
-    protected boolean escapeHtmlBody = false;
+    protected Boolean escapeHtmlBody;
 
     @Override
     public Component getBean(ValueStack stack, HttpServletRequest req, HttpServletResponse res) {
@@ -54,7 +54,9 @@ public class SubmitTag extends AbstractClosingTag {
         submit.setMethod(method);
         submit.setType(type);
         submit.setSrc(src);
-        submit.setEscapeHtmlBody(escapeHtmlBody);
+        if (escapeHtmlBody != null) {
+            submit.setEscapeHtmlBody(escapeHtmlBody);
+        }
     }
 
     public void setAction(String action) {
@@ -106,6 +108,7 @@ public class SubmitTag extends AbstractClosingTag {
         this.method = null;
         this.type = null;
         this.src = null;
+        this.escapeHtmlBody = null;
     }
 
 }

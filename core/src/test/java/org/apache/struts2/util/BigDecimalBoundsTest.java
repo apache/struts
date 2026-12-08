@@ -71,7 +71,9 @@ public class BigDecimalBoundsTest {
 
     @Test
     public void parseBoundedRejectsOverLongTextBeforeParsing() {
-        assertThatThrownBy(() -> parseBounded("1".repeat(1001)))
+        String overLong = "1".repeat(1001);
+
+        assertThatThrownBy(() -> parseBounded(overLong))
                 .isInstanceOf(NumberFormatException.class)
                 .hasMessage("Number too long: 1001 characters, the maximum is 1000");
     }

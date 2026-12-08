@@ -36,7 +36,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 public class NodeGuardSelectionTest extends StrutsInternalTestCase {
 
     /**
-     * Not migrated to the shipped allowlist setting yet (WW-5662): this test evaluates object-creating expressions on JDK types that the allowlist rejects before the node guard is reached.
+     * Not migrated to the shipped allowlist setting yet (WW-5662): this test evaluates object-creating expressions on
+     * JDK types that the allowlist rejects before the node guard is reached.
      */
     @Override
     protected boolean isAllowlistEnabled() {

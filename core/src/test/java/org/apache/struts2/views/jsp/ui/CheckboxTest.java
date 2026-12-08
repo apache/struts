@@ -30,12 +30,9 @@ import java.util.regex.Pattern;
 
 public class CheckboxTest extends AbstractUITagTest {
 
-    /**
-     * Not migrated to the shipped allowlist setting yet (WW-5662): this test renders tags against value stack state that is not declared as fixtures yet.
-     */
     @Override
-    protected boolean isAllowlistEnabled() {
-        return false;
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{TestAction.class};
     }
 
     /**

@@ -44,7 +44,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class StrutsUtilTest extends StrutsInternalTestCase {
 
     /**
-     * Not migrated to the shipped allowlist setting yet (WW-5662): this test pushes anonymous Object subclasses, which cannot be declared as fixtures.
+     * Opted out because of framework behaviour, not a test fixture gap (WW-5662): with the allowlist on,
+     * {@code DefaultTextProvider.getText} is rejected. This test also pushes anonymous classes, which cannot be
+     * declared in {@link #allowlistedFixtureClasses()}.
      */
     @Override
     protected boolean isAllowlistEnabled() {

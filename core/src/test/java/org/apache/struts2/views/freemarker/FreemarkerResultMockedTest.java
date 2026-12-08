@@ -48,7 +48,9 @@ import static org.hamcrest.MatcherAssert.assertThat;
 public class FreemarkerResultMockedTest extends StrutsInternalTestCase {
 
     /**
-     * Not migrated to the shipped allowlist setting yet (WW-5662): this test pushes an anonymous Object subclass, which cannot be declared as a fixture.
+     * Not migrated to the shipped allowlist setting yet (WW-5662): this test pushes anonymous classes onto the
+     * value stack, and anonymous classes cannot be declared in {@link #allowlistedFixtureClasses()}. Turning them
+     * into named nested classes would let it migrate; left for a follow-up.
      */
     @Override
     protected boolean isAllowlistEnabled() {

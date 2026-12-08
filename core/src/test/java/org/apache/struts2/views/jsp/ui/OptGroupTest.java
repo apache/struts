@@ -26,7 +26,9 @@ import org.apache.struts2.views.jsp.AbstractUITagTest;
 public class OptGroupTest extends AbstractUITagTest {
 
     /**
-     * Not migrated to the shipped allowlist setting yet (WW-5662): this test renders FreeMarker templates against LocaleTestAction maps that are not declared as fixtures yet.
+     * Opted out because of framework behaviour, not a test fixture gap (WW-5662): {@code optgroup.ftl} pushes
+     * {@code Map} entries onto the value stack without adding their class to the per-thread allowlist, the way
+     * {@code <s:iterator>} does.
      */
     @Override
     protected boolean isAllowlistEnabled() {

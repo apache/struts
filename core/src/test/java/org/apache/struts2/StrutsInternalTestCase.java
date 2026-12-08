@@ -70,8 +70,9 @@ public abstract class StrutsInternalTestCase extends XWorkTestCase {
      * in this test read from or write to. In an application the configuration provider allowlists the action classes
      * it loads; fixtures that bypass the configuration have to be declared here instead.
      * <p>
-     * Only list test fixtures. Never list framework classes: a framework class missing from the allowlist is exactly
-     * the regression these tests are there to catch.
+     * Only list test fixtures, and JDK classes a fixture exposes (for example the {@code ArrayList} a test calls a
+     * method on). Never list framework classes: a framework class missing from the allowlist is exactly the regression
+     * these tests are there to catch.
      *
      * @return the fixture classes to add to {@code struts.allowlist.classes}
      */
@@ -79,15 +80,27 @@ public abstract class StrutsInternalTestCase extends XWorkTestCase {
         return new Class<?>[0];
     }
 
-    protected Dispatcher initDispatcher(Map<String,String> params) {
+    /**
+     * Adds the allowlist settings of a test to the dispatcher parameters: {@code struts.allowlist.enable} unless the
+     * test set it explicitly, and the declared fixture classes appended to {@code struts.allowlist.classes}. Shared
+     * with {@link StrutsJUnit4InternalTestCase}.
+     */
+    static Map<String, String> withAllowlist(Map<String, String> params, boolean allowlistEnabled,
+                                             Class<?>[] fixtureClasses) {
         Map<String, String> finalParams = params != null ? new HashMap<>(params) : new HashMap<>();
-        finalParams.putIfAbsent(StrutsConstants.STRUTS_ALLOWLIST_ENABLE, String.valueOf(isAllowlistEnabled()));
-        String fixtures = Arrays.stream(allowlistedFixtureClasses())
+        finalParams.putIfAbsent(StrutsConstants.STRUTS_ALLOWLIST_ENABLE, String.valueOf(allowlistEnabled));
+        String fixtures = Arrays.stream(fixtureClasses)
                 .map(Class::getName)
                 .collect(Collectors.joining(","));
         if (!fixtures.isEmpty()) {
-            finalParams.merge(StrutsConstants.STRUTS_ALLOWLIST_CLASSES, fixtures, (configured, added) -> configured + "," + added);
+            finalParams.merge(StrutsConstants.STRUTS_ALLOWLIST_CLASSES, fixtures,
+                    (configured, added) -> configured + "," + added);
         }
+        return finalParams;
+    }
+
+    protected Dispatcher initDispatcher(Map<String,String> params) {
+        Map<String, String> finalParams = withAllowlist(params, isAllowlistEnabled(), allowlistedFixtureClasses());
 
         servletContext = new StrutsMockServletContext();
         dispatcher = StrutsTestCaseHelper.initDispatcher(servletContext, finalParams);

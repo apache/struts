@@ -35,7 +35,9 @@ import java.util.List;
 public class StrutsResultSupportTest extends StrutsInternalTestCase {
 
     /**
-     * Not migrated to the shipped allowlist setting yet (WW-5662): this test pushes anonymous ActionSupport subclasses, which cannot be declared as fixtures.
+     * Not migrated to the shipped allowlist setting yet (WW-5662): this test pushes anonymous classes onto the
+     * value stack, and anonymous classes cannot be declared in {@link #allowlistedFixtureClasses()}. Turning them
+     * into named nested classes would let it migrate; left for a follow-up.
      */
     @Override
     protected boolean isAllowlistEnabled() {

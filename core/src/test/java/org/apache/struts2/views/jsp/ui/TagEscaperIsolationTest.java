@@ -28,6 +28,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 public class TagEscaperIsolationTest extends AbstractUITagTest {
 
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{TestAction.class};
+    }
+
     private static final String MARKER = "MARKER";
 
     @Override

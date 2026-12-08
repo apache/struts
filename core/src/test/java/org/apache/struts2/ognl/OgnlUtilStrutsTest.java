@@ -21,14 +21,13 @@ package org.apache.struts2.ognl;
 import org.apache.struts2.test.TestArrayBean;
 import org.apache.struts2.StrutsInternalTestCase;
 
+import java.util.ArrayList;
+
 public class OgnlUtilStrutsTest extends StrutsInternalTestCase {
 
-    /**
-     * Not migrated to the shipped allowlist setting yet (WW-5662): this test calls size() on a JDK List, which the shipped allowlist does not permit; to be decided separately whether that is intended.
-     */
     @Override
-    protected boolean isAllowlistEnabled() {
-        return false;
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{TestArrayBean.class, ArrayList.class};
     }
 
     private OgnlUtil ognlUtil;

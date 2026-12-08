@@ -42,9 +42,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code SecurityMemberAccess} refuses the write and the fail-closed handling marks every param
  * unresolved, which rejects every upload.
  * <p>
- * Every other core test runs with {@code struts.allowlist.enable=false} (see
- * {@code StrutsTestCaseHelper}), so this is the only core coverage of that production setting for
- * this feature - the showcase {@code DynamicFileUploadTest} integration test is the other one.
+ * Core tests built on {@code StrutsInternalTestCase} run with the allowlist enabled, as shipped (WW-5662).
+ * {@code ActionFileUploadInterceptorTest} builds the interceptor without the configuration provider and is
+ * opted out, so this test is what covers the allowlisted file upload path in core; the showcase
+ * {@code DynamicFileUploadTest} integration test is the other one.
  */
 public class LazyParamsAllowlistTest extends StrutsInternalTestCase {
 

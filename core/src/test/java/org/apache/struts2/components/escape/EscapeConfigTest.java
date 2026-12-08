@@ -53,4 +53,26 @@ public class EscapeConfigTest {
                 .hasSameHashCodeAs(second)
                 .isNotEqualTo(EscapeConfig.builder(TagOrigin.PROPERTY).html(true).xml(true).build());
     }
+
+    @Test
+    public void builderDefaultsTargetToValue() {
+        assertThat(EscapeConfig.builder(TagOrigin.TEXT).build().target()).isEqualTo(EscapeTarget.VALUE);
+    }
+
+    @Test
+    public void builderSetsTarget() {
+        assertThat(EscapeConfig.builder(TagOrigin.TEXT).target(EscapeTarget.PARAM).build().target())
+                .isEqualTo(EscapeTarget.PARAM);
+    }
+
+    @Test
+    public void configsDifferingOnlyInTargetAreNotEqual() {
+        assertThat(EscapeConfig.builder(TagOrigin.TEXT).html(true).build())
+                .isNotEqualTo(EscapeConfig.builder(TagOrigin.TEXT).html(true).target(EscapeTarget.PARAM).build());
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void builderRejectsNullTarget() {
+        EscapeConfig.builder(TagOrigin.TEXT).target(null);
+    }
 }

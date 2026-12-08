@@ -410,15 +410,15 @@ Struts' security work.)*
    markup it emits — an attribute value, a label, a message — is escaped by the tag for
    the context it lands in, under every bundled theme and rendering engine: HTML-escaped
    in markup, and escaped as a string literal where the tag places it in a script it
-   generates, unless the tag's own documented
-   attribute turns escaping off (`escape`). A tag body is the application's own markup and
-   is written as is, unless the application turns body escaping on with `escapeHtmlBody`
-   or `struts.ui.escapeHtmlBody`. URL-valued attributes are
-   built by the URL renderer, which URL-encodes and ampersand-escapes them instead. This
-   is the framework encoding *its own output*: §9's "no output encoding for the
+   generates, unless the tag's own documented attribute turns escaping off (`escape`,
+   `escapeHtml`). A tag body is the application's own markup and is written as is, unless
+   the application turns body escaping on with `escapeHtmlBody` or
+   `struts.ui.escapeHtmlBody`. URL-valued attributes are built by the URL renderer, which
+   URL-encodes and ampersand-escapes them instead. This is the framework encoding *its own output*: §9's "no output encoding for the
    application's own data" covers markup the application writes, not a value it hands
-   to a tag. *Violation:* a tag writing a value it was given into HTML unescaped, so
-   request-derived data bound to a tag attribute lands in the page as markup.
+   to a tag. *Violation:* a tag writing a value it renders into HTML unescaped, so
+   request-derived data reaching a tag attribute, label or message lands in the page as
+   markup.
    *Severity:* moderate (XSS through framework-emitted markup), subject to the bulletin
    rating scale's mitigation clauses. *(documented — CVE-2011-2087 / WW-3597, S2-083,
    S2-087.)*
@@ -533,9 +533,9 @@ authoritative list; §14 Q12.)*
 - **"Raw `${}` EL / forced OGNL eval on my request parameter is exploitable."** The
   application fed untrusted input to expression evaluation — documented anti-pattern,
   not a framework flaw.
-- **"A tag with `escape="false"` writes my HTML unescaped."** That is the documented
-  opt-out of §8.8, chosen in the application's own template — `BY-DESIGN`. In-model only
-  when a tag writes a value unescaped with escaping left on.
+- **"A tag with `escape="false"` / `escapeHtml="false"` writes my HTML unescaped."**
+  That is the documented opt-out of §8.8, chosen in the application's own template —
+  `BY-DESIGN`. In-model only when a tag writes a value unescaped with escaping left on.
 - **"A tag writes its body as markup."** The body is the application's own template
   content, and body escaping is off by default; `escapeHtmlBody` and
   `struts.ui.escapeHtmlBody` turn it on (§8.8) — `BY-DESIGN`.
@@ -710,7 +710,7 @@ sections:
 | HTTP method annotations / `http-method` attribute / `httpMethod` interceptor | §8.9 |
 | Action mapping and `struts.action.excludePattern` use the container's servlet path | §8.10 |
 | Token / Token Session Interceptor (transaction tokens) | §8.11, §9 |
-| Tags escape what they render; `escape` is the documented opt-out; tag bodies are escaped only when `escapeHtmlBody` turns it on | §8.8, §9, §11a |
+| Tags escape what they render (`escape` / `escapeHtml` opt out); tag bodies are escaped only on opt-in (`escapeHtmlBody`, `struts.ui.escapeHtmlBody`) | §8.8, §9, §11a |
 | OGNL JSM sandbox (modern-JDK limitation) | §5a, §9 |
 | Generic DoS not accepted; non-linear-in-input philosophy | §3, §9 |
 | Unbounded reads/state are in scope even when linear | §3, §8.7, §11a |

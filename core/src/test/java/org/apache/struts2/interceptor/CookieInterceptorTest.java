@@ -25,6 +25,15 @@ import com.opensymphony.xwork2.ActionSupport;
 import com.opensymphony.xwork2.mock.MockActionInvocation;
 import com.opensymphony.xwork2.security.DefaultAcceptedPatternsChecker;
 import com.opensymphony.xwork2.security.DefaultExcludedPatternsChecker;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.LogEvent;
+import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.LoggerContext;
+import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Configuration;
+import org.apache.logging.log4j.core.config.Configurator;
+import org.apache.logging.log4j.core.config.Property;
 import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.StrutsInternalTestCase;
 import org.apache.struts2.interceptor.parameter.StrutsParameter;
@@ -33,7 +42,9 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import javax.servlet.http.Cookie;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.easymock.EasyMock.createMock;
 import static org.easymock.EasyMock.expect;
@@ -329,6 +340,122 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
         assertEquals(ActionContext.getContext().getValueStack().findValue("cookie3"), null);
 
         verify(invocation);
+    }
+
+    /**
+     * A cookie whose name fails the accepted pattern is logged by name only, never with its value, and the
+     * check covers every cookie of the request, not only the configured ones.
+     */
+    public void testRejectedCookieIsLoggedWithoutItsValue() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(
+            new Cookie("__Host-session", "SESSION-VALUE-9f3a"),
+            new Cookie("remember-me", "REMEMBER-VALUE-77c1"),
+            new Cookie("cookie1", "cookie1value")
+        );
+        ServletActionContext.setRequest(request);
+
+        MockActionWithCookieAware action = new MockActionWithCookieAware();
+        ActionContext.getContext().getValueStack().push(action);
+
+        ActionInvocation invocation = (ActionInvocation) createMock(ActionInvocation.class);
+        expect(invocation.getAction()).andReturn(action);
+        expect(invocation.invoke()).andReturn(Action.SUCCESS);
+        replay(invocation);
+
+        CookieInterceptor interceptor = new CookieInterceptor();
+        interceptor.setExcludedPatternsChecker(new DefaultExcludedPatternsChecker());
+        interceptor.setAcceptedPatternsChecker(new DefaultAcceptedPatternsChecker());
+        interceptor.setCookiesName("cookie1");
+
+        try (CapturedLog log = new CapturedLog(Level.WARN)) {
+            interceptor.intercept(invocation);
+
+            assertEquals(log.messages.toString(), 2, log.messages.size());
+            assertTrue(log.messages.toString(), log.messages.contains("Cookie name [__Host-session] was rejected!"));
+            assertTrue(log.messages.toString(), log.messages.contains("Cookie name [remember-me] was rejected!"));
+        }
+
+        assertEquals(Collections.singletonMap("cookie1", "cookie1value"), action.getCookiesMap());
+        assertEquals("cookie1value", action.getCookie1());
+        verify(invocation);
+    }
+
+    /**
+     * The DEBUG messages that echo an accepted cookie's name and value pass them through normalizeSpace.
+     */
+    public void testAcceptedCookieValueDoesNotInjectLineBreaksIntoDebugLog() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("cookie1", "a\r\n12:00:00 ERROR forged"));
+        ServletActionContext.setRequest(request);
+
+        MockActionWithCookieAware action = new MockActionWithCookieAware();
+        ActionContext.getContext().getValueStack().push(action);
+
+        ActionInvocation invocation = (ActionInvocation) createMock(ActionInvocation.class);
+        expect(invocation.getAction()).andReturn(action);
+        expect(invocation.invoke()).andReturn(Action.SUCCESS);
+        replay(invocation);
+
+        CookieInterceptor interceptor = new CookieInterceptor();
+        interceptor.setExcludedPatternsChecker(new DefaultExcludedPatternsChecker());
+        interceptor.setAcceptedPatternsChecker(new DefaultAcceptedPatternsChecker());
+        interceptor.setCookiesName("*");
+
+        try (CapturedLog log = new CapturedLog(Level.DEBUG)) {
+            interceptor.intercept(invocation);
+
+            boolean valueLogged = false;
+            for (String message : log.messages) {
+                assertFalse(message, message.contains("\n") || message.contains("\r"));
+                valueLogged |= message.contains("12:00:00 ERROR forged");
+            }
+            assertTrue(log.messages.toString(), valueLogged);
+        }
+
+        assertEquals("a\r\n12:00:00 ERROR forged", action.getCookie1());
+        verify(invocation);
+    }
+
+    /**
+     * Collects what {@link CookieInterceptor} logs at the given level and above while open, and puts the logger's
+     * configuration back on close.
+     */
+    private static class CapturedLog implements AutoCloseable {
+
+        final List<String> messages = new CopyOnWriteArrayList<>();
+        private final Logger logger = (Logger) LogManager.getLogger(CookieInterceptor.class);
+        private final LoggerContext context = (LoggerContext) LogManager.getContext(false);
+        private final Configuration configuration = context.getConfiguration();
+        private final boolean hadLoggerConfig = configuration.getLoggers().containsKey(logger.getName());
+        private final Level previousLevel = hadLoggerConfig ? configuration.getLoggers().get(logger.getName()).getLevel() : null;
+        private final AbstractAppender appender;
+
+        CapturedLog(final Level level) {
+            Configurator.setLevel(logger.getName(), level);
+            appender = new AbstractAppender("CookieInterceptorTest", null, null, false, Property.EMPTY_ARRAY) {
+                @Override
+                public void append(LogEvent event) {
+                    if (event.getLevel().isMoreSpecificThan(level)) {
+                        messages.add(event.getMessage().getFormattedMessage());
+                    }
+                }
+            };
+            appender.start();
+            logger.addAppender(appender);
+        }
+
+        @Override
+        public void close() {
+            logger.removeAppender(appender);
+            appender.stop();
+            if (hadLoggerConfig) {
+                Configurator.setLevel(logger.getName(), previousLevel);
+            } else {
+                configuration.removeLogger(logger.getName());
+                context.updateLoggers();
+            }
+        }
     }
 
     public void testCookiesWithClassPollution() throws Exception {

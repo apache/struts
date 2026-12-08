@@ -26,6 +26,7 @@ import java.util.Objects;
 public final class EscapeConfig {
 
     private final TagOrigin origin;
+    private final EscapeTarget target;
     private final boolean html;
     private final boolean javaScript;
     private final boolean xml;
@@ -33,6 +34,7 @@ public final class EscapeConfig {
 
     private EscapeConfig(Builder builder) {
         this.origin = builder.origin;
+        this.target = builder.target;
         this.html = builder.html;
         this.javaScript = builder.javaScript;
         this.xml = builder.xml;
@@ -45,6 +47,10 @@ public final class EscapeConfig {
 
     public TagOrigin origin() {
         return origin;
+    }
+
+    public EscapeTarget target() {
+        return target;
     }
 
     public boolean html() {
@@ -71,24 +77,25 @@ public final class EscapeConfig {
         if (!(o instanceof EscapeConfig that)) {
             return false;
         }
-        return origin == that.origin && html == that.html && javaScript == that.javaScript
+        return origin == that.origin && target == that.target && html == that.html && javaScript == that.javaScript
                 && xml == that.xml && csv == that.csv;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(origin, html, javaScript, xml, csv);
+        return Objects.hash(origin, target, html, javaScript, xml, csv);
     }
 
     @Override
     public String toString() {
-        return "EscapeConfig{origin=" + origin + ", html=" + html + ", javaScript=" + javaScript
+        return "EscapeConfig{origin=" + origin + ", target=" + target + ", html=" + html + ", javaScript=" + javaScript
                 + ", xml=" + xml + ", csv=" + csv + '}';
     }
 
     public static final class Builder {
 
         private final TagOrigin origin;
+        private EscapeTarget target = EscapeTarget.VALUE;
         private boolean html;
         private boolean javaScript;
         private boolean xml;
@@ -96,6 +103,11 @@ public final class EscapeConfig {
 
         private Builder(TagOrigin origin) {
             this.origin = Objects.requireNonNull(origin, "origin");
+        }
+
+        public Builder target(EscapeTarget target) {
+            this.target = Objects.requireNonNull(target, "target");
+            return this;
         }
 
         public Builder html(boolean html) {

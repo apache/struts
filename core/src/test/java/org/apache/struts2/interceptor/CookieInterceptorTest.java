@@ -37,10 +37,6 @@ import org.apache.struts2.ognl.ThreadAllowlist;
 import org.apache.struts2.test.LogCapture;
 import org.apache.struts2.util.ValueStack;
 import org.apache.logging.log4j.Level;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.core.LoggerContext;
-import org.apache.logging.log4j.core.config.Configuration;
-import org.apache.logging.log4j.core.config.Configurator;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.Collections;
@@ -484,7 +480,7 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
     }
 
     /**
-     * WW-5906: a cookie whose name fails the accepted pattern is logged by name only, never with its value, and the
+     * A cookie whose name fails the accepted pattern is logged by name only, never with its value, and the
      * check covers every cookie of the request, not only the configured ones.
      */
     public void testRejectedCookieIsLoggedWithoutItsValue() throws Exception {
@@ -529,7 +525,7 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
     }
 
     /**
-     * WW-5906: the DEBUG messages that echo an accepted cookie's name and value pass them through normalizeSpace,
+     * The DEBUG messages that echo an accepted cookie's name and value pass them through normalizeSpace,
      * as WW-5752 did for the other request-derived log messages.
      */
     public void testAcceptedCookieValueDoesNotInjectLineBreaksIntoDebugLog() throws Exception {
@@ -551,26 +547,13 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
         disableAuthorizationGate(interceptor);
         interceptor.setCookiesName("*");
 
-        String loggerName = LogManager.getLogger(CookieInterceptor.class).getName();
-        LoggerContext context = (LoggerContext) LogManager.getContext(false);
-        Configuration configuration = context.getConfiguration();
-        boolean hadLoggerConfig = configuration.getLoggers().containsKey(loggerName);
-        Level previousLevel = hadLoggerConfig ? configuration.getLoggers().get(loggerName).getLevel() : null;
-        Configurator.setLevel(loggerName, Level.DEBUG);
-        try (LogCapture logs = new LogCapture(CookieInterceptor.class)) {
+        try (LogCapture logs = new LogCapture(CookieInterceptor.class, Level.DEBUG)) {
             interceptor.intercept(invocation);
 
             assertFalse(logs.messages(Level.DEBUG).isEmpty());
             assertTrue(logs.messages().toString(), logs.messages().stream().anyMatch(m -> m.contains("12:00:00 ERROR forged")));
             for (String message : logs.messages()) {
                 assertFalse(message, message.contains("\n") || message.contains("\r"));
-            }
-        } finally {
-            if (hadLoggerConfig) {
-                Configurator.setLevel(loggerName, previousLevel);
-            } else {
-                configuration.removeLogger(loggerName);
-                context.updateLoggers();
             }
         }
 

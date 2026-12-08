@@ -22,7 +22,10 @@ import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.Logger;
+import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
+import org.apache.logging.log4j.core.config.Configuration;
+import org.apache.logging.log4j.core.config.Configurator;
 import org.apache.logging.log4j.core.config.Property;
 
 import java.util.List;
@@ -30,18 +33,30 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Collects what a class logs while open, as the formatted message followed by the exception, if any. Only levels
- * enabled by the test log configuration are seen.
+ * enabled by the test log configuration are seen, unless the capture is opened with a level of its own; that level
+ * applies to the class's logger until the capture is closed.
  */
 public class LogCapture implements AutoCloseable {
 
     private final Logger logger;
     private final AbstractAppender appender;
     private final List<Entry> entries = new CopyOnWriteArrayList<>();
+    private final Runnable restoreLevel;
 
     private record Entry(Level level, String message) {
     }
 
     public LogCapture(Class<?> source) {
+        this(source, () -> {
+        });
+    }
+
+    public LogCapture(Class<?> source, Level level) {
+        this(source, enable(level, LogManager.getLogger(source).getName()));
+    }
+
+    private LogCapture(Class<?> source, Runnable restoreLevel) {
+        this.restoreLevel = restoreLevel;
         logger = (Logger) LogManager.getLogger(source);
         appender = new AbstractAppender("LogCapture-" + System.nanoTime(), null, null, false, Property.EMPTY_ARRAY) {
             @Override
@@ -66,5 +81,21 @@ public class LogCapture implements AutoCloseable {
     public void close() {
         logger.removeAppender(appender);
         appender.stop();
+        restoreLevel.run();
+    }
+
+    private static Runnable enable(Level level, String loggerName) {
+        LoggerContext context = (LoggerContext) LogManager.getContext(false);
+        Configuration configuration = context.getConfiguration();
+        if (configuration.getLoggers().containsKey(loggerName)) {
+            Level previousLevel = configuration.getLoggers().get(loggerName).getLevel();
+            Configurator.setLevel(loggerName, level);
+            return () -> Configurator.setLevel(loggerName, previousLevel);
+        }
+        Configurator.setLevel(loggerName, level);
+        return () -> {
+            configuration.removeLogger(loggerName);
+            context.updateLoggers();
+        };
     }
 }

@@ -77,13 +77,12 @@ public class SubmitHandler extends AbstractTagHandler implements TagGenerator {
 
             String type = StringUtils.defaultString((String) params.get("type"), "input");
             if ("button".equals(type)) {
-                //button body
                 if (StringUtils.isNotEmpty(body))
-                    characters(body, false);
+                    characters(body, escapeHtmlBody);
                 else if (params.containsKey("label")) {
                     String label = (String) params.get("label");
                     if (StringUtils.isNotEmpty(label)) {
-                        characters(label, escapeHtmlBody);
+                        characters(label);
                     }
                 }
                 end("button");

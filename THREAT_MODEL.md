@@ -413,7 +413,10 @@ Struts' security work.)*
    generates, unless the tag's own documented attribute turns escaping off (`escape`,
    `escapeHtml`). A tag body is the application's own markup and is written as is, unless
    the application turns body escaping on with `escapeHtmlBody` or
-   `struts.ui.escapeHtmlBody`. URL-valued attributes are built by the URL renderer, which
+   `struts.ui.escapeHtmlBody`. So is a message the text tag reads from the application's
+   resource bundle; the values of param tags nested in the text tag are HTML-escaped only
+   when the application turns it on with `escapeHtmlParams` or
+   `struts.ui.escapeHtmlParams`. URL-valued attributes are built by the URL renderer, which
    URL-encodes and ampersand-escapes them instead. This is the framework encoding
    *its own output*: §9's "no output encoding for the application's own data" covers
    markup the application writes, not a value it hands to a tag. *Violation:* a tag
@@ -539,6 +542,11 @@ authoritative list; §14 Q12.)*
 - **"A tag writes its body as markup."** The body is the application's own template
   content, and body escaping is off by default; `escapeHtmlBody` and
   `struts.ui.escapeHtmlBody` turn it on (§8.8) — `BY-DESIGN`.
+- **"The text tag writes its message or a param as markup."** The message comes from the
+  application's own resource bundle, and param escaping is off by default;
+  `escapeHtmlParams` and `struts.ui.escapeHtmlParams` turn it on (§8.8) — `BY-DESIGN`.
+  The key the tag writes when no message matches comes from the template's `name`
+  attribute — `OUT-OF-MODEL: application-responsibility`.
 - **"Config Browser Plugin exposes internal configuration."** Dev-only diagnostic;
   exposing it in production is operator misconfiguration. `OUT-OF-MODEL: non-default-config`.
 - **"I can enumerate / pass arbitrary parameters."** Parameter binding is the point of
@@ -710,7 +718,7 @@ sections:
 | HTTP method annotations / `http-method` attribute / `httpMethod` interceptor | §8.9 |
 | Action mapping and `struts.action.excludePattern` use the container's servlet path | §8.10 |
 | Token / Token Session Interceptor (transaction tokens) | §8.11, §9 |
-| Tags escape what they render (`escape` / `escapeHtml` opt out); tag bodies are escaped only on opt-in (`escapeHtmlBody`, `struts.ui.escapeHtmlBody`) | §8.8, §9, §11a |
+| Tags escape what they render (`escape` / `escapeHtml` opt out); tag bodies are escaped only on opt-in (`escapeHtmlBody`, `struts.ui.escapeHtmlBody`); text tag messages are application markup and text tag params are escaped only on opt-in (`escapeHtmlParams`, `struts.ui.escapeHtmlParams`) | §8.8, §9, §11a |
 | OGNL JSM sandbox (modern-JDK limitation) | §5a, §9 |
 | Generic DoS not accepted; non-linear-in-input philosophy | §3, §9 |
 | Unbounded reads/state are in scope even when linear | §3, §8.7, §11a |

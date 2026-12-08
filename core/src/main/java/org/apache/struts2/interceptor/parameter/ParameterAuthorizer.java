@@ -51,6 +51,25 @@ public interface ParameterAuthorizer {
     boolean isAuthorized(String parameterName, Object target, Object action);
 
     /**
+     * Same as {@link #isAuthorized(String, Object, Object)}, for a name that OGNL evaluates when it is bound, with its
+     * root property and depth taken from the parsed expression ({@link ParameterPath#parse}). The OGNL binding channels
+     * ({@code ParametersInterceptor}, {@code CookieInterceptor}) call this method; channels that bind values from a
+     * request body describe the target with a path that is not an OGNL expression and keep calling
+     * {@link #isAuthorized(String, Object, Object)}.
+     * <p>The default implementation delegates to {@link #isAuthorized(String, Object, Object)} with the original name,
+     * so existing implementations keep their behaviour.</p>
+     *
+     * @param path   the parsed parameter name, or {@code null} if it did not parse to a path (always rejected)
+     * @param target the object receiving the parameter value
+     * @param action the action instance
+     * @return {@code true} if the parameter is authorized for injection, {@code false} otherwise
+     * @since 8.0.0
+     */
+    default boolean isPathAuthorized(ParameterPath path, Object target, Object action) {
+        return path != null && isAuthorized(path.getName(), target, action);
+    }
+
+    /**
      * Resolves the target object whose annotations should be checked for authorization.
      * For {@link org.apache.struts2.ModelDriven} actions, the default implementation returns the action itself;
      * the production implementation ({@link StrutsParameterAuthorizer}) overrides this to return the model from

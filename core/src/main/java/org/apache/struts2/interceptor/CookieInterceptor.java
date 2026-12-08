@@ -28,6 +28,8 @@ import org.apache.struts2.action.CookiesAware;
 import org.apache.struts2.inject.Inject;
 import org.apache.struts2.interceptor.parameter.ParameterAllowlister;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizer;
+import org.apache.struts2.interceptor.parameter.ParameterPath;
+import org.apache.struts2.ognl.OgnlUtil;
 import org.apache.struts2.security.AcceptedPatternsChecker;
 import org.apache.struts2.security.ExcludedPatternsChecker;
 import org.apache.struts2.util.TextParseUtil;
@@ -201,6 +203,7 @@ public class CookieInterceptor extends AbstractInterceptor {
     private AcceptedPatternsChecker acceptedPatternsChecker;
     private transient ParameterAuthorizer parameterAuthorizer;
     private transient ParameterAllowlister parameterAllowlister;
+    private transient OgnlUtil ognlUtil;
 
     @Inject
     public void setExcludedPatternsChecker(ExcludedPatternsChecker excludedPatternsChecker) {
@@ -216,6 +219,18 @@ public class CookieInterceptor extends AbstractInterceptor {
     @Inject
     public void setParameterAuthorizer(ParameterAuthorizer parameterAuthorizer) {
         this.parameterAuthorizer = parameterAuthorizer;
+    }
+
+    /**
+     * Used to parse cookie names, which OGNL evaluates when the value is bound, so that authorization judges the parsed
+     * path. Without it the root property and depth are derived from the text of the name.
+     *
+     * @param ognlUtil the OGNL utility
+     * @since 8.0.0
+     */
+    @Inject
+    public void setOgnlUtil(OgnlUtil ognlUtil) {
+        this.ognlUtil = ognlUtil;
     }
 
     @Inject
@@ -359,14 +374,15 @@ public class CookieInterceptor extends AbstractInterceptor {
     @SuppressWarnings("deprecation") // intentional: delegating to the deprecated 4-arg form is the contract that lets existing subclass overrides participate
     protected void populateCookieValueIntoStack(String cookieName, String cookieValue, Map<String, String> cookiesMap, ValueStack stack, Object action) {
         Object target = parameterAuthorizer.resolveTarget(action);
-        if (!parameterAuthorizer.isAuthorized(cookieName, target, action)) {
+        ParameterPath path = ParameterPath.parse(cookieName, ognlUtil);
+        if (!parameterAuthorizer.isPathAuthorized(path, target, action)) {
             if (LOG.isDebugEnabled()) {
                 LOG.debug("Cookie [{}] rejected by @StrutsParameter authorization on target [{}]",
                         normalizeSpace(cookieName), target.getClass().getSimpleName());
             }
             return;
         }
-        parameterAllowlister.primeAllowlistForPath(cookieName, target, action);
+        parameterAllowlister.primeAllowlistForParsedPath(path, target, action);
         populateCookieValueIntoStack(cookieName, cookieValue, cookiesMap, stack);
     }
 

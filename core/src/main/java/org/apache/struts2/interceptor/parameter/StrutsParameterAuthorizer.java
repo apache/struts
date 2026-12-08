@@ -120,15 +120,28 @@ public class StrutsParameterAuthorizer implements ParameterAuthorizer {
         if (parameterName == null || parameterName.isEmpty()) {
             return false;
         }
+        return isAuthorized(parameterName, ParameterPath.fromText(parameterName), target, action);
+    }
 
+    @Override
+    public boolean isPathAuthorized(ParameterPath path, Object target, Object action) {
+        if (path == null) {
+            if (!requireAnnotations) {
+                return true;
+            }
+            LOG.debug("Parameter does not parse to a path of named properties, constant subscripts and method calls; rejecting");
+            return false;
+        }
+        return isAuthorized(path.getName(), path, target, action);
+    }
+
+    private boolean isAuthorized(String parameterName, ParameterPath path, Object target, Object action) {
         if (!requireAnnotations) {
             return true;
         }
 
-        // Root property and depth come from the expression OGNL will evaluate, not from the text of the name
-        ParameterPath path = ParameterPath.of(parameterName, ognlUtil);
         if (path == null) {
-            LOG.debug("Parameter [{}] does not start with a named property, so it names no root property to authorize; rejecting",
+            LOG.debug("Parameter [{}] begins with a nesting character, so it names no root property to authorize; rejecting",
                     parameterName);
             return false;
         }
@@ -159,7 +172,7 @@ public class StrutsParameterAuthorizer implements ParameterAuthorizer {
      * if it does not parse to a path that starts with a named property.
      */
     private long parameterDepth(String parameterName) {
-        ParameterPath path = ParameterPath.of(parameterName, ognlUtil);
+        ParameterPath path = ParameterPath.parse(parameterName, ognlUtil);
         return path == null ? Long.MAX_VALUE : path.getDepth();
     }
 

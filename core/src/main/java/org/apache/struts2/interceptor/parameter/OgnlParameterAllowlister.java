@@ -82,8 +82,21 @@ public class OgnlParameterAllowlister implements ParameterAllowlister {
         if (parameterName == null || parameterName.isEmpty() || target == null) {
             return;
         }
-        // Root property and depth come from the expression OGNL will evaluate, not from the text of the name
-        ParameterPath path = ParameterPath.of(parameterName, ognlUtil);
+        primeAllowlist(ParameterPath.fromText(parameterName), target);
+    }
+
+    @Override
+    public void primeAllowlistForParsedPath(ParameterPath path, Object target, Object action) {
+        if (target == null) {
+            return;
+        }
+        primeAllowlist(path, target);
+        if (action != null && target != action) {
+            primeAllowlist(path, action);
+        }
+    }
+
+    private void primeAllowlist(ParameterPath path, Object target) {
         if (path == null || path.getDepth() == 0) {
             return;
         }
@@ -100,7 +113,7 @@ public class OgnlParameterAllowlister implements ParameterAllowlister {
         // No @StrutsParameter on the root property of this object - e.g. a ModelDriven model with no per-property
         // annotations. Whether OGNL can still walk the path depends on the other objects primed for it.
         LOG.debug("Parameter [{}] has no @StrutsParameter on root property [{}] of [{}]; nothing allowlisted from it",
-                parameterName, normalisedRootProperty, ultimateClass(target).getSimpleName());
+                path.getName(), normalisedRootProperty, ultimateClass(target).getSimpleName());
     }
 
     private boolean allowlistViaPropertyDescriptor(Object target, String rootProperty, long paramDepth) {

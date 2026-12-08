@@ -33,12 +33,20 @@ import static org.apache.struts2.security.DefaultAcceptedPatternsChecker.NESTING
 import static org.apache.struts2.security.DefaultAcceptedPatternsChecker.NESTING_CHARS_STR;
 
 /**
- * The root property and nesting depth of a parameter name, as OGNL parses it.
+ * A parameter name with its root property and nesting depth.
  * <p>
- * Both are read from the expression tree that OGNL evaluates when the parameter is bound, rather than from the text
- * of the name, so authorization and allowlist priming judge exactly the path that will be walked:
+ * There are two ways to obtain one, depending on how the value will be bound:
+ * <ul>
+ *   <li>{@link #parse(String, OgnlUtil)} for names that OGNL evaluates when binding ({@code ParametersInterceptor},
+ *   {@code CookieInterceptor}). The root property and depth are read from the expression tree, so authorization judges
+ *   exactly the path OGNL walks.</li>
+ *   <li>{@link #fromText(String)} for paths that are only a description of where a value goes and are never evaluated by
+ *   OGNL, such as the paths the JSON and REST plugins build from request body property names ({@code address.new},
+ *   {@code settings.my-key}). The root property is the text before the first nesting character and the depth is the
+ *   number of nesting characters, as before 8.0.0.</li>
+ * </ul>
  * <table>
- *   <caption>Examples</caption>
+ *   <caption>Examples ({@link #parse(String, OgnlUtil)})</caption>
  *   <tr><th>Name</th><th>Root property</th><th>Depth</th></tr>
  *   <tr><td>{@code name}</td><td>{@code name}</td><td>0</td></tr>
  *   <tr><td>{@code user.address.city}</td><td>{@code user}</td><td>2</td></tr>
@@ -47,45 +55,61 @@ import static org.apache.struts2.security.DefaultAcceptedPatternsChecker.NESTING
  *   <tr><td>{@code map['a.b']}</td><td>{@code map}</td><td>1</td></tr>
  *   <tr><td>{@code users(1)}</td><td>{@code users}</td><td>1</td></tr>
  * </table>
- * A method call such as {@code users(1)} counts as one level, as its {@code (} did in the text-based derivation.
+ * A method call such as {@code users(1)} or {@code a.b(1)} counts one level for its {@code (}, as in the text-based
+ * derivation, so for names without quoted nesting characters both derivations give the same depth.
  *
- * @since 7.6.0
+ * @since 8.0.0
  */
-final class ParameterPath {
+public final class ParameterPath {
 
     private static final Logger LOG = LogManager.getLogger(ParameterPath.class);
 
+    private final String name;
     private final String rootProperty;
     private final long depth;
 
-    private ParameterPath(String rootProperty, long depth) {
+    private ParameterPath(String name, String rootProperty, long depth) {
+        this.name = name;
         this.rootProperty = rootProperty;
         this.depth = depth;
     }
 
     /**
+     * @return the parameter name this path was derived from
+     */
+    public String getName() {
+        return name;
+    }
+
+    /**
      * @return the name of the first property (or method) of the path, never empty
      */
-    String getRootProperty() {
+    public String getRootProperty() {
         return rootProperty;
     }
 
     /**
      * @return the number of nesting levels below the root property
      */
-    long getDepth() {
+    public long getDepth() {
         return depth;
     }
 
     /**
-     * Derives the root property and depth of a parameter name from its parsed OGNL expression.
+     * Derives the root property and depth of a parameter name from its parsed OGNL expression. Use it only for names
+     * that OGNL evaluates when the value is bound.
+     * <p>
+     * Every step of the path must have the shape {@code StrutsParameterNodeGuard} admits when binding: a property or a
+     * method with a single constant child. A step that contains a further path, such as {@code settings[a.b.c]},
+     * {@code settings.{a.b.c}} or {@code settings.a(b.c.d)}, makes the name unusable as a path, as does any other node.
      *
      * @param parameterName the parameter name
-     * @param ognlUtil      used to parse the name through the expression cache; if {@code null}, the root property
-     *                      and depth are derived from the text of the name, as before 7.6.0
-     * @return the path, or {@code null} if the name does not parse, or does not start with a named property or method
+     * @param ognlUtil      used to parse the name through the expression cache; if {@code null}, the path is derived
+     *                      from the text of the name, see {@link #fromText(String)}
+     * @return the path, or {@code null} if the name does not parse, or does not consist only of named properties,
+     * constant subscripts and single-argument method calls
      */
-    static ParameterPath of(String parameterName, OgnlUtil ognlUtil) {
+    public static ParameterPath parse(String parameterName, OgnlUtil ognlUtil) {
         if (parameterName == null || parameterName.isEmpty()) {
             return null;
         }
@@ -99,42 +123,86 @@ final class ParameterPath {
             LOG.debug("Parameter [{}] cannot be parsed as an OGNL expression", parameterName, e);
             return null;
         }
-        return tree instanceof Node node ? fromTree(node) : null;
+        return tree instanceof Node node ? fromTree(parameterName, node) : null;
     }
 
-    static ParameterPath fromTree(Node tree) {
-        Node first = tree;
-        long levelsAfterFirst = 0;
-        if (tree instanceof ASTChain) {
-            if (tree.jjtGetNumChildren() == 0) {
+    /**
+     * Derives the root property and depth of a path from its text: the root property is the text before the first
+     * nesting character ({@code .}, {@code [}, {@code (}) and the depth is the number of nesting characters. Use it for
+     * paths that are not evaluated by OGNL.
+     *
+     * @param path the path
+     * @return the path, or {@code null} if it is empty or starts with a nesting character
+     */
+    public static ParameterPath fromText(String path) {
+        if (path == null || path.isEmpty()) {
+            return null;
+        }
+        long depth = path.codePoints().mapToObj(c -> (char) c).filter(NESTING_CHARS::contains).count();
+        int nestingIndex = indexOfAny(path, NESTING_CHARS_STR);
+        String rootProperty = nestingIndex == -1 ? path : path.substring(0, nestingIndex);
+        return rootProperty.isEmpty() ? null : new ParameterPath(path, rootProperty, depth);
+    }
+
+    static ParameterPath fromTree(String name, Node tree) {
+        if (!(tree instanceof ASTChain)) {
+            return root(name, tree, 0);
+        }
+        int steps = tree.jjtGetNumChildren();
+        if (steps == 0) {
+            return null;
+        }
+        long methodSteps = 0;
+        for (int i = 1; i < steps; i++) {
+            Node step = tree.jjtGetChild(i);
+            if (!isSimpleStep(step)) {
                 return null;
             }
-            first = tree.jjtGetChild(0);
-            levelsAfterFirst = tree.jjtGetNumChildren() - 1L;
+            if (step instanceof ASTMethod) {
+                methodSteps++;
+            }
         }
+        // A method call counts one level more than its position, as its '(' did in the text-based derivation
+        return root(name, tree.jjtGetChild(0), steps - 1L + methodSteps);
+    }
 
-        if (first instanceof ASTMethod method) {
+    private static ParameterPath root(String name, Node first, long levelsAfterFirst) {
+        if (first instanceof ASTMethod method && hasAtMostOneConstantChild(method)) {
             String methodName = method.getMethodName();
-            return methodName == null || methodName.isEmpty() ? null : new ParameterPath(methodName, levelsAfterFirst + 1);
+            return methodName == null || methodName.isEmpty() ? null : new ParameterPath(name, methodName, levelsAfterFirst + 1);
         }
-        if (first instanceof ASTProperty property && !property.isIndexedAccess()
-                && property.jjtGetNumChildren() == 1 && property.jjtGetChild(0) instanceof ASTConst constant
-                && constant.getValue() instanceof String name && !name.isEmpty()) {
-            return new ParameterPath(name, levelsAfterFirst);
+        if (first instanceof ASTProperty property && !property.isIndexedAccess() && hasSingleConstantChild(property)
+                && ((ASTConst) property.jjtGetChild(0)).getValue() instanceof String rootName && !rootName.isEmpty()) {
+            return new ParameterPath(name, rootName, levelsAfterFirst);
         }
-        // e.g. an expression that starts with an index ("[0].name"), a constant or any other node
+        // e.g. an expression that starts with an index ("[0].name"), a constant, a projection or an evaluation
         return null;
     }
 
-    private static ParameterPath fromText(String parameterName) {
-        long depth = parameterName.codePoints().mapToObj(c -> (char) c).filter(NESTING_CHARS::contains).count();
-        int nestingIndex = indexOfAny(parameterName, NESTING_CHARS_STR);
-        String rootProperty = nestingIndex == -1 ? parameterName : parameterName.substring(0, nestingIndex);
-        return rootProperty.isEmpty() ? null : new ParameterPath(rootProperty, depth);
+    /**
+     * A step after the root: a property ({@code .name}) or subscript ({@code [0]}, {@code ['key']}) with a single
+     * constant child, or a method call with at most one constant argument.
+     */
+    private static boolean isSimpleStep(Node step) {
+        if (step instanceof ASTProperty property) {
+            return hasSingleConstantChild(property);
+        }
+        if (step instanceof ASTMethod method) {
+            return hasAtMostOneConstantChild(method);
+        }
+        return false;
+    }
+
+    private static boolean hasSingleConstantChild(Node node) {
+        return node.jjtGetNumChildren() == 1 && node.jjtGetChild(0) instanceof ASTConst;
+    }
+
+    private static boolean hasAtMostOneConstantChild(Node node) {
+        return node.jjtGetNumChildren() == 0 || hasSingleConstantChild(node);
     }
 
     @Override
     public String toString() {
-        return rootProperty + " (depth " + depth + ")";
+        return name + " (root " + rootProperty + ", depth " + depth + ")";
     }
 }

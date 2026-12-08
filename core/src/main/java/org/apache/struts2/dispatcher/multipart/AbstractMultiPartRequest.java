@@ -339,6 +339,10 @@ public abstract class AbstractMultiPartRequest implements MultiPartRequest {
         return maxStringLength != null && maxStringLength >= 0 ? maxStringLength : Long.MAX_VALUE;
     }
 
+    /**
+     * @deprecated since 7.6.0, use {@link #exceedsMaxStringLength(String, long)} with the field length
+     */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     protected boolean exceedsMaxStringLength(String fieldName, String fieldValue) {
         return exceedsMaxStringLength(fieldName, fieldValue.length());
     }

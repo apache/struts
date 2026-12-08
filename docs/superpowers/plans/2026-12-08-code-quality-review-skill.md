@@ -40,7 +40,7 @@
 **Interfaces:**
 - Produces: rule headings `### <Rule name>` each with the five bold fields `**Rule:**`, `**Why:**`, `**In this PR:**`, `**Follow-up:**`, `**Example:**`; a `## General principles` section; a final `## Follow-up tickets` section. Task 3's skill reads these section names.
 
-- [ ] **Step 1: Read sources.** The memory files listed in the spec's seed table (under `~/.claude/projects/-Users-lukaszlenart-Projects-Apache-struts/memory/`), `~/.claude/code_comments.md`, `CLAUDE.md` Testing, `feedback-jira-tickets-always-set-component.md` (Component vocabulary only).
+- [ ] **Step 1: Read sources.** The maintainer's local notes listed in the spec's seed table, the maintainer's comment guideline, `CLAUDE.md` Testing, `feedback-jira-tickets-always-set-component.md` (Component vocabulary only).
 
 - [ ] **Step 2: Write `GOOD_PRACTICES.md`.** ASF license header comment matching `SECURITY.md`'s; short intro (who it's for, that it complements `CLAUDE.md`/`AGENTS.md`, that security goes through `SECURITY.md`); one rule per spec seed-table row, in contributor voice (no "Łukasz", no incident names from private memory — state the cost generically); `## General principles` (SOLID/DRY/small methods as *what to look for in a diff*, ≤ 15 lines); `## Follow-up tickets` with: tracker URL `https://issues.apache.org/jira/projects/WW`, title form `WW-XXXX <Description>` for PRs, issue type (Improvement / Task), Component vocabulary (`Core`, `Core <Area>` e.g. `Core Interceptors`, `Core Tags`, `Plugin - <Name>`, `Documentation`), fix version left blank. The JUnit rule's **Follow-up** must say migrate to JUnit 4 and drop `XWorkTestCase` inheritance carrying its setup over.
 

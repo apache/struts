@@ -46,7 +46,10 @@ The output is a report. You do not edit code, post comments, or file tickets.
    - **Made stale by the change.** Documentation, attribute metadata, defaults or sibling classes
      outside the diff that the change makes wrong or inconsistent. Each is a finding.
 5. **Bucket each finding** by this test, in order:
-   - Touches a file the diff does not change → **Follow-up**.
+   - A rule in `GOOD_PRACTICES.md` names this change under **In this PR:** (for example a rename
+     together with its reference updates) → **Fix in this PR**, even where it reaches other files.
+   - Touches a file the diff does not change, or a method or class outside the touched scope from
+     step 3 → **Follow-up**.
    - Changes public or protected API beyond what the PR already changes → **Follow-up**.
    - Changes behaviour beyond the PR's purpose, or is a redesign → **Follow-up**.
    - A rule in `GOOD_PRACTICES.md` names it under **Follow-up:** → **Follow-up**.
@@ -96,9 +99,10 @@ block: no `### Ticket drafts` heading at all.
 
 ## Reply
 
-Your whole reply is the report. The only thing after it is one line, present only when step 6
-removed a finding: `Security tripwire: one finding was withheld from this report — follow
-SECURITY.md before opening the PR.`
+Your whole reply is the report. When step 6 removed a finding, one line comes first, above the
+report header, so that copying the report never copies it:
+`Security tripwire (not for posting): one finding was withheld from this report — follow
+SECURITY.md and do not discuss it on the pull request.`
 
 ## General principles
 

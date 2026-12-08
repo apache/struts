@@ -7,7 +7,7 @@ Date: 2026-12-08 · Status: draft for approval · Ticket: none (`.claude/` + doc
 Two problems, one tool:
 
 1. **Outside contributors cannot see the project's conventions.** They live in the maintainer's
-   private Claude memory (~20 `feedback-*.md` files) and in his head. Contributor PRs, and the
+   private notes and review habits. Contributor PRs, and the
    agents that write them, repeat the same mistakes; 11 of the last 15 merged PRs carried no
    written review, so the conventions are enforced by the maintainer silently fixing things.
 2. **Every change should leave the code better, not only fix the problem** (boy-scout rule). The

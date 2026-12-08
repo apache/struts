@@ -32,7 +32,7 @@ Security concerns are not code-quality findings: follow [`SECURITY.md`](SECURITY
 **Rule:** A test added to an existing class uses that class's style; a new test class uses JUnit 4, and JUnit 3 classes move to JUnit 4 through follow-up tickets. Never add JUnit 5 (Jupiter).
 **Why:** Classes extending `XWorkTestCase` are JUnit 3: they run only `public void testXxx()` methods, and an `@Test`-annotated method in one of them silently never runs while the suite stays green. See the Testing section of [`CLAUDE.md`](CLAUDE.md).
 **In this PR:** In a JUnit 3 class, name the method `testXxx()` with no annotations; in a JUnit 4 class, use `@Test`. A brand-new test class is JUnit 4.
-**Follow-up:** Migrate a touched JUnit 3 class to JUnit 4: drop the `XWorkTestCase` inheritance and carry its setup over (container, configuration manager). This is a real piece of work, so it gets its own ticket rather than riding along in an unrelated PR.
+**Follow-up:** Migrate a touched JUnit 3 class to JUnit 4 by switching it to the JUnit 4 base class: `XWorkJUnit4TestCase` for an `XWorkTestCase` subclass, `StrutsJUnit4InternalTestCase` for a `StrutsInternalTestCase` subclass. Where the class inherits a JUnit 3 test harness with no JUnit 4 counterpart (for example `AbstractUITagTest`), the follow-up is migrating that harness, as a ticket of its own. Either way it gets its own ticket rather than riding along in an unrelated PR.
 **Example:**
 ```java
 // In a class that extends XWorkTestCase
@@ -127,7 +127,7 @@ public class StrutsTagEscaper implements TagEscaper {
 ### Never create XWork-named things; migrate what you touch
 **Rule:** New files, classes and keys say `struts`, never `xwork`. When a change edits something XWork-named that is internal or test-only, rename it in the same PR.
 **Why:** XWork was folded into Struts; the leftover names are the last visible seam, and every new one grows it. Neighbouring files often still say `xwork-*`, so copying a sibling is the usual trap.
-**In this PR:** Name new test fixtures `struts-<topic>.xml`, starting from an existing `struts-*.xml`. `git mv` internal or test-only XWork names you touch and update references.
+**In this PR:** Name new test fixtures `struts-<topic>.xml`, starting from an existing `struts-*.xml`. `git mv` internal or test-only XWork names you touch and update their references, even where the references are in other files.
 **Follow-up:** Renaming public API (`XWorkTestCase`, `XWorkConverter`, validator DTD public ids, bean names in `struts-beans.xml`) needs its own ticket: one class or method gets a deprecated alias for a minor line; a family of interfaces, generics or enums waits for the next major version instead of shims.
 **Example:** `xwork-test-interceptor-params.xml` → `struts-interceptor-params.xml`.
 
@@ -166,9 +166,9 @@ Apply these to code the PR touches. A principle violated in code the PR doesn't 
 
 Follow-ups are filed in Jira: <https://issues.apache.org/jira/projects/WW>. A draft carries:
 
-- **Summary:** imperative, specific (`Migrate SubmitTest to JUnit 4`).
+- **Summary:** imperative, specific (`Migrate ActionSupportTest to JUnit 4`).
 - **Type:** Improvement for a code change, Task for cleanup or a removal ticket.
-- **Component:** the area of the code, using the existing names: `Core`, `Core <Area>` (e.g. `Core Interceptors`, `Core Tags`), `Plugin - <Name>` (e.g. `Plugin - REST`), `Documentation`.
+- **Component:** one of the existing names, never a new one: `Core`, `Core Tags`, `Core Interceptors`, `XML Validators`, `Plugin - <Name>` (e.g. `Plugin - REST`, `Plugin - JSON`, `Plugin - Convention`, `Plugin - Tiles`), `Build Management`, `Maven Archetypes`, `Unit Tests`, `Documentation`. Test-only changes such as a JUnit migration use `Unit Tests`; conversion and other core work without its own name uses `Core`.
 - **Fix version:** left blank; the maintainers set it.
 - **Description:** what to change, which files, why it is worth doing, and the PR it came out of.
 

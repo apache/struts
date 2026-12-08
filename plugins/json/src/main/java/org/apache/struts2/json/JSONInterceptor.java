@@ -367,11 +367,11 @@ public class JSONInterceptor extends AbstractInterceptor {
             return true;
         }
         if (isValueExcluded(stringValue)) {
-            LOG.warn("JSON body value [{}] for parameter [{}] matches an excluded value pattern; rejected", normalizeSpace(stringValue), normalizeSpace(fullPath));
+            LOG.warn("JSON body value for parameter [{}] matches an excluded value pattern; rejected", normalizeSpace(fullPath));
             return false;
         }
         if (!isValueAccepted(stringValue)) {
-            LOG.warn("JSON body value [{}] for parameter [{}] does not match any accepted value pattern; rejected", normalizeSpace(stringValue), normalizeSpace(fullPath));
+            LOG.warn("JSON body value for parameter [{}] does not match any accepted value pattern; rejected", normalizeSpace(fullPath));
             return false;
         }
         return true;

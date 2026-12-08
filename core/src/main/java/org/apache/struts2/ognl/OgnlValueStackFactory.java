@@ -34,6 +34,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsConstants;
 
+import java.util.HashSet;
 import java.util.Set;
 
 /**
@@ -68,6 +69,32 @@ public class OgnlValueStackFactory implements ValueStackFactory {
     @Inject("system")
     protected void setTextProvider(TextProvider textProvider) {
         this.textProvider = textProvider;
+        allowlistTextProvider();
+    }
+
+    /**
+     * Every value stack created with {@link #createValueStack()} has the {@code system} text provider at the bottom
+     * of its root, so an OGNL {@code getText} call that nothing higher on the stack answers falls through to it.
+     * The framework puts that object there itself, so its class is added to the container's
+     * {@link ProviderAllowlist}; otherwise {@code struts.allowlist.enable=true} (the shipped default) rejects the call.
+     * Only the text provider's own class and its superclasses below {@link Object} are added: the methods OGNL calls on
+     * it are declared there. Runs from both setters, because the container does not guarantee the order in which it
+     * calls them.
+     *
+     * @since 7.6.0
+     */
+    private void allowlistTextProvider() {
+        if (container == null || textProvider == null) {
+            return;
+        }
+        ProviderAllowlist providerAllowlist = container.getInstance(ProviderAllowlist.class);
+        if (providerAllowlist != null) {
+            Set<Class<?>> classes = new HashSet<>();
+            for (Class<?> clazz = textProvider.getClass(); clazz != null && clazz != Object.class; clazz = clazz.getSuperclass()) {
+                classes.add(clazz);
+            }
+            providerAllowlist.registerAllowlist(this, classes);
+        }
     }
 
     @Override
@@ -104,6 +131,7 @@ public class OgnlValueStackFactory implements ValueStackFactory {
         registerPropertyAccessors();
         registerNullHandlers();
         registerAdditionalMethodAccessors();
+        allowlistTextProvider();
     }
 
     /**

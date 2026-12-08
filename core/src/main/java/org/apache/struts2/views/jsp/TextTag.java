@@ -39,6 +39,7 @@ public class TextTag extends ContextBeanTag {
     private boolean escapeJavaScript = false;
     private boolean escapeXml = false;
     private boolean escapeCsv = false;
+    protected Boolean escapeHtmlParams;
 
     @Override
     public Component getBean(ValueStack stack, HttpServletRequest req, HttpServletResponse res) {
@@ -55,6 +56,9 @@ public class TextTag extends ContextBeanTag {
         text.setEscapeJavaScript(escapeJavaScript);
         text.setEscapeXml(escapeXml);
         text.setEscapeCsv(escapeCsv);
+        if (escapeHtmlParams != null) {
+            text.setEscapeHtmlParams(escapeHtmlParams);
+        }
     }
 
     public void setName(String name) {
@@ -78,6 +82,13 @@ public class TextTag extends ContextBeanTag {
     }
 
     /**
+     * @since 7.6.0
+     */
+    public void setEscapeHtmlParams(boolean escapeHtmlParams) {
+        this.escapeHtmlParams = escapeHtmlParams;
+    }
+
+    /**
      * Must declare the setter at the descendant Tag class level in order for the tag handler to locate the method.
      */
     @Override
@@ -96,6 +107,7 @@ public class TextTag extends ContextBeanTag {
         this.escapeJavaScript = false;
         this.escapeXml = false;
         this.escapeCsv = false;
+        this.escapeHtmlParams = null;
      }
 
 }

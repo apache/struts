@@ -24,14 +24,17 @@ import com.opensymphony.xwork2.XWorkTestCase;
 import com.opensymphony.xwork2.mock.MockActionInvocation;
 
 import java.io.Reader;
+import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.Writer;
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class JuneauXmlHandlerTest extends XWorkTestCase {
 
@@ -103,4 +106,31 @@ public class JuneauXmlHandlerTest extends XWorkTestCase {
                 .containsExactly("Adam", "Ewa");
     }
 
+    public void testXmlToObjectRejectsBigDecimalOverMaxIntegerDigits() {
+        for (String amount : new String[]{"1E100000", "-1E100000"}) {
+            assertThatThrownBy(() -> handler.toObject(ai, new StringReader(amountXml(amount)), new AmountBean()))
+                    .isInstanceOf(IOException.class)
+                    .hasStackTraceContaining("Number has too many integer digits");
+        }
+    }
+
+    public void testXmlToObjectRejectsBigDecimalOverMaxFractionDigits() {
+        for (String amount : new String[]{"1E-100000", "-1E-100000"}) {
+            assertThatThrownBy(() -> handler.toObject(ai, new StringReader(amountXml(amount)), new AmountBean()))
+                    .isInstanceOf(IOException.class)
+                    .hasStackTraceContaining("Number has too many fraction digits");
+        }
+    }
+
+    public void testXmlToObjectAcceptsBigDecimalWithinBound() throws Exception {
+        AmountBean bean = new AmountBean();
+
+        handler.toObject(ai, new StringReader(amountXml("12.50")), bean);
+
+        assertThat(bean.getAmount()).isEqualTo(new BigDecimal("12.50"));
+    }
+
+    private static String amountXml(String amount) {
+        return "<object><amount>" + amount + "</amount></object>";
+    }
 }

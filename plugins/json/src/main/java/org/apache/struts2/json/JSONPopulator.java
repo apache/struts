@@ -21,6 +21,7 @@ package org.apache.struts2.json;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.json.annotations.JSON;
+import org.apache.struts2.util.BigDecimalBounds;
 
 import java.beans.BeanInfo;
 import java.beans.IntrospectionException;
@@ -129,7 +130,14 @@ public class JSONPopulator {
             this.populateObject(convertedValue, (Map) value);
             return convertedValue;
         } else if (BigDecimal.class.equals(clazz)) {
-            return new BigDecimal(value.toString());
+            BigDecimal decimal = new BigDecimal(value.toString());
+            if (BigDecimalBounds.exceedsMaxIntegerDigits(decimal)) {
+                throw new JSONException(BigDecimalBounds.tooManyIntegerDigitsMessage(decimal));
+            }
+            if (BigDecimalBounds.exceedsMaxFractionDigits(decimal)) {
+                throw new JSONException(BigDecimalBounds.tooManyFractionDigitsMessage(decimal));
+            }
+            return decimal;
         } else if (BigInteger.class.equals(clazz)) {
             return new BigInteger(value.toString());
         } else

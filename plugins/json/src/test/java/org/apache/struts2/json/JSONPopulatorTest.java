@@ -32,11 +32,13 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.TimeZone;
 
 import junit.framework.TestCase;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.struts2.junit.util.TestUtils;
 
 public class JSONPopulatorTest extends TestCase {
@@ -309,6 +311,46 @@ public class JSONPopulatorTest extends TestCase {
             fail("Should have thrown JSONException");
         } catch (JSONException e) {
             // expected
+        }
+    }
+
+    public void testBigDecimalOverMaxIntegerDigitsIsRejected() throws Exception {
+        assertPopulateFails("1E100000", "Number has too many integer digits: 100001, the maximum is 340");
+    }
+
+    public void testBigDecimalOverMaxFractionDigitsIsRejected() throws Exception {
+        assertPopulateFails("1E-100000", "Number has too many fraction digits: 100000, the maximum is 340");
+    }
+
+    public void testBigDecimalWithMaxIntegerDigitsIsAccepted() throws Exception {
+        String digits = "1" + StringUtils.repeat('0', 339);
+
+        assertEquals(new BigDecimal(digits), populateBigDecimal(digits));
+    }
+
+    public void testBigDecimalWithMaxFractionDigitsIsAccepted() throws Exception {
+        String digits = "0." + StringUtils.repeat('0', 339) + "1";
+
+        assertEquals(new BigDecimal(digits), populateBigDecimal(digits));
+    }
+
+    public void testBigDecimalFromDoubleTokenIsAccepted() throws Exception {
+        assertEquals(new BigDecimal("1.0E300"), populateBigDecimal(1.0E300));
+        assertEquals(new BigDecimal("4.9E-324"), populateBigDecimal(Double.MIN_VALUE));
+    }
+
+    private static BigDecimal populateBigDecimal(Object value) throws Exception {
+        Bean bean = new Bean();
+        new JSONPopulator().populateObject(bean, Collections.singletonMap("bigDecimal", value));
+        return bean.getBigDecimal();
+    }
+
+    private static void assertPopulateFails(Object value, String message) throws Exception {
+        try {
+            populateBigDecimal(value);
+            fail("JSONException expected");
+        } catch (JSONException e) {
+            assertEquals(message, e.getMessage());
         }
     }
 }

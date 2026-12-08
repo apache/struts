@@ -27,6 +27,7 @@ import org.apache.juneau.xml.XmlParser;
 import org.apache.juneau.xml.XmlSerializer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.apache.struts2.rest.handler.juneau.StrutsBoundedBigDecimalSwap;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -43,7 +44,7 @@ public class JuneauXmlHandler extends AbstractContentTypeHandler {
 
     private static final String DEFAULT_CONTENT_TYPE = "application/xml";
 
-    private final XmlParser parser = XmlParser.DEFAULT;
+    private final XmlParser parser = XmlParser.create().pojoSwaps(StrutsBoundedBigDecimalSwap.class).build();
     private final XmlSerializer serializer = XmlDocSerializer.DEFAULT;
 
     public void toObject(ActionInvocation invocation, Reader in, Object target) throws IOException {

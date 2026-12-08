@@ -23,12 +23,15 @@ import com.opensymphony.xwork2.XWorkTestCase;
 import com.opensymphony.xwork2.mock.MockActionInvocation;
 
 import java.io.Reader;
+import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.Writer;
+import java.math.BigDecimal;
 import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 public class JacksonXmlHandlerTest extends XWorkTestCase {
 
@@ -100,4 +103,23 @@ public class JacksonXmlHandlerTest extends XWorkTestCase {
                 .containsExactly("Adam", "Ewa");
     }
 
+    public void testToObjectRejectsBigDecimalOverMaxIntegerDigits() {
+        assertThatThrownBy(() -> handler.toObject(ai, new StringReader("<AmountBean><amount>1E100000</amount></AmountBean>"), new AmountBean()))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Number has too many integer digits");
+    }
+
+    public void testToObjectRejectsBigDecimalOverMaxFractionDigits() {
+        assertThatThrownBy(() -> handler.toObject(ai, new StringReader("<AmountBean><amount>1E-100000</amount></AmountBean>"), new AmountBean()))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Number has too many fraction digits");
+    }
+
+    public void testToObjectAcceptsBigDecimalWithinBound() throws Exception {
+        AmountBean bean = new AmountBean();
+
+        handler.toObject(ai, new StringReader("<AmountBean><amount>12.50</amount></AmountBean>"), bean);
+
+        assertEquals(new BigDecimal("12.50"), bean.getAmount());
+    }
 }

@@ -23,6 +23,7 @@ import com.opensymphony.xwork2.ActionSupport;
 import com.opensymphony.xwork2.XWorkTestCase;
 import com.opensymphony.xwork2.mock.MockActionInvocation;
 import com.thoughtworks.xstream.XStream;
+import com.thoughtworks.xstream.converters.ConversionException;
 import com.thoughtworks.xstream.io.xml.StaxDriver;
 import com.thoughtworks.xstream.security.ExplicitTypePermission;
 import com.thoughtworks.xstream.security.TypePermission;
@@ -35,6 +36,7 @@ import java.io.Reader;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.Writer;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -131,6 +133,7 @@ public class XStreamHandlerTest extends XWorkTestCase {
         public Set<Class<?>> allowedClasses() {
             Set<Class<?>> classes = new HashSet<>();
             classes.add(SimpleBean.class);
+            classes.add(AmountBean.class);
             return classes;
         }
 
@@ -151,6 +154,65 @@ public class XStreamHandlerTest extends XWorkTestCase {
             XStream stream = new XStream(new StaxDriver());
             stream.alias("parents", ArrayList.class);
             stream.alias("data", SimpleBean.class);
+            return stream;
+        }
+    }
+
+    public void testXmlToObjectRejectsBigDecimalOverMaxIntegerDigits() {
+        ai.setAction(new SimpleAction());
+
+        for (String amount : new String[]{"1E100000", "-1E100000"}) {
+            try {
+                handler.toObject(ai, new StringReader(amountXml(amount)), new AmountBean());
+                fail("ConversionException expected for " + amount);
+            } catch (ConversionException e) {
+                assertThat(e).hasMessageContaining("Number has too many integer digits");
+            }
+        }
+    }
+
+    public void testXmlToObjectRejectsBigDecimalOverMaxFractionDigits() {
+        ai.setAction(new SimpleAction());
+
+        for (String amount : new String[]{"1E-100000", "-1E-100000"}) {
+            try {
+                handler.toObject(ai, new StringReader(amountXml(amount)), new AmountBean());
+                fail("ConversionException expected for " + amount);
+            } catch (ConversionException e) {
+                assertThat(e).hasMessageContaining("Number has too many fraction digits");
+            }
+        }
+    }
+
+    public void testXmlToObjectAcceptsBigDecimalWithinBound() {
+        ai.setAction(new SimpleAction());
+        AmountBean bean = new AmountBean();
+
+        handler.toObject(ai, new StringReader(amountXml("12.50")), bean);
+
+        assertEquals(new BigDecimal("12.50"), bean.getAmount());
+    }
+
+    public void testProviderBuiltXStreamIsBounded() {
+        ai.setAction(new AmountProviderAction());
+
+        try {
+            handler.toObject(ai, new StringReader("<amount-bean><amount>1E100000</amount></amount-bean>"), new AmountBean());
+            fail("ConversionException expected");
+        } catch (ConversionException e) {
+            assertThat(e).hasMessageContaining("Number has too many integer digits");
+        }
+    }
+
+    private static String amountXml(String amount) {
+        return "<org.apache.struts2.rest.handler.AmountBean><amount>" + amount + "</amount></org.apache.struts2.rest.handler.AmountBean>";
+    }
+
+    private static class AmountProviderAction extends SimpleAction implements XStreamProvider {
+        @Override
+        public XStream createXStream() {
+            XStream stream = new XStream(new StaxDriver());
+            stream.alias("amount-bean", AmountBean.class);
             return stream;
         }
     }

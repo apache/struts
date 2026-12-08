@@ -35,6 +35,8 @@ public class NumberConverterTest extends XWorkTestCase {
     private final static String MSG_OUT_OF_RANGE_CASTING = "Overflow or underflow casting";
     private final static String MSG_OUT_OF_RANGE_CONVERTING = "Overflow or underflow converting";
     private final static String MSG_UNPARSEABLE_NUMBER = "Unparseable number";
+    private static final String MSG_TOO_MANY_INTEGER_DIGITS = "Number has too many integer digits";
+    private static final String MSG_TOO_MANY_FRACTION_DIGITS = "Number has too many fraction digits";
     private final static String MSG_TEST_FAILS_OUT_OF_RANGE = "TypeConversionException expected when OUT OF RANGE";
     private final static String MSG_TEST_FAILS_UNPARSEABLE_NUMBER = "TypeConversionException expected when UNPARSEABLE NUMBER";
     private final static Locale LOCALE_MEXICO = new Locale("es_MX", "MX");
@@ -103,6 +105,86 @@ public class NumberConverterTest extends XWorkTestCase {
 
         // then
         assertEquals(BigDecimal.valueOf(100234.4), value);
+    }
+
+    public void testBigDecimalWithMaxIntegerDigitsIsAccepted() {
+        // given
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+        String digits = "1" + StringUtils.repeat('0', 339);
+
+        // when
+        Object value = converter.convertValue(context, null, null, null, digits, BigDecimal.class);
+
+        // then
+        assertEquals(new BigDecimal(digits), value);
+    }
+
+    public void testBigDecimalOverMaxIntegerDigitsIsRejected() {
+        // given
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+
+        for (String value : new String[]{"1" + StringUtils.repeat('0', 340), "1E100000", "-1E100000"}) {
+            // when
+            try {
+                converter.convertValue(context, null, null, null, value, BigDecimal.class);
+                fail("TypeConversionException expected when TOO MANY INTEGER DIGITS: " + value);
+            } catch (TypeConversionException e) {
+                // then
+                assertTrue(e.getMessage(), e.getMessage().startsWith(MSG_TOO_MANY_INTEGER_DIGITS));
+            }
+        }
+    }
+
+    public void testBigDecimalWithMaxFractionDigitsIsAccepted() {
+        // given
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+        String digits = "0." + StringUtils.repeat('0', 339) + "1";
+
+        // when
+        Object value = converter.convertValue(context, null, null, null, digits, BigDecimal.class);
+
+        // then
+        assertEquals(new BigDecimal(digits), value);
+    }
+
+    public void testBigDecimalOverMaxFractionDigitsIsRejected() {
+        // given
+        NumberConverter converter = new NumberConverter();
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+
+        for (String value : new String[]{"0." + StringUtils.repeat('0', 340) + "1", "1E-100000", "-1E-100000"}) {
+            // when
+            try {
+                converter.convertValue(context, null, null, null, value, BigDecimal.class);
+                fail("TypeConversionException expected when TOO MANY FRACTION DIGITS: " + value);
+            } catch (TypeConversionException e) {
+                // then
+                assertTrue(e.getMessage(), e.getMessage().startsWith(MSG_TOO_MANY_FRACTION_DIGITS));
+            }
+        }
+    }
+
+    public void testBigDecimalOverrideOfConvertToBigDecimalIsStillBounded() {
+        // given
+        NumberConverter converter = new NumberConverter() {
+            @Override
+            protected Object convertToBigDecimal(Map<String, Object> context, String stringValue) {
+                return new BigDecimal("1E100000");
+            }
+        };
+        Map<String, Object> context = createContextWithLocale(Locale.US);
+
+        // when
+        try {
+            converter.convertValue(context, null, null, null, "1", BigDecimal.class);
+            fail("TypeConversionException expected when TOO MANY INTEGER DIGITS");
+        } catch (TypeConversionException e) {
+            // then
+            assertTrue(e.getMessage(), e.getMessage().startsWith(MSG_TOO_MANY_INTEGER_DIGITS));
+        }
     }
 
     public void testStringToDoubleConversionPL() throws Exception {

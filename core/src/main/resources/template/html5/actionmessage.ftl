@@ -34,7 +34,7 @@
 ><#rt/>
 <#list actionMessages as message>
 <#if message??><#t/>
-<li><span><#if attributes.escape>${message!}<#else>${message!?no_esc}</#if></span></li><#rt/>
+<li><span><#if attributes.escape>${tag.escapeMessage(message!)?no_esc}<#else>${message!?no_esc}</#if></span></li><#rt/>
 </#if>
 </#list>
 </ul><#rt/>

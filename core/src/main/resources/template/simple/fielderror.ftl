@@ -59,7 +59,7 @@
                         <#assign doneStartUlTag=true><#t/>
                     </#if><#t/>
                     <#list eValue as eEachValue><#t/>
-                        <li><span><#if attributes.escape>${eEachValue!}<#else>${eEachValue!?no_esc}</#if></span></li>
+                        <li><span><#if attributes.escape>${tag.escapeMessage(eEachValue!)?no_esc}<#else>${eEachValue!?no_esc}</#if></span></li>
                     </#list><#t/>
                 </#if><#t/>
             </#list><#t/>
@@ -83,7 +83,7 @@
             <#list eKeys as eKey><#t/>
                 <#assign eValue = fieldErrors.get(eKey)><#t/>
                 <#list eValue as eEachValue><#t/>
-                    <li><span><#if attributes.escape>${eEachValue!}<#else>${eEachValue!?no_esc}</#if></span></li>
+                    <li><span><#if attributes.escape>${tag.escapeMessage(eEachValue!)?no_esc}<#else>${eEachValue!?no_esc}</#if></span></li>
                 </#list><#t/>
             </#list><#t/>
         </ul>

@@ -34,7 +34,7 @@ lables
      errorFor="${attributes.id}"<#rt/>
     </#if>
     class="errorMessage">
-             ${error}
+             ${tag.escapeMessage(error)?no_esc}
     </div><#t/>
 </#list>
 </div><#t/>

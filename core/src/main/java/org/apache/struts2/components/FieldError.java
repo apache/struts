@@ -18,6 +18,7 @@
  */
 package org.apache.struts2.components;
 
+import org.apache.struts2.components.escape.TagOrigin;
 import org.apache.struts2.util.ValueStack;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -136,6 +137,11 @@ public class FieldError extends UIBean implements UnnamedParametric {
     @StrutsTagAttribute(description=" Whether to escape HTML", type="Boolean", defaultValue="true")
     public void setEscape(boolean escape) {
         this.escape = escape;
+    }
+
+    @Override
+    protected TagOrigin getMessageOrigin() {
+        return TagOrigin.FIELD_ERROR;
     }
 
     @StrutsTagAttribute(description="Whether field names are regular expressions matched against the whole name of a field error",

@@ -18,6 +18,7 @@
  */
 package org.apache.struts2.components;
 
+import org.apache.struts2.components.escape.TagOrigin;
 import org.apache.struts2.util.ValueStack;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.struts2.views.annotations.StrutsTag;
@@ -86,5 +87,10 @@ public class ActionError extends UIBean {
     @StrutsTagAttribute(description=" Whether to escape HTML", type="Boolean", defaultValue="true")
     public void setEscape(boolean escape) {
         this.escape = escape;
+    }
+
+    @Override
+    protected TagOrigin getMessageOrigin() {
+        return TagOrigin.ACTION_ERROR;
     }
 }

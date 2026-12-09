@@ -33,16 +33,19 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
@@ -222,6 +225,82 @@ public class TilesPatternDefinitionCacheTest {
         dao.setMaxCachedDefinitionsPerLocale(16);
 
         runConcurrentReads(dao, 8, 400);
+    }
+
+    @Test
+    public void staticDefinitionsAndMapIterationSurviveConcurrentPatternInsertions() throws Exception {
+        InMemoryApplicationContext ctx = new InMemoryApplicationContext();
+        InMemoryResource base = ctx.putResource("/WEB-INF/tiles.xml", BASE_DEFINITIONS_XML, 100L);
+        ResolvingLocaleUrlDefinitionDAO dao = createDao(ctx, base);
+        Map<String, Definition> definitions = dao.getDefinitions(Locale.US);
+        Iterator<Map.Entry<String, Definition>> iterator = definitions.entrySet().iterator();
+        CountDownLatch firstInsertion = new CountDownLatch(1);
+        AtomicBoolean writing = new AtomicBoolean(true);
+        AtomicInteger writersRemaining = new AtomicInteger(2);
+        List<Throwable> errors = new CopyOnWriteArrayList<>();
+        ExecutorService pool = Executors.newFixedThreadPool(6);
+        try {
+            List<Future<?>> readers = new ArrayList<>();
+            for (int t = 0; t < 4; t++) {
+                readers.add(pool.submit(() -> {
+                    try {
+                        while (writing.get()) {
+                            Definition definition = dao.getDefinition("static.home", Locale.US);
+                            if (definition == null || !"/home.jsp".equals(definition.getTemplateAttribute().getValue())) {
+                                throw new AssertionError("Static definition disappeared during pattern insertion");
+                            }
+                            for (Map.Entry<String, Definition> entry : definitions.entrySet()) {
+                                if (entry.getKey() == null || entry.getValue() == null) {
+                                    throw new AssertionError("Invalid concurrent definitions entry");
+                                }
+                            }
+                        }
+                    } catch (Throwable ex) {
+                        errors.add(ex);
+                    }
+                }));
+            }
+            List<Future<?>> writers = new ArrayList<>();
+            for (int t = 0; t < 2; t++) {
+                final int writerId = t;
+                writers.add(pool.submit(() -> {
+                    try {
+                        for (int i = 0; i < 5000; i++) {
+                            int nameIndex = writerId * 5000 + i;
+                            if (dao.getDefinition("page." + nameIndex, Locale.US) == null) {
+                                throw new AssertionError("Pattern definition missing: " + nameIndex);
+                            }
+                            if (i == 0) {
+                                firstInsertion.countDown();
+                            }
+                        }
+                    } catch (Throwable ex) {
+                        errors.add(ex);
+                    } finally {
+                        if (writersRemaining.decrementAndGet() == 0) {
+                            writing.set(false);
+                        }
+                        firstInsertion.countDown();
+                    }
+                }));
+            }
+            assertTrue("No pattern definition was inserted", firstInsertion.await(5, TimeUnit.SECONDS));
+            assertNotNull("Static definition disappeared after a pattern insertion",
+                dao.getDefinition("static.home", Locale.US));
+            while (iterator.hasNext()) {
+                iterator.next();
+            }
+            for (Future<?> writer : writers) {
+                writer.get(30, TimeUnit.SECONDS);
+            }
+            for (Future<?> reader : readers) {
+                reader.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertTrue("Concurrent static reads or map iteration failed: " + errors, errors.isEmpty());
+        assertNotNull(definitions.get("static.home"));
     }
 
     @Test

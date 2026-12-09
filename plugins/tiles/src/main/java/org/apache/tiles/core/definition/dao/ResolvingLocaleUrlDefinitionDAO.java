@@ -71,9 +71,7 @@ public class ResolvingLocaleUrlDefinitionDAO extends CachingLocaleUrlDefinitionD
             definitionResolver.removePatternPaths(customizationKey);
             throw ex;
         }
-        Map<String, Definition> cachedDefsMap = wrapDefinitionsMap(defsMap);
-        locale2definitionMap.put(customizationKey, cachedDefsMap);
-        return cachedDefsMap;
+        return cacheDefinitions(customizationKey, defsMap);
     }
 
     /** {@inheritDoc} */

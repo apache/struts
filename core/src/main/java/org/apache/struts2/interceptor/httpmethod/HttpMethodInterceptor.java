@@ -84,6 +84,7 @@ public class HttpMethodInterceptor extends AbstractInterceptor {
     private static final Class<? extends Annotation>[] HTTP_METHOD_ANNOTATIONS = new Class[]{
         AllowedHttpMethod.class,
         HttpGet.class,
+        HttpHead.class,
         HttpPost.class,
         HttpGetOrPost.class,
         HttpPut.class,
@@ -265,6 +266,9 @@ public class HttpMethodInterceptor extends AbstractInterceptor {
         }
         if (AnnotationUtils.isAnnotatedBy(element, HttpGet.class)) {
             allowedMethods.addAll(Arrays.asList(element.getAnnotation(HttpGet.class).value()));
+        }
+        if (AnnotationUtils.isAnnotatedBy(element, HttpHead.class)) {
+            allowedMethods.addAll(Arrays.asList(element.getAnnotation(HttpHead.class).value()));
         }
         if (AnnotationUtils.isAnnotatedBy(element, HttpPost.class)) {
             allowedMethods.addAll(Arrays.asList(element.getAnnotation(HttpPost.class).value()));

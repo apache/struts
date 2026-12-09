@@ -94,7 +94,7 @@ A ticket with no commit in the range is not automatically wrong. Check its **com
 
 **Reconcile through the ticket's linked PR, reading the files it changed.** Do not grep commit subjects, and do not go looking for the class named in the ticket title: a title often names the *symptom* while the fix lives elsewhere. WW-5630 reads "Performance Issue SecurityMemberAccess" and was fixed in `ConfigParseUtil`; searching for the former concludes, wrongly, that the backport is missing. Squash-merges also rewrite hashes, so the merge commit id from the PR need not appear on the branch.
 
-**Untick eted patch-level dependency bumps are not a gap.** Dependabot PRs for patch updates are merged directly and deliberately get no ticket, so they get no entry — there is nothing to link. Expect the pom to show a higher patch version than the ticket text says: 6.11.0 shipped jackson 2.22.1 while WW-5648 reads "2.21.4 to 2.22.0". That is correct, not an omission. Minor and major bumps do get a ticket and do get listed.
+**Unticketed dependency bumps are not a gap.** Dependabot PRs for patch updates are merged directly and deliberately get no ticket, so they get no entry — there is nothing to link. Expect the pom to show a higher patch version than the ticket text says: 6.11.0 shipped jackson 2.22.1 while WW-5648 reads "2.21.4 to 2.22.0". That is correct, not an omission. Minor and major bumps of compile, runtime or provided dependencies get a ticket and are listed; test-scope, build-plugin, GitHub Action and `apps/` bumps get none at any semver level (see `merging-dependabot-prs`).
 
 Where a ticket's summary was written for triage rather than for users, the page may carry a clearer summary — but then it is authored text, and the link must still resolve to that ticket.
 
@@ -342,7 +342,7 @@ After writing, diff against the version you meant to build on. The diff should s
 - The prior-notes link pointing at a version that was cut but never released
 - Publishing the issue list straight from JIRA without reconciling against the release branch
 - Concluding a backport is missing from a commit-subject grep, or from the class named in the ticket title
-- Treating an untick eted patch dependency bump as a reconciliation gap
+- Treating an unticketed dependency bump as a reconciliation gap
 - Dropping a `Won't Do` ticket, or listing it under Improvement or New Feature as though it shipped
 - A Breaking changes item that runs past one sentence, or restates what the ticket already explains
 - Reproducing a security ticket's summary in full when it names the bypass or the leak
@@ -372,7 +372,7 @@ After writing, diff against the version you meant to build on. The diff should s
 | "The DONE filter can be reused" | A reused filter shows the previous release's issues under this release's heading. |
 | "JIRA is the release contents" | JIRA is the claim. The release branch is the fact. Reconcile. |
 | "No commit mentions the ticket, so it wasn't backported" | Read the linked PR's changed files. Titles name symptoms, and squash-merges rewrite hashes. |
-| "The pom version doesn't match the ticket, that's a gap" | Patch bumps ship untick eted by design. Only ticketed bumps get an entry. |
+| "The pom version doesn't match the ticket, that's a gap" | Patch bumps, and test-scope, build-tooling or `apps/` bumps at any level, ship unticketed by design. Only ticketed bumps get an entry. |
 | "The page is created, so the work is done" | It is invisible until listed on the Migration Guide. |
 | "No page exists for the next release, so park the line somewhere until phase 3" | Create the restricted draft and put the line on it. |
 | "An unlisted page is private enough" | Anyone with the URL, or a search, can read it. Restrict it. |

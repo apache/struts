@@ -71,7 +71,7 @@ The definitions live on **[Security Bulletins](https://cwiki.apache.org/confluen
 | **Moderate** | There is **significant mitigation**: the flaw does not affect likely configurations, or the configuration is not widely used, or the attacker must be authenticated |
 | **Low** | Everything else — believed **extremely hard to exploit**, or the exploit yields minimal consequences |
 
-Two traps in applying it:
+Three traps in applying it:
 
 - **Low is not "narrow".** A flaw that is trivial to trigger and causes real damage is not Low merely because a setting gates it. Reserve Low for hard-to-exploit *or* minimal-consequence.
 - **The Moderate clause is "not widely used", not "opt-in".** A gate only mitigates if few deployments pass through it. S2-068 needed file upload enabled and was still rated **Important**, because file upload is ordinary. Ask how many real deployments the precondition actually excludes.
@@ -352,7 +352,7 @@ Read the whole page and rewrite it; do not patch the fields you happen to notice
 - `[ANN]`, an S2-XXX suffix, or any other hand-edit to the subject the tool generated
 - A draft handed over without the plain-text-mode instruction and the body file
 - A severity rating chosen by feel, or by reachability alone, without checking it against the published scale
-- Rating something Low because the feature is opt-in — opt-in is the definition of Moderate
+- Rating something Low, or Moderate, because the feature is opt-in — Moderate needs a precondition few deployments meet ("not widely used"), not merely opt-in
 - Unrestricting a page, setting `READY`, or pressing the button on a Friday or before a holiday
 - CVE `versions` that merge the bulletin's lines into one span, or a title carrying `Apache Struts: `
 - A CVSS vector on the record, or a description typed into the visible editor
@@ -368,7 +368,7 @@ Read the whole page and rewrite it; do not patch the fields you happen to notice
 | "Listing the failed build is more honest" | It is less accurate. That build was never a release; listing it misdirects every downstream consumer. |
 | "Disabling the feature is an obvious workaround" | Obvious ≠ verified. Confirm the feature is genuinely on the only reachable path. |
 | "The rating is roughly right" | Ratings drive upgrade urgency. Read the published definitions and match one, don't approximate. |
-| "It needs an opt-in feature, so it's Low" | That is the Moderate mitigation clause. Low means hard to exploit or minimal consequence. |
+| "It needs an opt-in feature, so it's Low" | Opt-in alone is not a mitigation. Moderate needs a precondition few deployments meet (S2-068: file upload, rated Important); Low means hard to exploit or minimal consequence. |
 | "Restrictions were set when the page was created" | Verify after every edit. The cost of being wrong once is total. |
 | "I'll fill in the CVE later" | Only if the placeholder is unmistakable. A blank or a stale number ships as fact. |
 | "The BC note is just a compatibility courtesy" | It describes what the fix changed, which describes the defect. Same budget as `Problem`. |

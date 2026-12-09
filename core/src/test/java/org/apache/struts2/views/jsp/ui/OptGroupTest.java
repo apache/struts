@@ -25,16 +25,6 @@ import org.apache.struts2.views.jsp.AbstractUITagTest;
 
 public class OptGroupTest extends AbstractUITagTest {
 
-    /**
-     * Opted out because of framework behaviour, not a test fixture gap (WW-5662): {@code optgroup.ftl} pushes
-     * {@code Map} entries onto the value stack without adding their class to the per-thread allowlist, the way
-     * {@code <s:iterator>} does.
-     */
-    @Override
-    protected boolean isAllowlistEnabled() {
-        return false;
-    }
-
     public void testOptGroupSimple() throws Exception {
         SelectTag selectTag = new SelectTag();
         selectTag.setName("mySelection");

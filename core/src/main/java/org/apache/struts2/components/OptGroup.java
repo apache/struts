@@ -20,6 +20,7 @@ package org.apache.struts2.components;
 
 import org.apache.struts2.inject.Container;
 import org.apache.struts2.inject.Inject;
+import org.apache.struts2.ognl.ThreadAllowlist;
 import org.apache.struts2.util.ValueStack;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -30,6 +31,7 @@ import org.apache.struts2.views.annotations.StrutsTagAttribute;
 
 import java.io.Writer;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 /**
@@ -78,6 +80,8 @@ public class OptGroup extends Component {
 
     protected ListUIBean internalUiBean;
 
+    private ThreadAllowlist threadAllowlist;
+
     public OptGroup(ValueStack stack, HttpServletRequest req, HttpServletResponse res) {
         super(stack);
         this.req = req;
@@ -94,6 +98,11 @@ public class OptGroup extends Component {
         container.inject(internalUiBean);
     }
 
+    @Inject
+    public void setThreadAllowlist(ThreadAllowlist threadAllowlist) {
+        this.threadAllowlist = threadAllowlist;
+    }
+
     public boolean end(Writer writer, String body) {
         Select select = (Select) findAncestor(Select.class);
         if (select == null) {
@@ -103,6 +112,7 @@ public class OptGroup extends Component {
         }
         internalUiBean.start(writer);
         internalUiBean.end(writer, body);
+        allowlistListElements();
 
         List listUiBeans = (List) select.getAttributes().get(INTERNAL_LIST_UI_BEAN_LIST_PARAMETER_KEY);
         if (listUiBeans == null) {
@@ -112,6 +122,27 @@ public class OptGroup extends Component {
         select.addParameter(INTERNAL_LIST_UI_BEAN_LIST_PARAMETER_KEY, listUiBeans);
 
         return false;
+    }
+
+    /**
+     * A {@link java.util.Map} list reaches this point as a one-shot {@link Iterator}; it is copied into a {@link List}
+     * so the template still sees every element.
+     */
+    private void allowlistListElements() {
+        Object list = internalUiBean.getAttributes().get("list");
+        if (list instanceof Iterator<?> iterator) {
+            List<Object> elements = new ArrayList<>();
+            iterator.forEachRemaining(elements::add);
+            internalUiBean.addParameter("list", elements);
+            list = elements;
+        }
+        if (list instanceof Iterable<?> elements) {
+            for (Object element : elements) {
+                if (element != null) {
+                    threadAllowlist.allowClassHierarchy(element.getClass());
+                }
+            }
+        }
     }
 
     @StrutsTagAttribute(description="Set the label attribute")

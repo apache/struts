@@ -61,12 +61,19 @@ closed as application responsibility or non-default configuration rather than as
   never runs** — it does not fail, it is simply not collected.
 - **JUnit 4 style** — classes using `import org.junit.Test`.
 
-Both styles are widespread and neither is being migrated away from; `grep -rl` for either marker
-gives the current split.
+Both styles are widespread. New test classes are JUnit 4; JUnit 3 classes move to JUnit 4 through
+follow-up tickets, never as a side effect of an unrelated change. `grep -rl` for either marker gives
+the current split.
 
 Before adding a test, open the target file and match the style already there. AssertJ assertions and
 Mockito mocks are both available and widely used. Introducing Jupiter is a build-infrastructure change
 that needs its own `WW-` ticket, never a side effect of a feature.
+
+## Code Quality
+
+[`GOOD_PRACTICES.md`](GOOD_PRACTICES.md) holds the code conventions reviewers check; read it before writing code.
+Before opening a PR, run the `reviewing-code-quality` skill on the branch and resolve its "Fix in this PR" items,
+then run the security review on the final diff. Its follow-ups go in the PR description, not the PR.
 
 ## Pull Requests
 

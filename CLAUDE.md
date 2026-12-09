@@ -72,8 +72,9 @@ that needs its own `WW-` ticket, never a side effect of a feature.
 ## Code Quality
 
 [`GOOD_PRACTICES.md`](GOOD_PRACTICES.md) holds the code conventions reviewers check; read it before writing code.
-Before pushing a branch or opening a PR, run the `reviewing-code-quality` skill on the branch and resolve its "Fix in this PR" items,
-then run the security review on the final diff. Its follow-ups go in the PR description, not the PR.
+Before pushing a branch or opening a PR, run the `reviewing-code-quality` skill on the branch and resolve its "Fix in this PR" items;
+its follow-ups go in the PR description, not the PR. Then run the security review on the final diff: a suspected vulnerability
+means push nothing and open no PR (`AGENTS.md` step 4, linked below); a weakness the diff itself introduces is fixed in the branch.
 The security review follows [`AGENTS.md` § Workflow: Before Opening a Pull Request](AGENTS.md#workflow-before-opening-a-pull-request);
 in Claude Code, `/security-review` is step 3; it never reads `THREAT_MODEL.md`, so step 2 still applies.
 

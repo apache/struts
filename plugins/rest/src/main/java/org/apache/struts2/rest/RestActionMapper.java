@@ -83,6 +83,10 @@ import java.util.HashMap;
  *  <li><code>DELETE: /movies/Thrillers      =&gt; method="destroy", id="Thrillers"</code></li>
  * </ul>
  * <p>
+ * A HEAD selects the same method as the matching GET, since HEAD is defined to be identical to GET apart
+ * from the response body.
+ * </p>
+ * <p>
  * The last segment of a <code>name/id/method</code> URL names the method to invoke, as in the
  * <code>/movies/Thrillers/edit</code> form above. The convention methods for POST, PUT and DELETE are an
  * exception: they are only named this way when the request carries the method the table above assigns to
@@ -101,6 +105,8 @@ import java.util.HashMap;
  * {@code update} or {@code destroy}. {@code @HttpPut} and {@code @HttpDelete} alone require
  * actual PUT and DELETE requests; add {@code @HttpPost} to also accept tunneled POST forms.
  * XML {@code http-method} restrictions must likewise allow the actual request method.
+ * {@code @HttpGet} allows GET alone, so a method it annotates rejects a HEAD; add
+ * {@code @AllowedHttpMethod(HttpMethod.HEAD)} beside it to accept both.
  * </p>
  * <!-- END SNIPPET: description -->
  */
@@ -114,6 +120,7 @@ public class RestActionMapper extends DefaultActionMapper {
     private static final String POST = "post";
     private static final String PUT = "put";
     private static final String DELETE = "delete";
+    private static final String HEAD = "head";
     private static final String OPTIONS = "options";
 
     private String idParameterName = "id";
@@ -386,7 +393,7 @@ public class RestActionMapper extends DefaultActionMapper {
     }
 
     protected boolean isGet(HttpServletRequest request) {
-        return GET.equalsIgnoreCase(request.getMethod());
+        return GET.equalsIgnoreCase(request.getMethod()) || HEAD.equalsIgnoreCase(request.getMethod());
     }
 
     protected boolean isPost(HttpServletRequest request) {

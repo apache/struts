@@ -157,6 +157,43 @@ public class RestActionInvocationTest extends TestCase {
         assertEquals(model.get(0), "Item1");
     }
 
+    public void testSelectTargetKeepsTheModelOnHead() throws Exception {
+        List<String> model = seedModel();
+
+        request.setMethod("GET");
+        restActionInvocation.selectTarget();
+        assertEquals(model, restActionInvocation.target);
+
+        request.setMethod("HEAD");
+        restActionInvocation.selectTarget();
+        assertEquals(model, restActionInvocation.target);
+    }
+
+    public void testHeadIsAnsweredLikeGetApartFromTheBody() throws Exception {
+        request.setMethod("GET");
+        seedModel();
+        restActionInvocation.processResult();
+        int getStatus = response.getStatus();
+        String getETag = response.getHeader("ETag");
+        String getContentType = response.getContentType();
+
+        setUp();
+        request.setMethod("HEAD");
+        seedModel();
+        restActionInvocation.processResult();
+
+        assertEquals(getStatus, response.getStatus());
+        assertEquals(getETag, response.getHeader("ETag"));
+        assertEquals(getContentType, response.getContentType());
+    }
+
+    private List<String> seedModel() {
+        List<String> model = new ArrayList<>();
+        model.add("Item");
+        ((RestAction) restActionInvocation.getAction()).model = model;
+        return model;
+    }
+
     /**
      * Test the not modified status code.
      * @throws Exception

@@ -155,7 +155,7 @@ public class RestActionMapperTest extends TestCase {
 
         assertEquals("/animals", mapping.getNamespace());
         assertEquals("dog", mapping.getName());
-        assertNull(mapping.getMethod());
+        assertEquals("show", mapping.getMethod());
         assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
     }
 
@@ -242,7 +242,7 @@ public class RestActionMapperTest extends TestCase {
     }
 
     public void testDestroyInPathIsIgnoredOnHead() throws Exception {
-        assertPathMethodMapping("HEAD", null, "destroy", null);
+        assertPathMethodMapping("HEAD", null, "destroy", "show");
     }
 
     public void testCreateInPathAppliesOnPost() throws Exception {
@@ -278,11 +278,11 @@ public class RestActionMapperTest extends TestCase {
     }
 
     public void testCreateInPathIsIgnoredOnHead() throws Exception {
-        assertPathMethodMapping("HEAD", null, "create", null);
+        assertPathMethodMapping("HEAD", null, "create", "show");
     }
 
     public void testUpdateInPathIsIgnoredOnHead() throws Exception {
-        assertPathMethodMapping("HEAD", null, "update", null);
+        assertPathMethodMapping("HEAD", null, "update", "show");
     }
 
     public void testCreateContinueInPathIsIgnoredOnGet() throws Exception {
@@ -320,6 +320,62 @@ public class RestActionMapperTest extends TestCase {
 
     public void testCreateInPathOnDeleteFallsBackToDestroy() throws Exception {
         assertPathMethodMapping("DELETE", null, "create", "destroy");
+    }
+
+    /**
+     * HEAD is defined to be identical to GET apart from the response body, so it selects the same method.
+     */
+    public void testHeadMapsToIndexLikeGet() throws Exception {
+        assertHeadMapsLikeGet("/animals/dog", "index");
+    }
+
+    public void testHeadMapsToIndexLikeGetOnTrailingSlash() throws Exception {
+        assertHeadMapsLikeGet("/animals/dog/", "index");
+    }
+
+    public void testHeadMapsToShowLikeGet() throws Exception {
+        assertHeadMapsLikeGet("/animals/dog/fido", "show");
+    }
+
+    public void testHeadMapsToEditNewLikeGet() throws Exception {
+        assertHeadMapsLikeGet("/animals/dog/new", "editNew");
+    }
+
+    public void testHeadMapsToApplicationMethodLikeGet() throws Exception {
+        assertHeadMapsLikeGet("/animals/dog/fido/edit", "edit");
+    }
+
+    /**
+     * Asserts that a HEAD and a GET of the same URL produce the same mapping, and that it is the expected
+     * method, so that the pair cannot agree on a wrong answer.
+     */
+    private void assertHeadMapsLikeGet(String servletPath, String expectedMethod) {
+        ActionMapping get = mappingFor("GET", servletPath);
+        ActionMapping head = mappingFor("HEAD", servletPath);
+
+        assertEquals(expectedMethod, get.getMethod());
+        assertEquals(expectedMethod, head.getMethod());
+        assertEquals(get.getNamespace(), head.getNamespace());
+        assertEquals(get.getName(), head.getName());
+        assertEquals(idOf(get), idOf(head));
+    }
+
+    private ActionMapping mappingFor(String verb, String servletPath) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setContextPath("/myapp");
+        request.setMethod(verb);
+        request.setRequestURI("/myapp" + servletPath);
+        request.setServletPath(servletPath);
+
+        return mapper.getMapping(request, configManager);
+    }
+
+    private String idOf(ActionMapping mapping) {
+        if (mapping.getParams() == null) {
+            return null;
+        }
+        String[] id = (String[]) mapping.getParams().get("id");
+        return id == null ? null : id[0];
     }
 
     /**

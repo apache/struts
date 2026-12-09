@@ -125,13 +125,6 @@ public class StrutsParameterAuthorizer implements ParameterAuthorizer {
 
     @Override
     public boolean isPathAuthorized(ParameterPath path, Object target, Object action) {
-        if (path == null) {
-            if (!requireAnnotations) {
-                return true;
-            }
-            LOG.debug("Parameter does not parse to a path of named properties, constant subscripts and method calls; rejecting");
-            return false;
-        }
         return isAuthorized(path.getName(), path, target, action);
     }
 

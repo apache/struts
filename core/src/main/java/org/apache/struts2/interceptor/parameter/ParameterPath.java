@@ -43,7 +43,7 @@ import static org.apache.struts2.security.DefaultAcceptedPatternsChecker.NESTING
  *   <li>{@link #fromText(String)} for paths that are only a description of where a value goes and are never evaluated by
  *   OGNL, such as the paths the JSON and REST plugins build from request body property names ({@code address.new},
  *   {@code settings.my-key}). The root property is the text before the first nesting character and the depth is the
- *   number of nesting characters, as before 8.0.0.</li>
+ *   number of nesting characters, as for every name before 7.6.0.</li>
  * </ul>
  * <table>
  *   <caption>Examples ({@link #parse(String, OgnlUtil)})</caption>
@@ -58,7 +58,7 @@ import static org.apache.struts2.security.DefaultAcceptedPatternsChecker.NESTING
  * A method call such as {@code users(1)} or {@code a.b(1)} counts one level for its {@code (}, as in the text-based
  * derivation, so for names without quoted nesting characters both derivations give the same depth.
  *
- * @since 8.0.0
+ * @since 7.6.0
  */
 public final class ParameterPath {
 
@@ -104,17 +104,13 @@ public final class ParameterPath {
      * {@code settings.{a.b.c}} or {@code settings.a(b.c.d)}, makes the name unusable as a path, as does any other node.
      *
      * @param parameterName the parameter name
-     * @param ognlUtil      used to parse the name through the expression cache; if {@code null}, the path is derived
-     *                      from the text of the name, see {@link #fromText(String)}
+     * @param ognlUtil      used to parse the name through the expression cache
      * @return the path, or {@code null} if the name does not parse, or does not consist only of named properties,
      * constant subscripts and single-argument method calls
      */
     public static ParameterPath parse(String parameterName, OgnlUtil ognlUtil) {
         if (parameterName == null || parameterName.isEmpty()) {
             return null;
-        }
-        if (ognlUtil == null) {
-            return fromText(parameterName);
         }
         Object tree;
         try {
@@ -167,7 +163,7 @@ public final class ParameterPath {
     }
 
     private static ParameterPath root(String name, Node first, long levelsAfterFirst) {
-        if (first instanceof ASTMethod method && hasAtMostOneConstantChild(method)) {
+        if (first instanceof ASTMethod method && hasSingleConstantChild(method)) {
             String methodName = method.getMethodName();
             return methodName == null || methodName.isEmpty() ? null : new ParameterPath(name, methodName, levelsAfterFirst + 1);
         }
@@ -180,25 +176,15 @@ public final class ParameterPath {
     }
 
     /**
-     * A step after the root: a property ({@code .name}) or subscript ({@code [0]}, {@code ['key']}) with a single
-     * constant child, or a method call with at most one constant argument.
+     * A step after the root: a property ({@code .name}), a subscript ({@code [0]}, {@code ['key']}) or a method call
+     * ({@code (1)}), each with a single constant child.
      */
     private static boolean isSimpleStep(Node step) {
-        if (step instanceof ASTProperty property) {
-            return hasSingleConstantChild(property);
-        }
-        if (step instanceof ASTMethod method) {
-            return hasAtMostOneConstantChild(method);
-        }
-        return false;
+        return (step instanceof ASTProperty || step instanceof ASTMethod) && hasSingleConstantChild(step);
     }
 
     private static boolean hasSingleConstantChild(Node node) {
         return node.jjtGetNumChildren() == 1 && node.jjtGetChild(0) instanceof ASTConst;
-    }
-
-    private static boolean hasAtMostOneConstantChild(Node node) {
-        return node.jjtGetNumChildren() == 0 || hasSingleConstantChild(node);
     }
 
     @Override

@@ -510,8 +510,12 @@ public class ParameterAuthorizerTest {
 
     // --- WW-5884: OGNL channels authorize the parsed expression, body channels the text of the path ---
 
+    /** As the OGNL channels do: the parsed path if there is one, otherwise the name. */
     private boolean authorizeParsed(String name, Object target, Object action) {
-        return authorizer.isPathAuthorized(ParameterPath.parse(name, ognlUtil), target, action);
+        ParameterPath path = ParameterPath.parse(name, ognlUtil);
+        return path == null
+                ? authorizer.isAuthorized(name, target, action)
+                : authorizer.isPathAuthorized(path, target, action);
     }
 
     @Test
@@ -539,7 +543,6 @@ public class ParameterAuthorizerTest {
     public void parsed_unparsableName_rejected() {
         var action = new SecureAction();
         assertThat(authorizeParsed("address..city", action, action)).isFalse();
-        assertThat(authorizer.isPathAuthorized(null, action, action)).isFalse();
     }
 
     @Test
@@ -556,7 +559,8 @@ public class ParameterAuthorizerTest {
     public void parsed_requireAnnotationsOff_stillPermitsEverything() {
         authorizer.setRequireAnnotations(Boolean.FALSE.toString());
         var action = new SecureAction();
-        assertThat(authorizer.isPathAuthorized(null, action, action)).isTrue();
+        assertThat(authorizeParsed("address..city", action, action)).isTrue();
+        assertThat(authorizeParsed("address.city", action, action)).isTrue();
     }
 
     /**

@@ -223,10 +223,10 @@ public class CookieInterceptor extends AbstractInterceptor {
 
     /**
      * Used to parse cookie names, which OGNL evaluates when the value is bound, so that authorization judges the parsed
-     * path. Without it the root property and depth are derived from the text of the name.
+     * path.
      *
      * @param ognlUtil the OGNL utility
-     * @since 8.0.0
+     * @since 7.6.0
      */
     @Inject
     public void setOgnlUtil(OgnlUtil ognlUtil) {
@@ -375,14 +375,21 @@ public class CookieInterceptor extends AbstractInterceptor {
     protected void populateCookieValueIntoStack(String cookieName, String cookieValue, Map<String, String> cookiesMap, ValueStack stack, Object action) {
         Object target = parameterAuthorizer.resolveTarget(action);
         ParameterPath path = ParameterPath.parse(cookieName, ognlUtil);
-        if (!parameterAuthorizer.isPathAuthorized(path, target, action)) {
+        boolean authorized = path == null
+                ? parameterAuthorizer.isAuthorized(cookieName, target, action)
+                : parameterAuthorizer.isPathAuthorized(path, target, action);
+        if (!authorized) {
             if (LOG.isDebugEnabled()) {
                 LOG.debug("Cookie [{}] rejected by @StrutsParameter authorization on target [{}]",
                         normalizeSpace(cookieName), target.getClass().getSimpleName());
             }
             return;
         }
-        parameterAllowlister.primeAllowlistForParsedPath(path, target, action);
+        if (path == null) {
+            parameterAllowlister.primeAllowlistForPath(cookieName, target, action);
+        } else {
+            parameterAllowlister.primeAllowlistForParsedPath(path, target, action);
+        }
         populateCookieValueIntoStack(cookieName, cookieValue, cookiesMap, stack);
     }
 

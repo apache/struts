@@ -59,14 +59,15 @@ public interface ParameterAuthorizer {
      * <p>The default implementation delegates to {@link #isAuthorized(String, Object, Object)} with the original name,
      * so existing implementations keep their behaviour.</p>
      *
-     * @param path   the parsed parameter name, or {@code null} if it did not parse to a path (always rejected)
+     * @param path   the parsed parameter name; a name that does not parse to a path is passed to
+     *               {@link #isAuthorized(String, Object, Object)} instead
      * @param target the object receiving the parameter value
      * @param action the action instance
      * @return {@code true} if the parameter is authorized for injection, {@code false} otherwise
-     * @since 8.0.0
+     * @since 7.6.0
      */
     default boolean isPathAuthorized(ParameterPath path, Object target, Object action) {
-        return path != null && isAuthorized(path.getName(), target, action);
+        return isAuthorized(path.getName(), target, action);
     }
 
     /**

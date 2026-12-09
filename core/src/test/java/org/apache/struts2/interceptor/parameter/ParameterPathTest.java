@@ -55,7 +55,7 @@ public class ParameterPathTest {
     @Test
     public void agreesWithTheTextForNamesWithoutQuotedNestingCharacters() {
         for (String name : new String[]{"name", "a.b", "a.b.c.d", "list[0]", "list[0].name", "map['key'].value",
-                "users(1).name", "Name", "a_b.c1", "a.b(1)", "a.b()", "a.b(1).c"}) {
+                "users(1).name", "Name", "a_b.c1", "a.b(1)", "a.b(1).c"}) {
             ParameterPath fromTree = ParameterPath.parse(name, ognlUtil);
             ParameterPath fromText = ParameterPath.fromText(name);
             assertThat(fromTree).as(name).isNotNull();
@@ -90,6 +90,15 @@ public class ParameterPathTest {
     }
 
     @Test
+    public void methodCallWithoutAnArgumentIsNotAPath() {
+        // StrutsParameterNodeGuard admits a method node only with exactly one constant child
+        assertThat(ParameterPath.parse("address()", ognlUtil)).isNull();
+        assertThat(ParameterPath.parse("address.toString()", ognlUtil)).isNull();
+        assertThat(ParameterPath.parse("a.b()", ognlUtil)).isNull();
+        assertThat(ParameterPath.parse("a.b(1, 2)", ognlUtil)).isNull();
+    }
+
+    @Test
     public void unparsableNameIsRejected() {
         assertThat(ParameterPath.parse("a..b", ognlUtil)).isNull();
         assertThat(ParameterPath.parse("map['unterminated", ognlUtil)).isNull();
@@ -113,7 +122,6 @@ public class ParameterPathTest {
         assertText("settings.in", "settings", 1);
         assertText("settings.my-key", "settings", 1);
         assertText("items[0]", "items", 1);
-        assertThat(ParameterPath.parse("settings.my-key", null).getDepth()).isEqualTo(1);
     }
 
     @Test
@@ -131,7 +139,6 @@ public class ParameterPathTest {
         assertPath("list[0]", "list", 1);
         assertPath("map['k'].list[1].name", "map", 4);
         assertPath("a.b(1)", "a", 2);
-        assertPath("a.b()", "a", 2);
     }
 
     /**

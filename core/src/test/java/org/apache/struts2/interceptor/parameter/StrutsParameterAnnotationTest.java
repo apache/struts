@@ -41,6 +41,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.springframework.aop.framework.ProxyFactory;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -126,6 +127,26 @@ public class StrutsParameterAnnotationTest {
             set.addAll(ClassUtils.getAllInterfaces(clazz));
         }
         return set;
+    }
+
+    /**
+     * WW-5884: a custom {@link ParameterAuthorizer} still decides on a name that does not parse to a simple path, by
+     * its text, as it did before; a name that does parse reaches it through the default {@code isPathAuthorized}.
+     */
+    @Test
+    public void customAuthorizer_decidesNamesWithAndWithoutPath() {
+        List<String> asked = new ArrayList<>();
+        parametersInterceptor.setParameterAuthorizer((name, target, action) -> {
+            asked.add(name);
+            return true;
+        });
+
+        testParameter(new Object(), "address()", true);
+        testParameter(new Object(), "address.toString()", true);
+        testParameter(new Object(), "address[inner.city]", true);
+        testParameter(new Object(), "address.city", true);
+
+        assertThat(asked).containsExactly("address()", "address.toString()", "address[inner.city]", "address.city");
     }
 
     /**
@@ -232,15 +253,12 @@ public class StrutsParameterAnnotationTest {
     }
 
     /**
-     * {@code a('key')('key')} is not a chain of subscripts: OGNL parses it as an {@code ASTEval}, which evaluates the
-     * result of {@code a('key')} as a further expression. {@code StrutsParameterNodeGuard} already refuses that node when
-     * the parameter is bound (WW-5881), and since WW-5884 the authorizer, which reads the root property and depth from
-     * the same parse, rejects it too instead of guessing a depth from the parentheses.
+     * Public Pojo field can be injected two levels when annotated with depth two, using the bracket syntax.
      */
     @Test
     public void publicNestedPojoDepthTwo_bracket() {
-        testParameter(new FieldAction(), "publicPojoDepthTwo('key')('key')", false);
-        assertThat(threadAllowlist.getAllowlist()).isEmpty();
+        testParameter(new FieldAction(), "publicPojoDepthTwo('key')('key')", true);
+        assertThat(threadAllowlist.getAllowlist()).containsExactlyInAnyOrderElementsOf(getParentClasses(Pojo.class));
     }
 
     /**

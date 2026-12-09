@@ -33,6 +33,7 @@ import org.apache.struts2.ModelDriven;
 import org.apache.struts2.interceptor.parameter.ParameterAllowlister;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizer;
 import org.apache.struts2.interceptor.parameter.StrutsParameter;
+import org.apache.struts2.ognl.OgnlUtil;
 import org.apache.struts2.ognl.ThreadAllowlist;
 import org.apache.struts2.test.LogCapture;
 import org.apache.struts2.util.ValueStack;
@@ -61,7 +62,8 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
      * {@code @StrutsParameter} authorization gate added in WW-5627 has no injected services. We supply explicit
      * pass-through lambdas to mirror the default-config behavior these tests assume ({@code requireAnnotations=false}).
      */
-    private static void disableAuthorizationGate(CookieInterceptor interceptor) {
+    private void disableAuthorizationGate(CookieInterceptor interceptor) {
+        interceptor.setOgnlUtil(container.getInstance(OgnlUtil.class));
         interceptor.setParameterAuthorizer((name, target, action) -> true);
         interceptor.setParameterAllowlister((name, target) -> {});
     }
@@ -603,6 +605,7 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
         interceptor.setCookiesName("*");
         interceptor.setExcludedPatternsChecker(new DefaultExcludedPatternsChecker());
         interceptor.setAcceptedPatternsChecker(new DefaultAcceptedPatternsChecker());
+        interceptor.setOgnlUtil(container.getInstance(OgnlUtil.class));
         interceptor.setParameterAuthorizer(container.getInstance(ParameterAuthorizer.class));
         interceptor.setParameterAllowlister(container.getInstance(ParameterAllowlister.class));
         ThreadAllowlist threadAllowlist = container.getInstance(ThreadAllowlist.class);

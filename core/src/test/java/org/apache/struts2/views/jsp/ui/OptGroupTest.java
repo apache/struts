@@ -18,12 +18,29 @@
  */
 package org.apache.struts2.views.jsp.ui;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import org.apache.struts2.TestAction;
+import org.apache.struts2.ognl.ThreadAllowlist;
 import org.apache.struts2.views.jsp.AbstractUITagTest;
 
 public class OptGroupTest extends AbstractUITagTest {
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        threadAllowlist().clearAllowlist();
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        threadAllowlist().clearAllowlist();
+        super.tearDown();
+    }
 
     public void testOptGroupSimple() throws Exception {
         SelectTag selectTag = new SelectTag();
@@ -887,5 +904,74 @@ public class OptGroupTest extends AbstractUITagTest {
         assertTrue("Tag state after doEndTag() and explicit tag state clearing is inequal to new Tag with pageContext/parent set.  " +
                 "May indicate that clearTagStateForTagPoolingServers() calls are not working properly.",
                 strutsBodyTagsAreReflectionEqual(optGroupTag2, freshOptGroupTag));
+    }
+
+    public void testHashMapList() throws Exception {
+        assertRendersMap(new HashMap<>());
+    }
+
+    public void testLinkedHashMapList() throws Exception {
+        assertRendersMap(new LinkedHashMap<>());
+    }
+
+    public void testTreeMapList() throws Exception {
+        assertRendersMap(new TreeMap<>());
+    }
+
+    public void testOgnlMapLiteralList() throws Exception {
+        renderOptGroupInsideSelectOfStrings("%{#{'AAA':'aaa','BBB':'bbb','CCC':'ccc'}}");
+
+        String output = normalize(writer.toString());
+        assertRendersOption(output, "AAA", "aaa");
+        assertRendersOption(output, "BBB", "bbb");
+        assertRendersOption(output, "CCC", "ccc");
+    }
+
+    public void testOnlyElementClassesAreAllowlisted() throws Exception {
+        renderOptGroupInsideSelectOfStrings("%{#{'AAA':'aaa'}}");
+
+        assertTrue(threadAllowlist().getAllowlist().contains(Map.Entry.class));
+        assertFalse(threadAllowlist().getAllowlist().contains(Map.class));
+    }
+
+    private void assertRendersMap(Map<String, String> map) throws Exception {
+        map.put("AAA", "aaa");
+        map.put("BBB", "bbb");
+        stack.getContext().put("groupMap", map);
+
+        renderOptGroupInsideSelectOfStrings("#groupMap");
+
+        String output = normalize(writer.toString());
+        assertRendersOption(output, "AAA", "aaa");
+        assertRendersOption(output, "BBB", "bbb");
+    }
+
+    // normalize(..) drops all whitespace, so <option value="AAA">aaa</option> reads as <optionvalue="AAA">aaa</option>
+    private void assertRendersOption(String normalizedOutput, String value, String label) {
+        assertTrue(normalizedOutput, normalizedOutput.contains("<optionvalue=\"" + value + "\">" + label + "</option>"));
+    }
+
+    private void renderOptGroupInsideSelectOfStrings(String optGroupList) throws Exception {
+        stack.getContext().put("selectList", List.of("ONE", "TWO"));
+
+        SelectTag selectTag = new SelectTag();
+        selectTag.setName("mySelection");
+        selectTag.setLabel("My Selection");
+        selectTag.setList("#selectList");
+
+        OptGroupTag optGroupTag = new OptGroupTag();
+        optGroupTag.setLabel("My Label");
+        optGroupTag.setList(optGroupList);
+
+        selectTag.setPageContext(pageContext);
+        selectTag.doStartTag();
+        optGroupTag.setPageContext(pageContext);
+        optGroupTag.doStartTag();
+        optGroupTag.doEndTag();
+        selectTag.doEndTag();
+    }
+
+    private ThreadAllowlist threadAllowlist() {
+        return container.getInstance(ThreadAllowlist.class);
     }
 }

@@ -98,6 +98,9 @@ public class OptGroup extends Component {
         container.inject(internalUiBean);
     }
 
+    /**
+     * @since 7.6.0
+     */
     @Inject
     public void setThreadAllowlist(ThreadAllowlist threadAllowlist) {
         this.threadAllowlist = threadAllowlist;

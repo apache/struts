@@ -26,11 +26,15 @@ The output is a report. You do not edit code, post comments, or file tickets.
 
 ## Process
 
-1. **Get the diff.** If every changed file is documentation (`*.md`, `docs/`, text-only changes),
-   output the report header, `**Verdict:** n/a — documentation-only diff`, and stop.
+1. **Get the diff.** If every changed file is Markdown or plain text, output the report header,
+   `**Verdict:** n/a — documentation-only diff`, and stop. Any other file type — message bundles,
+   templates, scripts, build or configuration files — makes the diff reviewable, even when the
+   change is only text, and wherever the file lives. Instruction files for agents (`CLAUDE.md`,
+   `AGENTS.md`, skill files) count as documentation here: the rules cover code.
 2. **Read the rules.** `GOOD_PRACTICES.md` at the repository root, then the parts of `CLAUDE.md` /
    `AGENTS.md` / `CONTRIBUTING.md` that state coding or test conventions. If `GOOD_PRACTICES.md`
-   does not exist, say so in the report and review against the general principles below only.
+   does not exist, say so in the report and review against the conventions those other files state
+   plus the general principles below.
 3. **Mark the touched scope.** For each changed file, the methods and classes its hunks fall in. A
    changed test file counts as touched *as a whole* for style consistency only. Files the diff does
    not change are outside the scope, however related.
@@ -77,7 +81,7 @@ Produce exactly these sections, in this order. A section with nothing in it says
 ```markdown
 ## Code quality review — <branch name | PR #N>
 **Verdict:** Improves | Neutral | Degrades — <one line of evidence>
-<if GOOD_PRACTICES.md is missing: "No GOOD_PRACTICES.md found — reviewed against general principles only.">
+<if GOOD_PRACTICES.md is missing: "No GOOD_PRACTICES.md found — reviewed against the conventions in the project's other docs and general principles.">
 
 ### Fix in this PR
 1. `path/File.java:42` — <rule> — <what is wrong here> — <the change to make>

@@ -72,7 +72,8 @@ interceptor stack → `Action` → `Result`.
   mvn clean install -Pjakartaee11
   ```
 
-Tests use JUnit 4 (some older classes are JUnit 3 style) with AssertJ assertions and Mockito for mocking.
+Many test classes are still JUnit 3 style; new test classes are JUnit 4. AssertJ assertions and
+Mockito mocks are used throughout.
 See the Testing section of [CLAUDE.md](CLAUDE.md) before adding a test.
 
 ## Finding something to work on

@@ -83,7 +83,7 @@ container.inject(tag);
 ### Deprecations carry the annotation and a removal ticket
 **Rule:** Every deprecation is the Javadoc `@deprecated` tag, the `@Deprecated(since = "X", forRemoval = true)` annotation, and a ticket to remove it in the next major version.
 **Why:** Without `forRemoval` the compiler warning is the weak one, and without a ticket nothing tracks the cleanup.
-**In this PR:** Javadoc `@deprecated since X, use {@link Y}` plus the annotation; `since` is the version in the root `pom.xml`. Don't name the removal version or ticket in the Javadoc.
+**In this PR:** Javadoc `@deprecated since X, use {@link Y}` plus the annotation; `since` is the root `pom.xml` version without `-SNAPSHOT`. Don't name the removal version or ticket in the Javadoc.
 **Follow-up:** The removal ticket, targeting the next major version, naming the deprecating ticket.
 **Example:**
 ```java
@@ -132,9 +132,9 @@ public class StrutsTagEscaper implements TagEscaper {
 **Example:** `xwork-test-interceptor-params.xml` → `struts-interceptor-params.xml`.
 
 ### Don't add properties to the shared `TestAction`
-**Rule:** Don't add getters to the shared `TestAction` for a new test.
+**Rule:** Don't add properties to the shared `TestAction`; a test that needs a property `TestAction` lacks uses an action of its own.
 **Why:** `DebuggingInterceptorTest` compares a dump of every `TestAction` property, so a new getter fails a test far from yours, and only in the full core suite.
-**In this PR:** In a tag test that needs a typed property, override `getAction()` in the `AbstractUITagTest` subclass and push a dedicated action.
+**In this PR:** In an `AbstractUITagTest` subclass, override `getAction()` to push the dedicated action; elsewhere, push or set an instance of the dedicated action where the test now uses `new TestAction()`.
 **Follow-up:** None.
 **Example:** `ConstraintAction` already has a `birthday: Date` property; use it, or add a small action of your own.
 

@@ -29,6 +29,7 @@ import com.thoughtworks.xstream.security.TypePermission;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.ModelDriven;
+import org.apache.struts2.rest.handler.xstream.StrutsBoundedBigDecimalConverter;
 import org.apache.struts2.rest.handler.xstream.XStreamAllowedClassNames;
 import org.apache.struts2.rest.handler.xstream.XStreamAllowedClasses;
 import org.apache.struts2.rest.handler.xstream.XStreamPermissionProvider;
@@ -70,6 +71,7 @@ public class XStreamHandler extends AbstractContentTypeHandler {
             LOG.debug("Creating default XStream instance using Stax driver: {}", StaxDriver.class.getSimpleName());
             stream = new XStream(new StaxDriver());
         }
+        stream.registerConverter(new StrutsBoundedBigDecimalConverter());
 
         LOG.debug("Adds per action permissions");
         addPerActionPermission(invocation, stream);

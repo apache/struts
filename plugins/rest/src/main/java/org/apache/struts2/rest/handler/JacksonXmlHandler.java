@@ -23,6 +23,7 @@ import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import com.opensymphony.xwork2.ActionInvocation;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.apache.struts2.rest.handler.jackson.StrutsBoundedBigDecimalDeserializer;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -37,6 +38,10 @@ public class JacksonXmlHandler extends AbstractContentTypeHandler {
 
     private static final String DEFAULT_CONTENT_TYPE = "application/xml";
     private XmlMapper mapper = new XmlMapper();
+
+    public JacksonXmlHandler() {
+        mapper.registerModule(StrutsBoundedBigDecimalDeserializer.module());
+    }
 
     public void toObject(ActionInvocation invocation, Reader in, Object target) throws IOException {
         LOG.debug("Converting input into an object of: {}", target.getClass().getName());

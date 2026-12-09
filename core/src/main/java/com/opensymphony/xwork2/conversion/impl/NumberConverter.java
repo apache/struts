@@ -19,6 +19,7 @@
 package com.opensymphony.xwork2.conversion.impl;
 
 import org.apache.struts2.conversion.TypeConversionException;
+import org.apache.struts2.util.BigDecimalBounds;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -40,7 +41,14 @@ public class NumberConverter extends DefaultTypeConverter {
             String stringValue = String.valueOf(value);
 
             if (toType == BigDecimal.class) {
-                return convertToBigDecimal(context, stringValue);
+                Object decimal = convertToBigDecimal(context, stringValue);
+                if (BigDecimalBounds.exceedsMaxIntegerDigits(decimal)) {
+                    throw new TypeConversionException(BigDecimalBounds.tooManyIntegerDigitsMessage((BigDecimal) decimal));
+                }
+                if (BigDecimalBounds.exceedsMaxFractionDigits(decimal)) {
+                    throw new TypeConversionException(BigDecimalBounds.tooManyFractionDigitsMessage((BigDecimal) decimal));
+                }
+                return decimal;
             } else if (toType == BigInteger.class) {
                 return new BigInteger(stringValue);
             } else if (toType == Double.class || toType == double.class) {

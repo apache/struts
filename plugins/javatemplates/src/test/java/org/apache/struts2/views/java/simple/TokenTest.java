@@ -30,21 +30,45 @@ import java.util.HashMap;
 import java.util.regex.Pattern;
 
 public class TokenTest extends AbstractTest {
+
+    private static final String UNSAFE_TOKEN_NAME = "a \"b\" <c>";
+    private static final String ESCAPED_TOKEN_NAME = "a &quot;b&quot; &lt;c&gt;";
+    private static final String FIXED_TOKEN = "test-token";
+
     private Token tag;
 
     public void testRenderTokenTag() {
         tag.setName("name");
         tag.setValue("val1");
 
-        tag.evaluateParams();
-        map.putAll(tag.getAttributes());
-        theme.renderTag(getTagName(), context);
-        String output = writer.getBuffer().toString();
-
+        String output = render();
 
         //token id is random
         String pattern = s("<input type='hidden' name='struts.token.name' value='name'></input><input type='hidden' name='name' value='.*?'></input>");
         assertTrue(Pattern.matches(pattern, output));
+    }
+
+    public void testTokenNameIsHtmlEscaped() {
+        tag.setName(UNSAFE_TOKEN_NAME);
+        holdToken(UNSAFE_TOKEN_NAME, FIXED_TOKEN);
+
+        assertEquals(expectedMarkup(), render());
+    }
+
+    private static String expectedMarkup() {
+        return s("<input type='hidden' name='struts.token.name' value='" + ESCAPED_TOKEN_NAME + "'></input>"
+                + "<input type='hidden' name='" + ESCAPED_TOKEN_NAME + "' value='" + FIXED_TOKEN + "'></input>");
+    }
+
+    private String render() {
+        tag.evaluateParams();
+        map.putAll(tag.getAttributes());
+        theme.renderTag(getTagName(), context);
+        return writer.getBuffer().toString();
+    }
+
+    private void holdToken(String name, String token) {
+        stackContext.put(name, token);
     }
 
     @Override

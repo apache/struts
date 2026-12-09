@@ -32,7 +32,7 @@ public class TokenHandler extends AbstractTagHandler implements TagGenerator {
 
         //first input
         attrs.add("type", "hidden")
-                .addDefaultToEmpty("name", params.get("tokenNameField"), false)
+                .addDefaultToEmpty("name", params.get("tokenNameField"))
                 .addDefaultToEmpty("value", params.get("name"));
 
         start("input", attrs);
@@ -41,7 +41,7 @@ public class TokenHandler extends AbstractTagHandler implements TagGenerator {
         //second input
         attrs = new Attributes();
         attrs.add("type", "hidden")
-                .addDefaultToEmpty("name", params.get("name"), false)
+                .addDefaultToEmpty("name", params.get("name"))
                 .addDefaultToEmpty("value", params.get("token"));
 
         start("input", attrs);

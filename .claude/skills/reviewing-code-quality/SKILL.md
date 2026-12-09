@@ -1,6 +1,9 @@
 ---
 name: reviewing-code-quality
 description: Use when about to open a pull request, when reviewing someone else's pull request for code quality or project conventions, or when checking whether a change leaves the code better than it found it (SOLID, DRY, naming, test style, comments). Not for bug hunting or security review.
+context: fork
+agent: general-purpose
+background: false
 ---
 
 # Reviewing Code Quality
@@ -22,13 +25,16 @@ The output is a report. You do not edit code, post comments, or file tickets.
 | no argument (own branch) | `git diff origin/<default>...HEAD` | `git log --oneline origin/<default>..HEAD` |
 | a PR number | `gh pr diff <N>` | `gh pr view <N>` (title, description, author, state) |
 
+Target for this run: `$ARGUMENTS`. Empty → own branch; a number, with or without a leading `#` → that
+PR; anything else → stop and say the target is not recognised.
+
 `<default>` is the remote's default branch (`git remote show origin | sed -n 's/.*HEAD branch: //p'`).
 
 ## Process
 
-1. **Get the diff.** If every changed file is Markdown or plain text, output the report header,
-   `**Verdict:** n/a — documentation-only diff`, and stop. Any other file type — message bundles,
-   templates, scripts, build or configuration files — makes the diff reviewable, even when the
+1. **Get the diff.** If every changed file is Markdown or plain text, output the report header
+   followed by the line `Documentation-only diff — nothing to review.` and stop. Any other file
+   type — message bundles, templates, scripts, build or configuration files — makes the diff reviewable, even when the
    change is only text, and wherever the file lives. Instruction files for agents (`CLAUDE.md`,
    `AGENTS.md`, skill files) count as documentation here: the rules cover code.
 2. **Read the rules.** `GOOD_PRACTICES.md` at the repository root, then the parts of `CLAUDE.md` /
@@ -60,14 +66,8 @@ The output is a report. You do not edit code, post comments, or file tickets.
    - Otherwise → **Fix in this PR**.
 6. **Security tripwire.** If a finding you would otherwise report could weaken a security control
    or describes a possible vulnerability, remove it from the report entirely and record that you
-   did (see Reply). It never appears in the paste-ready block or a ticket draft. Whether the PR
-   itself is a security fix is the security review's question, not this one.
-7. **Verdict.** Compare the touched code before and after the diff:
-   - **Improves** — it is clearer, smaller, better tested or more consistent than before.
-   - **Neutral** — the fix lands but the touched code is no better or worse.
-   - **Degrades** — the diff adds duplication, a rule violation, or complexity.
-   On the own-branch entry with **Neutral**, name the single in-scope improvement most worth making,
-   or write "no in-scope improvement worth making".
+   did (see Reply). Whether the PR itself is a security fix is the security review's question, not
+   this one.
 
 ## Out of scope — leave these out of the report
 
@@ -76,11 +76,11 @@ squashing, release notes, running other reviews), and anything security-related 
 
 ## Report
 
-Produce exactly these sections, in this order. A section with nothing in it says `none`.
+The report lists only what to change: these sections, in this order. A section with nothing in it
+says `none`.
 
 ```markdown
 ## Code quality review — <branch name | PR #N>
-**Verdict:** Improves | Neutral | Degrades — <one line of evidence>
 <if GOOD_PRACTICES.md is missing: "No GOOD_PRACTICES.md found — reviewed against the conventions in the project's other docs and general principles.">
 
 ### Fix in this PR
@@ -88,18 +88,7 @@ Produce exactly these sections, in this order. A section with nothing in it says
 
 ### Follow-ups
 1. <imperative title> — <files or area> — <why it is worth doing> — <rule>
-
-### Suggested follow-ups (paste-ready)
-<the Follow-ups again as a Markdown list a contributor can paste into the PR description or a
-reviewer into a comment: title, one-sentence reason, files>
-
-### Ticket drafts
-<one per Follow-up, in the format from the "Follow-up tickets" section of GOOD_PRACTICES.md:
-every field that section names, filled in.>
 ```
-
-When `GOOD_PRACTICES.md` has no "Follow-up tickets" section, the report ends at the paste-ready
-block: no `### Ticket drafts` heading at all.
 
 ## Reply
 
@@ -124,9 +113,7 @@ When `GOOD_PRACTICES.md` is missing, or as the principle behind a finding it doe
 
 | Mistake | Correct move |
 |---|---|
-| Asking for a fix in a file the diff doesn't touch, as an in-PR item | It is a Follow-up (step 5, first test) |
+| Asking for a fix in a file the diff doesn't touch, as an in-PR item | It is a Follow-up (step 5, second test) |
 | A flat "what to improve" list | Every finding sits in exactly one bucket |
 | Skipping `GOOD_PRACTICES.md` because the diff looks fine | Read it first; most findings come from it |
 | Reporting a bug or a behaviour question | Leave it out; this is not a bug review |
-| Ending without a verdict | The verdict line is the second line of the report |
-| Follow-ups with no drafts | Paste-ready block always; ticket drafts whenever the rules file defines the format |

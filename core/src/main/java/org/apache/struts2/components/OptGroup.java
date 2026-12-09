@@ -125,18 +125,10 @@ public class OptGroup extends Component {
     }
 
     /**
-     * The optgroup template pushes each element of the list onto the value stack and resolves listKey, listValue and
-     * the other list attributes against it. Allowlists the class hierarchy of each element for the current thread,
-     * the same way {@link IteratorComponent} does for the elements it pushes, so those lookups work with
-     * {@code struts.allowlist.enable=true}. Only the classes of the elements the template is about to push are added.
-     * <p>
-     * A {@link java.util.Map} list (and any other list that is not {@link Iterable}) reaches this point as a one-shot
-     * {@link Iterator}; it is copied into a {@link List} first, so the template still sees every element.
+     * A {@link java.util.Map} list reaches this point as a one-shot {@link Iterator}; it is copied into a {@link List}
+     * so the template still sees every element.
      */
     private void allowlistListElements() {
-        if (threadAllowlist == null) {
-            return;
-        }
         Object list = internalUiBean.getAttributes().get("list");
         if (list instanceof Iterator<?> iterator) {
             List<Object> elements = new ArrayList<>();

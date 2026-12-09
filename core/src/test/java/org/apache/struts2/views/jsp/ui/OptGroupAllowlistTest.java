@@ -18,8 +18,6 @@
  */
 package org.apache.struts2.views.jsp.ui;
 
-import org.apache.struts2.StrutsConstants;
-import org.apache.struts2.dispatcher.Dispatcher;
 import org.apache.struts2.ognl.ThreadAllowlist;
 import org.apache.struts2.views.jsp.AbstractUITagTest;
 
@@ -36,13 +34,6 @@ import java.util.TreeMap;
  * the thread; the optgroup has to do that itself.
  */
 public class OptGroupAllowlistTest extends AbstractUITagTest {
-
-    @Override
-    protected Dispatcher initDispatcher(Map<String, String> params) {
-        Map<String, String> withAllowlist = params == null ? new HashMap<>() : new HashMap<>(params);
-        withAllowlist.put(StrutsConstants.STRUTS_ALLOWLIST_ENABLE, "true");
-        return super.initDispatcher(withAllowlist);
-    }
 
     @Override
     protected void setUp() throws Exception {

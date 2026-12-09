@@ -46,7 +46,7 @@ protected File createTemporaryFile(String fileName, Path location) {
 For any security-related activity — vulnerability scans, security analysis, drafting security reports — **[`SECURITY.md`](SECURITY.md) is the source of truth**.
 Read it first and follow its pre-reporting checks, assessment checklist, and reporting requirements. Reports must be sent privately to
 `security@struts.apache.org`; do not open a public GitHub issue, Jira issue, pull request, or mailing list thread for a suspected vulnerability before private
-triage. [`AGENTS.md`](AGENTS.md) is a shorter LLM-facing wrapper around the same process.
+triage. [`AGENTS.md`](AGENTS.md) is a shorter LLM-facing wrapper around the same process, and holds the tool-neutral pre-PR security workflow.
 [`THREAT_MODEL.md`](THREAT_MODEL.md) is where the scope lives — trust boundaries, the security properties the framework does and does not provide, the
 recurring non-findings (§11a), and the triage dispositions (§13). Read it before judging whether a finding is real: on Struts most candidate findings are
 closed as application responsibility or non-default configuration rather than as framework bugs.
@@ -72,8 +72,10 @@ that needs its own `WW-` ticket, never a side effect of a feature.
 ## Code Quality
 
 [`GOOD_PRACTICES.md`](GOOD_PRACTICES.md) holds the code conventions reviewers check; read it before writing code.
-Before opening a PR, run the `reviewing-code-quality` skill on the branch and resolve its "Fix in this PR" items,
+Before pushing a branch or opening a PR, run the `reviewing-code-quality` skill on the branch and resolve its "Fix in this PR" items,
 then run the security review on the final diff. Its follow-ups go in the PR description, not the PR.
+The security review follows [`AGENTS.md` § Workflow: Before Opening a Pull Request](AGENTS.md#workflow-before-opening-a-pull-request);
+in Claude Code, `/security-review` is step 3; it never reads `THREAT_MODEL.md`, so step 2 still applies.
 
 ## Pull Requests
 

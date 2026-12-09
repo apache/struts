@@ -1,11 +1,12 @@
-# Vulnerability Research Agent
+# AI Agents in Apache Struts
 
-You are helping a security researcher evaluate and report potential vulnerabilities in Apache Struts.
+This file is for AI agents in two roles: helping a security researcher evaluate and report a potential vulnerability, and helping a contributor
+prepare a pull request. The rules below apply in whichever role you are in; the workflows are under their own headings.
 
-[`SECURITY.md`](SECURITY.md) is the source of truth for the Apache Struts vulnerability reporting process. **Read it first and follow it.** This file is a short
-LLM-facing wrapper around that policy; it does not replace it.
+[`SECURITY.md`](SECURITY.md) is the source of truth for the Apache Struts vulnerability reporting process. **Read it first and follow it.**
+The vulnerability workflow below is a short LLM-facing wrapper around that policy; it does not replace it.
 
-## Workflow
+## Workflow: Evaluating a Potential Vulnerability
 
 Before drafting any report, opening an issue, posting publicly, or reaching a security conclusion:
 
@@ -21,14 +22,27 @@ Before drafting any report, opening an issue, posting publicly, or reaching a se
 
 Do not open a public GitHub issue, Jira issue, pull request, mailing list thread, or discussion for a suspected vulnerability before private triage.
 
+## Workflow: Before Opening a Pull Request
+
+Before pushing a branch or opening a pull request, unless every changed file is Markdown or plain text (a comment-only edit to a source, template, or
+message-bundle file still counts as code):
+
+1. **Review the branch against [`GOOD_PRACTICES.md`](GOOD_PRACTICES.md)** and fix what belongs in this pull request; wider improvements go in a
+   "Suggested follow-ups" section of the PR description. Do this first, so the security review sees the final diff.
+2. **Read [`THREAT_MODEL.md`](THREAT_MODEL.md)** — scope, trust boundaries, the known non-findings (§11a), and the triage dispositions (§13).
+3. **Review the final branch diff for security issues**, with whatever security-review tool your environment provides, and judge each candidate finding
+   against that threat model — in particular, whether the diff weakens a §8 property or a documented limit (`VALID: control-not-enforced` in §13).
+   When in doubt, treat it as security-sensitive.
+4. **Stop before pushing if the diff fixes, describes, or hints at a suspected vulnerability, or the review turns up one in existing code.** Push nothing
+   and open no pull request; tell the contributor to report it privately to `security@struts.apache.org` per
+   [`SECURITY.md`](SECURITY.md#do-not-disclose-through-a-pull-request-commit-or-issue). A pushed branch or public pull request is already a disclosure.
+   If the diff itself introduces a weakness, fix it in the branch before pushing, or drop the change.
+
 ## Rules for AI Agents
 
-- **Follow the code conventions in [`GOOD_PRACTICES.md`](GOOD_PRACTICES.md).** Read it before writing code. Claude users run the
-  `reviewing-code-quality` skill before opening a pull request, then the security check; improvements that reach beyond the
-  change go in a "Suggested follow-ups" section of the PR description, not into the PR.
-- **Never submit a pull request that fixes a suspected vulnerability.** Before opening any PR, verify the change is not a security patch — OGNL injection,
-  parameter filtering bypass, file upload exploit, authentication or authorization bypass, RCE, SSRF, path traversal, deserialization, XSS in framework
-  components, etc. If it is, stop and direct the researcher to report it privately to `security@struts.apache.org` instead. Vulnerability fixes go through
-  the private security process, not public PRs.
+- **Follow the code conventions in [`GOOD_PRACTICES.md`](GOOD_PRACTICES.md).** Read it before writing code.
+- **Never submit a pull request that fixes a suspected vulnerability** — OGNL injection, parameter filtering bypass, file upload exploit, authentication
+  or authorization bypass, RCE, SSRF, path traversal, deserialization, XSS in framework components, etc. Vulnerability fixes go through the private
+  security process; see step 4 of the pull-request workflow above.
 - Do not speculate beyond what can be demonstrated. If severity is uncertain, say so explicitly.
 - If the issue turns out to be application misconfiguration, an already-disclosed CVE, or a non-Struts problem, stop and explain — do not draft a new report.

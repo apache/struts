@@ -480,7 +480,7 @@ public final class StrutsConstants {
 
     /**
      * Whether a validator param that cannot be converted to its property type fails building the validator, instead of
-     * being logged and left unset. Defaults to false; planned to become the default in 8.0.0 (WW-5892).
+     * being logged and left unset. Defaults to true; set it to false to log the param and leave it unset instead.
      *
      * @see org.apache.struts2.factory.DefaultValidatorFactory
      * @since 7.6.0

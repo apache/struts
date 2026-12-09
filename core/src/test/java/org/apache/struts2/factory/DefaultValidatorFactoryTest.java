@@ -19,16 +19,20 @@
 package org.apache.struts2.factory;
 
 import org.apache.logging.log4j.Level;
+import org.apache.struts2.ActionContext;
+import org.apache.struts2.ObjectFactory;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsException;
 import org.apache.struts2.StrutsInternalTestCase;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.test.LogCapture;
+import org.apache.struts2.util.reflection.ReflectionProvider;
 import org.apache.struts2.validator.ValidatorConfig;
 import org.apache.struts2.validator.ValidatorFactory;
 import org.apache.struts2.validator.validators.LocalDateRangeFieldValidator;
 
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,7 +56,9 @@ public class DefaultValidatorFactoryTest extends StrutsInternalTestCase {
         return (LocalDateRangeFieldValidator) validatorFactory.getValidator(config);
     }
 
-    public void testUnconvertibleParamIsLoggedAsWarningAndValidatorIsStillBuilt() {
+    public void testUnconvertibleParamIsLoggedAsWarningAndValidatorIsStillBuiltWhenDisabled() {
+        disableFailOnUnconvertibleParam(Map.of());
+
         try (LogCapture logs = new LogCapture(DefaultValidatorFactory.class)) {
             LocalDateRangeFieldValidator validator = localDateValidator("01/02/2026");
 
@@ -64,9 +70,8 @@ public class DefaultValidatorFactoryTest extends StrutsInternalTestCase {
         }
     }
 
-    public void testUnconvertibleParamIsLoggedAsErrorInDevMode() {
-        initDispatcher(Map.of(StrutsConstants.STRUTS_DEVMODE, "true"));
-        validatorFactory = container.getInstance(ValidatorFactory.class);
+    public void testUnconvertibleParamIsLoggedAsErrorInDevModeWhenDisabled() {
+        disableFailOnUnconvertibleParam(Map.of(StrutsConstants.STRUTS_DEVMODE, "true"));
 
         try (LogCapture logs = new LogCapture(DefaultValidatorFactory.class)) {
             LocalDateRangeFieldValidator validator = localDateValidator("01/02/2026");
@@ -99,9 +104,7 @@ public class DefaultValidatorFactoryTest extends StrutsInternalTestCase {
         }
     }
 
-    public void testUnconvertibleParamFailsTheValidatorWhenEnabled() {
-        enableFailOnUnconvertibleParam();
-
+    public void testUnconvertibleParamFailsTheValidatorByDefault() {
         Throwable thrown = catchThrowable(() -> localDateValidator("01/02/2026"));
 
         assertThat(thrown).isInstanceOf(StrutsException.class);
@@ -111,8 +114,7 @@ public class DefaultValidatorFactoryTest extends StrutsInternalTestCase {
                 .hasMessageContaining("[01/02/2026]");
     }
 
-    public void testUnconvertibleIntParamFailsTheValidatorWhenEnabled() {
-        enableFailOnUnconvertibleParam();
+    public void testUnconvertibleIntParamFailsTheValidatorByDefault() {
         ValidatorConfig config = new ValidatorConfig.Builder("int")
                 .addParam("fieldName", "age")
                 .addParam("min", "abc")
@@ -126,8 +128,7 @@ public class DefaultValidatorFactoryTest extends StrutsInternalTestCase {
                 .hasMessageContaining("[abc]");
     }
 
-    public void testConvertibleParamAndParamWithoutPropertyStillWorkWhenEnabled() {
-        enableFailOnUnconvertibleParam();
+    public void testConvertibleParamAndParamWithoutPropertyStillWorkByDefault() {
         ValidatorConfig config = new ValidatorConfig.Builder("required")
                 .addParam("fieldName", "name")
                 .addParam("methodName", "execute")
@@ -140,8 +141,31 @@ public class DefaultValidatorFactoryTest extends StrutsInternalTestCase {
         }
     }
 
-    private void enableFailOnUnconvertibleParam() {
-        initDispatcher(Map.of(StrutsConstants.STRUTS_VALIDATORS_FAIL_ON_UNCONVERTIBLE_PARAM, "true"));
+    public void testUnconvertibleParamFailsTheValidatorWhenTheConstantIsNotRecognised() {
+        initDispatcher(Map.of(StrutsConstants.STRUTS_VALIDATORS_FAIL_ON_UNCONVERTIBLE_PARAM, "flase"));
+        validatorFactory = container.getInstance(ValidatorFactory.class);
+
+        Throwable thrown = catchThrowable(() -> localDateValidator("01/02/2026"));
+
+        assertThat(thrown).isInstanceOf(StrutsException.class);
+        assertThat(thrown.getCause()).isInstanceOf(ConfigurationException.class);
+    }
+
+    public void testUnconvertibleParamFailsTheValidatorWhenTheConstantIsNotInjected() throws Exception {
+        DefaultValidatorFactory factory = new DefaultValidatorFactory();
+        factory.setObjectFactory(container.getInstance(ObjectFactory.class));
+        factory.setReflectionProvider(container.getInstance(ReflectionProvider.class));
+
+        Throwable thrown = catchThrowable(() -> factory.buildValidator(LocalDateRangeFieldValidator.class.getName(),
+                Map.of("fieldName", "birthday", "min", "01/02/2026"), ActionContext.getContext().getContextMap()));
+
+        assertThat(thrown).isInstanceOf(ConfigurationException.class).hasMessageContaining("[min]");
+    }
+
+    private void disableFailOnUnconvertibleParam(Map<String, String> otherConstants) {
+        Map<String, String> constants = new HashMap<>(otherConstants);
+        constants.put(StrutsConstants.STRUTS_VALIDATORS_FAIL_ON_UNCONVERTIBLE_PARAM, "false");
+        initDispatcher(constants);
         validatorFactory = container.getInstance(ValidatorFactory.class);
     }
 }

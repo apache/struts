@@ -36,7 +36,7 @@ public interface UnknownHandlerManager {
      * Asks the UnknownHandlers for a result dedicated to the given result code.
      *
      * <p>
-     * The default implementation returns <tt>null</tt>, so a manager written against an earlier version supplies no
+     * The default implementation returns {@code null}, so a manager written against an earlier version supplies no
      * rejection page and the interceptor answers with its own status.
      * </p>
      *

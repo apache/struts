@@ -60,7 +60,7 @@ public interface UnknownHandler {
      * rejection page.
      *
      * <p>
-     * The default implementation returns <tt>null</tt>, leaving the rejecting interceptor to answer with its own
+     * The default implementation returns {@code null}, leaving the rejecting interceptor to answer with its own
      * status.
      * </p>
      *
@@ -69,7 +69,7 @@ public interface UnknownHandler {
      * @param actionName The action name
      * @param actionConfig The action config
      * @param resultCode The result code a dedicated result is wanted for
-     * @return A result dedicated to <tt>resultCode</tt>, can return <tt>null</tt>
+     * @return A result dedicated to {@code resultCode}, can return {@code null}
      * @throws StrutsException in case of errors
      */
     default Result handleDedicatedResult(ActionContext actionContext, String actionName, ActionConfig actionConfig,

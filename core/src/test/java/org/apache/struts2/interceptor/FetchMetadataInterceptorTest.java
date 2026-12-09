@@ -19,6 +19,7 @@
 package org.apache.struts2.interceptor;
 
 import org.apache.struts2.ActionContext;
+import org.apache.struts2.UnknownHandlerManager;
 import org.apache.struts2.XWorkTestCase;
 import org.apache.struts2.action.Action;
 import org.apache.struts2.config.DefaultPropertiesProvider;
@@ -30,8 +31,10 @@ import org.apache.struts2.config.entities.InterceptorStackConfig;
 import org.apache.struts2.config.entities.PackageConfig;
 import org.apache.struts2.config.entities.ResultConfig;
 import org.apache.struts2.config.providers.XmlConfigurationProvider;
+import org.apache.struts2.inject.Container;
 import org.apache.struts2.mock.MockActionInvocation;
 import org.apache.struts2.mock.MockActionProxy;
+import org.apache.struts2.result.Result;
 import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.config.StrutsXmlConfigurationProvider;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -63,6 +66,10 @@ import static org.apache.struts2.interceptor.ResourceIsolationPolicy.SITE_SAME_O
 import static org.apache.struts2.interceptor.ResourceIsolationPolicy.SITE_SAME_SITE;
 import static org.apache.struts2.interceptor.ResourceIsolationPolicy.VARY_HEADER;
 import static org.junit.Assert.assertNotEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class FetchMetadataInterceptorTest extends XWorkTestCase {
 
@@ -181,6 +188,20 @@ public class FetchMetadataInterceptorTest extends XWorkTestCase {
 
         assertEquals(SC_FORBIDDEN, interceptor.intercept(mai));
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+    }
+
+    public void testUnknownHandlerResultNotDedicatedToResultCodeSends403() throws Exception {
+        UnknownHandlerManager unknownHandlerManager = mock(UnknownHandlerManager.class);
+        when(unknownHandlerManager.hasUnknownHandlers()).thenReturn(true);
+        when(unknownHandlerManager.handleUnknownResult(any(), any(), any(), eq(SC_FORBIDDEN))).thenReturn(mock(Result.class));
+        when(unknownHandlerManager.handleDedicatedResult(any(), any(), any(), eq(SC_FORBIDDEN))).thenReturn(null);
+        Container container = mock(Container.class);
+        when(container.getInstance(UnknownHandlerManager.class)).thenReturn(unknownHandlerManager);
+        mai.getInvocationContext().withContainer(container);
+        request.addHeader(SEC_FETCH_SITE_HEADER, SITE_CROSS_SITE);
+        request.setServletPath("/index.action");
+
+        assertRejected("Expected interceptor to NOT accept this request");
     }
 
     public void testPathInExemptedPaths() throws Exception {

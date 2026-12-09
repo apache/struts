@@ -109,6 +109,7 @@ public class DefaultUnknownHandlerManager implements UnknownHandlerManager {
      * @param actionName the action name
      * @param actionConfig  the action config
      * @param resultCode the result code
+     * @return the first result dedicated to {@code resultCode}, or {@code null} when no handler has one
      * @since 7.6.0
      */
     public Result handleDedicatedResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {

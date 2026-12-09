@@ -281,7 +281,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
                                       ActionConfig actionConfig, String resultCode) throws StrutsException {
 
         Match match = scanForResult(actionContext, actionName, actionConfig, resultCode);
-        return match == null ? null : match.result;
+        return match == null ? null : match.result();
     }
 
     /**
@@ -298,7 +298,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
                                         ActionConfig actionConfig, String resultCode) throws StrutsException {
 
         Match match = scanForResult(actionContext, actionName, actionConfig, resultCode);
-        return match != null && match.dedicated ? match.result : null;
+        return match != null && match.dedicated() ? match.result() : null;
     }
 
     private Match scanForResult(ActionContext actionContext, String actionName, ActionConfig actionConfig,
@@ -460,15 +460,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
     /**
      * A result the scan matched, and whether the name it matched under carries the result code.
      */
-    private static class Match {
-        final Result result;
-        final boolean dedicated;
-
-        Match(Result result, boolean dedicated) {
-            this.result = result;
-            this.dedicated = dedicated;
-        }
-    }
+    private record Match(Result result, boolean dedicated) {}
 
     public static class Resource {
         final String path;

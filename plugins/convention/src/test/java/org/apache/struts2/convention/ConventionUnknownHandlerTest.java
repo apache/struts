@@ -321,13 +321,8 @@ public class ConventionUnknownHandlerTest extends TestCase {
                 capturingObjectFactory(built));
 
         assertNotNull(handler.handleUnknownResult(context(), "orders", ordersConfig(), "403"));
-        String rendered = lastPath(built);
-
-        if (handler.handleDedicatedResult(context(), "orders", ordersConfig(), "403") != null) {
-            assertEquals(rendered, lastPath(built));
-        } else {
-            assertEquals("/WEB-INF/content/admin/orders.jspx", rendered);
-        }
+        assertEquals("/WEB-INF/content/admin/orders.jspx", lastPath(built));
+        assertNull(handler.handleDedicatedResult(context(), "orders", ordersConfig(), "403"));
     }
 
     public void testNoDedicatedResultWhenNothingMatches() throws Exception {

@@ -21,7 +21,14 @@ package org.apache.struts2.ognl;
 import org.apache.struts2.test.TestArrayBean;
 import org.apache.struts2.StrutsInternalTestCase;
 
+import java.util.ArrayList;
+
 public class OgnlUtilStrutsTest extends StrutsInternalTestCase {
+
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{TestArrayBean.class, ArrayList.class};
+    }
 
     private OgnlUtil ognlUtil;
 

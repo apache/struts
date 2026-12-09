@@ -47,10 +47,31 @@ public class StrutsJUnit4InternalTestCase extends XWorkJUnit4TestCase {
         initDispatcher(null);
     }
 
+    /**
+     * Same as {@link StrutsInternalTestCase#isAllowlistEnabled()}: tests boot with the OGNL allowlist enforced, as
+     * shipped. Returning {@code false} is reserved for classes not migrated yet (WW-5662).
+     *
+     * @return {@code true} to run with the allowlist enforced
+     */
+    protected boolean isAllowlistEnabled() {
+        return true;
+    }
+
+    /**
+     * Same as {@link StrutsInternalTestCase#allowlistedFixtureClasses()}: test fixtures, and JDK classes they expose,
+     * that the OGNL expressions in this test use. Never list framework classes.
+     *
+     * @return the fixture classes to add to {@code struts.allowlist.classes}
+     */
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[0];
+    }
+
     protected void initDispatcher(Map<String, String> params) {
         StrutsTestCaseHelper.tearDown();
         servletContext = new StrutsMockServletContext();
-        dispatcher = StrutsTestCaseHelper.initDispatcher(servletContext, params);
+        dispatcher = StrutsTestCaseHelper.initDispatcher(servletContext,
+                StrutsInternalTestCase.withAllowlist(params, isAllowlistEnabled(), allowlistedFixtureClasses()));
         configurationManager = dispatcher.getConfigurationManager();
         configuration = configurationManager.getConfiguration();
         container = configuration.getContainer();

@@ -30,6 +30,11 @@ import java.util.Map;
 
 public class StrutsResultFactoryTest extends StrutsInternalTestCase {
 
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{MyResult.class};
+    }
+
     public void testAcceptParams() throws Exception {
         // given
         initDispatcherWithConfigs("struts-default.xml");

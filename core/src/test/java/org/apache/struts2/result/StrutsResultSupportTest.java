@@ -34,6 +34,16 @@ import java.util.List;
  */
 public class StrutsResultSupportTest extends StrutsInternalTestCase {
 
+    /**
+     * Not migrated to the shipped allowlist setting yet (WW-5662): this test pushes anonymous classes onto the
+     * value stack, and anonymous classes cannot be declared in {@link #allowlistedFixtureClasses()}. Turning them
+     * into named nested classes would let it migrate; left for a follow-up.
+     */
+    @Override
+    protected boolean isAllowlistEnabled() {
+        return false;
+    }
+
 
     public void testParse() throws Exception {
         ValueStack stack = ActionContext.getContext().getValueStack();

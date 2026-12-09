@@ -51,6 +51,11 @@ import static org.easymock.EasyMock.verify;
 
 public class CookieInterceptorTest extends StrutsInternalTestCase {
 
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{MockActionWithCookieAware.class, ModelDrivenActionWithNestedMember.class};
+    }
+
     /**
      * These tests construct {@link CookieInterceptor} via {@code new} rather than the DI container, so the
      * {@code @StrutsParameter} authorization gate added in WW-5627 has no injected services. We supply explicit

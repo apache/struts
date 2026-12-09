@@ -34,6 +34,11 @@ import freemarker.template.ObjectWrapper;
  */
 public class FreemarkerTest extends StrutsInternalTestCase {
 
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{TestAction.class, TestBean.class};
+    }
+
     TestAction testAction = null;
 
 

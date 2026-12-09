@@ -37,6 +37,11 @@ import org.apache.struts2.util.ValueStack;
  */
 public class DateTextFieldInterceptorTest extends StrutsInternalTestCase {
 
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{Person.class};
+    }
+
     private DateTextFieldInterceptor interceptor;
     private MockActionInvocation ai;
     private Map<String, Object> param;

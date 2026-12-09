@@ -64,6 +64,16 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 public class ActionFileUploadInterceptorTest extends StrutsInternalTestCase {
 
+    /**
+     * Not migrated to the shipped allowlist setting yet (WW-5662): this test builds the interceptor directly, so the
+     * per-invocation UploadPolicy is not allowlisted the way XmlDocConfigurationProvider does it;
+     * LazyParamsAllowlistTest covers that path with the allowlist on.
+     */
+    @Override
+    protected boolean isAllowlistEnabled() {
+        return false;
+    }
+
     private MockHttpServletRequest request;
     private ActionFileUploadInterceptor interceptor;
     private File tempDir;

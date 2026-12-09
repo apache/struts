@@ -32,6 +32,11 @@ import java.util.Map;
  */
 public class SubmitTest extends AbstractUITagTest {
 
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{TestBean.class};
+    }
+
     public void testButtonSimpleWithBody() throws Exception {
         TestAction testAction = (TestAction) action;
         testAction.setFoo("bar");

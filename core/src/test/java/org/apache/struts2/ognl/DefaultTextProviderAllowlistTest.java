@@ -19,66 +19,81 @@
 package org.apache.struts2.ognl;
 
 import org.apache.struts2.ActionContext;
-import org.apache.struts2.StrutsConstants;
-import org.apache.struts2.StrutsInternalTestCase;
-import org.apache.struts2.dispatcher.Dispatcher;
+import org.apache.struts2.StrutsJUnit4InternalTestCase;
 import org.apache.struts2.text.DefaultTextProvider;
+import org.apache.struts2.text.ReadOnlyTextProvider;
 import org.apache.struts2.text.TextProvider;
 import org.apache.struts2.util.StrutsUtil;
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.util.ValueStackFactory;
+import org.junit.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-import java.util.HashMap;
-import java.util.Map;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The value stack's default ({@code system}) text provider with {@code struts.allowlist.enable=true}, the shipped
- * default (WW-5891).
+ * The value stack's fallback to the {@code system} text provider with {@code struts.allowlist.enable=true}, the
+ * shipped default (WW-5891).
  */
-public class DefaultTextProviderAllowlistTest extends StrutsInternalTestCase {
+public class DefaultTextProviderAllowlistTest extends StrutsJUnit4InternalTestCase {
 
     private static final String KEY = "xwork.error.action.execution";
     private static final String MESSAGE = "Error during Action invocation";
 
-    @Override
-    protected Dispatcher initDispatcher(Map<String, String> params) {
-        Map<String, String> withAllowlist = params == null ? new HashMap<>() : new HashMap<>(params);
-        withAllowlist.put(StrutsConstants.STRUTS_ALLOWLIST_ENABLE, "true");
-        return super.initDispatcher(withAllowlist);
+    @Test
+    public void getTextFallsThroughToSystemTextProvider() {
+        ValueStack stack = newStack();
+
+        assertThat(stack.findValue("getText('" + KEY + "')")).isEqualTo(MESSAGE);
+        assertThat(stack.findValue("getText('" + KEY + "', 'fallback')")).isEqualTo(MESSAGE);
+        assertThat(stack.findValue("getText('no.such.key', 'fallback')")).isEqualTo("fallback");
+        assertThat(stack.findValue("hasKey('" + KEY + "')")).isEqualTo(Boolean.TRUE);
     }
 
-    public void testGetTextFallsThroughToSystemTextProvider() {
-        ValueStack stack = container.getInstance(ValueStackFactory.class).createValueStack();
-        ActionContext.of(stack.getContext()).bind();
-
-        assertEquals(MESSAGE, stack.findValue("getText('" + KEY + "')"));
-        assertEquals(MESSAGE, stack.findValue("getText('" + KEY + "', 'fallback')"));
-        assertEquals("fallback", stack.findValue("getText('no.such.key', 'fallback')"));
-    }
-
-    public void testStrutsUtilGetText() {
-        ValueStack stack = ActionContext.getContext().getValueStack();
+    @Test
+    public void strutsUtilGetText() {
+        ValueStack stack = newStack();
         StrutsUtil strutsUtil = new StrutsUtil(stack, new MockHttpServletRequest(), new MockHttpServletResponse());
 
-        assertEquals(MESSAGE, strutsUtil.getText(KEY));
+        assertThat(strutsUtil.getText(KEY)).isEqualTo(MESSAGE);
     }
 
-    public void testSystemTextProviderClassIsInProviderAllowlist() {
-        TextProvider systemTextProvider = container.getInstance(TextProvider.class, "system");
-        assertEquals(DefaultTextProvider.class, systemTextProvider.getClass());
+    @Test
+    public void onlyTheReadOnlyWrapperIsAllowlisted() {
+        assertThat(container.getInstance(TextProvider.class, "system")).isInstanceOf(DefaultTextProvider.class);
+        assertThat(newStack().getRoot().get(0)).isInstanceOf(ReadOnlyTextProvider.class);
 
-        assertTrue(container.getInstance(ProviderAllowlist.class).getProviderAllowlist().contains(DefaultTextProvider.class));
+        assertThat(container.getInstance(ProviderAllowlist.class).getProviderAllowlist())
+                .contains(ReadOnlyTextProvider.class)
+                .doesNotContain(DefaultTextProvider.class);
     }
 
-    public void testAllowlistStillAppliesToOtherObjectsOnTheStack() {
-        ValueStack stack = container.getInstance(ValueStackFactory.class).createValueStack();
-        ActionContext.of(stack.getContext()).bind();
+    @Test
+    public void systemTextProviderCannotBeChangedFromAnExpression() {
+        ValueStack stack = newStack();
+
+        stack.setValue("localizedTextProvider", null);
+        stack.setValue("delegate.localizedTextProvider", null);
+
+        assertThat(stack.findValue("delegate")).isNull();
+        assertThat(newStack().findValue("getText('" + KEY + "')")).isEqualTo(MESSAGE);
+        assertThat(container.getInstance(TextProvider.class, "system").getText(KEY)).isEqualTo(MESSAGE);
+    }
+
+    @Test
+    public void allowlistStillAppliesToOtherObjectsOnTheStack() {
+        ValueStack stack = newStack();
         stack.push(new NotAllowlisted());
 
-        assertNull(stack.findValue("secret"));
-        assertEquals(MESSAGE, stack.findValue("getText('" + KEY + "')"));
+        assertThat(stack.findValue("secret")).isNull();
+        assertThat(stack.findValue("getText('" + KEY + "')")).isEqualTo(MESSAGE);
+    }
+
+    private ValueStack newStack() {
+        ValueStack stack = container.getInstance(ValueStackFactory.class).createValueStack();
+        ActionContext.of(stack.getContext()).bind();
+        return stack;
     }
 
     public static class NotAllowlisted {

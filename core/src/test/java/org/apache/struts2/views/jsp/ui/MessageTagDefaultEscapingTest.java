@@ -24,8 +24,8 @@ import org.apache.struts2.views.jsp.AbstractUITagTest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * With the default escaper the message tags render exactly as before WW-5877, which escaped them with FreeMarker's
- * HTML output format: {@code < > & " '} are escaped, other characters are written as they are.
+ * With the default escaper the message tags escape exactly what FreeMarker's HTML output format escapes:
+ * {@code < > & " '} are escaped, other characters are written as they are.
  */
 public class MessageTagDefaultEscapingTest extends AbstractUITagTest {
 
@@ -34,44 +34,34 @@ public class MessageTagDefaultEscapingTest extends AbstractUITagTest {
 
     public void testActionMessage() throws Exception {
         ((TestAction) action).addActionMessage(MESSAGE);
-        ActionMessageTag tag = new ActionMessageTag();
-        tag.setPageContext(pageContext);
-        tag.doStartTag();
-        tag.doEndTag();
-
-        assertThat(writer.toString()).contains("<span>" + ESCAPED + "</span>");
+        assertThat(render(new ActionMessageTag(), null)).contains("<span>" + ESCAPED + "</span>");
     }
 
     public void testActionError() throws Exception {
         ((TestAction) action).addActionError(MESSAGE);
-        ActionErrorTag tag = new ActionErrorTag();
-        tag.setPageContext(pageContext);
-        tag.setTheme("html5");
-        tag.doStartTag();
-        tag.doEndTag();
-
-        assertThat(writer.toString()).contains("<span>" + ESCAPED + "</span>");
+        assertThat(render(new ActionErrorTag(), "html5")).contains("<span>" + ESCAPED + "</span>");
     }
 
     public void testFieldError() throws Exception {
         ((TestAction) action).addFieldError("foo", MESSAGE);
-        FieldErrorTag tag = new FieldErrorTag();
-        tag.setPageContext(pageContext);
-        tag.doStartTag();
-        tag.doEndTag();
-
-        assertThat(writer.toString()).contains("<span>" + ESCAPED + "</span>");
+        assertThat(render(new FieldErrorTag(), null)).contains("<span>" + ESCAPED + "</span>");
     }
 
     public void testInlineFieldError() throws Exception {
         ((TestAction) action).addFieldError("foo", MESSAGE);
         TextFieldTag tag = new TextFieldTag();
-        tag.setPageContext(pageContext);
-        tag.setTheme("xhtml");
         tag.setName("foo");
+
+        assertThat(render(tag, "xhtml")).contains("<span class=\"errorMessage\">" + ESCAPED + "</span>");
+    }
+
+    private String render(AbstractUITag tag, String theme) throws Exception {
+        tag.setPageContext(pageContext);
+        if (theme != null) {
+            tag.setTheme(theme);
+        }
         tag.doStartTag();
         tag.doEndTag();
-
-        assertThat(writer.toString()).contains("<span class=\"errorMessage\">" + ESCAPED + "</span>");
+        return writer.toString();
     }
 }

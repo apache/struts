@@ -18,6 +18,7 @@
  */
 package org.apache.struts2.components.escape;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 
 /**
@@ -29,6 +30,9 @@ import org.apache.commons.text.StringEscapeUtils;
  * override that hook only.
  */
 public class StrutsTagEscaper implements TagEscaper {
+
+    private static final String[] MARKUP_CHARS = {"&", "<", ">", "\"", "'"};
+    private static final String[] MARKUP_ENTITIES = {"&amp;", "&lt;", "&gt;", "&quot;", "&#39;"};
 
     @Override
     public String escape(EscapeConfig config, String value) {
@@ -65,31 +69,7 @@ public class StrutsTagEscaper implements TagEscaper {
      * @since 7.6.0
      */
     protected String escapeMarkup(String value) {
-        if (value == null) {
-            return null;
-        }
-        StringBuilder escaped = null;
-        for (int i = 0; i < value.length(); i++) {
-            String replacement = switch (value.charAt(i)) {
-                case '<' -> "&lt;";
-                case '>' -> "&gt;";
-                case '&' -> "&amp;";
-                case '"' -> "&quot;";
-                case '\'' -> "&#39;";
-                default -> null;
-            };
-            if (replacement != null && escaped == null) {
-                escaped = new StringBuilder(value.length() + 16).append(value, 0, i);
-            }
-            if (escaped != null) {
-                if (replacement != null) {
-                    escaped.append(replacement);
-                } else {
-                    escaped.append(value.charAt(i));
-                }
-            }
-        }
-        return escaped == null ? value : escaped.toString();
+        return StringUtils.replaceEach(value, MARKUP_CHARS, MARKUP_ENTITIES);
     }
 
     private static boolean isMessage(TagOrigin origin) {

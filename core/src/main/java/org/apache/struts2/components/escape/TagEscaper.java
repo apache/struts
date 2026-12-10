@@ -19,8 +19,10 @@
 package org.apache.struts2.components.escape;
 
 /**
- * Escapes the values rendered by the {@code property} and {@code text} tags, and the parameters nested in the
- * {@code text} tag when parameter escaping is enabled ({@link EscapeConfig#target()}).
+ * Escapes the values rendered by the {@code property} and {@code text} tags, the parameters nested in the
+ * {@code text} tag when parameter escaping is enabled ({@link EscapeConfig#target()}), and the messages written by the
+ * {@code actionmessage}, {@code actionerror} and {@code fielderror} tags and by the inline field errors of the form
+ * tags ({@link EscapeConfig#origin()} tells them apart).
  * <p>
  * The instance is selected with {@link org.apache.struts2.StrutsConstants#STRUTS_TAG_ESCAPER}; replacing the
  * default {@link StrutsTagEscaper} makes the application responsible for the safety of the rendered output.

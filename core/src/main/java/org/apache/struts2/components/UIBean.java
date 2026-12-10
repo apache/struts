@@ -544,6 +544,8 @@ public abstract class UIBean extends Component {
 
     protected ScopedConstantProvider scopedConstantProvider;
 
+    private TagEscaper tagEscaper;
+
     protected TemplateEngineManager templateEngineManager;
 
     protected CspNonceReader cspNonceReader;
@@ -566,8 +568,6 @@ public abstract class UIBean extends Component {
     public void setDefaultUITheme(String theme) {
         this.defaultUITheme = theme;
     }
-
-    private TagEscaper tagEscaper;
 
     @Inject
     public void setScopedConstantProvider(ScopedConstantProvider scopedConstantProvider) {

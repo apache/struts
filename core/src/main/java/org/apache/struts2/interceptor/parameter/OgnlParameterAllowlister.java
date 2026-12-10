@@ -37,16 +37,16 @@ import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.Optional;
 
-
 /**
  * Default {@link ParameterAllowlister}. Registers the root property's class (and generic type args for {@code depth >= 2})
- * into the OGNL {@link ThreadAllowlist} so OGNL may introspect and traverse a nested path on the value stack. Logic is
- * extracted verbatim from {@code ParametersInterceptor.performOgnlAllowlisting} so the OGNL parameter and cookie
- * channels share a single implementation.
+ * into the OGNL {@link ThreadAllowlist} so OGNL may introspect and traverse a nested path on the value stack. The OGNL
+ * parameter and cookie channels share this implementation. The root property and depth come from a
+ * {@link ParameterPath}: parsed from the name for {@link #primeAllowlistForParsedPath}, derived from its text for
+ * {@link #primeAllowlistForPath}.
  *
  * <p>No-ops when:
  * <ul>
- *   <li>{@code paramDepth == 0} — shallow setter; OGNL does not need to traverse</li>
+ *   <li>the depth is 0 — shallow setter; OGNL does not need to traverse</li>
  *   <li>the root property has no {@code @StrutsParameter} annotation reachable via {@link java.beans.PropertyDescriptor}
  *       or as a public field (e.g. a {@code ModelDriven} model whose properties are not individually annotated). A
  *       {@code LOG.debug} names the object that primed nothing, so a path OGNL then refuses can be traced back.</li>

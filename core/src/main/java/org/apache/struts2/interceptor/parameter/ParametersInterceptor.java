@@ -34,7 +34,6 @@ import org.apache.struts2.interceptor.MethodFilterInterceptor;
 import org.apache.struts2.ognl.OgnlUtil;
 import org.apache.struts2.ognl.ThreadAllowlist;
 import org.apache.struts2.security.AcceptedPatternsChecker;
-import org.apache.struts2.security.DefaultAcceptedPatternsChecker;
 import org.apache.struts2.security.ExcludedPatternsChecker;
 import org.apache.struts2.util.ClearableValueStack;
 import org.apache.struts2.util.MemberAccessValueStack;
@@ -405,8 +404,9 @@ public class ParametersInterceptor extends MethodFilterInterceptor {
      * Authorization is delegated to {@link ParameterAuthorizer}. If authorized, OGNL allowlisting is performed as a
      * second pass (this is specific to the OGNL-based parameter injection path and not shared with other input channels).
      * <p>
-     * Note that this logic relies on the use of {@link DefaultAcceptedPatternsChecker#NESTING_CHARS} and may also
-     * be adversely impacted by the use of custom OGNL property accessors.
+     * The root property and depth are taken from the parsed name ({@link ParameterPath#parse}); a name that does not
+     * parse to a path is judged by its text through {@link ParameterAuthorizer#isAuthorized(String, Object, Object)}.
+     * Custom OGNL property accessors may resolve a name differently from what this check assumes.
      */
     protected boolean isParameterAnnotatedAndAllowlist(String name, Object action) {
         if (!requireAnnotations) {

@@ -23,7 +23,7 @@ import java.lang.reflect.Member;
 /**
  * Decides, while one parameter is being bound, whether OGNL may use a member it has actually resolved.
  * <p>
- * {@link org.apache.struts2.interceptor.parameter.ParameterAuthorizer#isAuthorized} runs before OGNL and has to predict
+ * {@link org.apache.struts2.interceptor.parameter.ParameterAuthorizer} runs before OGNL and has to predict
  * which accessor or field OGNL will go through. This guard runs where OGNL resolves the member, so a difference between
  * that prediction and OGNL's name resolution fails closed. It adds to the authorizer and does not replace it: a
  * Map-backed model and custom property accessors never reach it.

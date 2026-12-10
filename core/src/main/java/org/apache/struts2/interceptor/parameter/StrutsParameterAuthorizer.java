@@ -161,11 +161,15 @@ public class StrutsParameterAuthorizer implements ParameterAuthorizer {
     }
 
     /**
-     * The nesting depth of a parameter name as OGNL parses it, or {@link Long#MAX_VALUE} (the most restrictive depth)
-     * if it does not parse to a path that starts with a named property.
+     * The nesting depth of a parameter name as OGNL parses it or, if it does not parse to a path, as derived from its
+     * text, the same fallback the interceptors use for authorization. {@link Long#MAX_VALUE} (the most restrictive
+     * depth) if neither gives a path.
      */
     private long parameterDepth(String parameterName) {
         ParameterPath path = ParameterPath.parse(parameterName, ognlUtil);
+        if (path == null) {
+            path = ParameterPath.fromText(parameterName);
+        }
         return path == null ? Long.MAX_VALUE : path.getDepth();
     }
 

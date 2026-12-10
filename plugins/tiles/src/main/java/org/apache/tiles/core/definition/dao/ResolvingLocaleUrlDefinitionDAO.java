@@ -60,14 +60,18 @@ public class ResolvingLocaleUrlDefinitionDAO extends CachingLocaleUrlDefinitionD
     }
 
     @Override
-    protected Map<String, Definition> loadDefinitions(Locale customizationKey) {
-        Map<String, Definition> localeDefsMap = super.loadDefinitions(customizationKey);
+    protected Map<String, Definition> loadDefinitionsFromResources(Locale customizationKey) {
+        Map<String, Definition> localeDefsMap = loadRawDefinitionsFromResources(customizationKey);
         Map<String, Definition> defsMap = definitionResolver
                 .storeDefinitionPatterns(copyDefinitionMap(localeDefsMap),
                         customizationKey);
-        resolveInheritances(defsMap, customizationKey);
-        locale2definitionMap.put(customizationKey, defsMap);
-        return defsMap;
+        try {
+            resolveInheritances(defsMap, customizationKey);
+        } catch (RuntimeException ex) {
+            definitionResolver.removePatternPaths(customizationKey);
+            throw ex;
+        }
+        return cacheDefinitions(customizationKey, defsMap);
     }
 
     /** {@inheritDoc} */

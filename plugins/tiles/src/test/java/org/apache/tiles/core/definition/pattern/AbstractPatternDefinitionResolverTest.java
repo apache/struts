@@ -22,10 +22,17 @@ package org.apache.tiles.core.definition.pattern;
 import org.apache.tiles.api.Definition;
 import org.junit.Test;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.easymock.EasyMock.createMock;
 import static org.easymock.EasyMock.expect;
@@ -33,6 +40,7 @@ import static org.easymock.EasyMock.replay;
 import static org.easymock.EasyMock.verify;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 /**
  * Tests {@link AbstractPatternDefinitionResolver}.
@@ -106,6 +114,60 @@ public class AbstractPatternDefinitionResolverTest {
             resolver.resolveDefinition("firstTransformed", 1));
 
         verify(firstMatcher, thirdMatcher);
+    }
+
+    @Test
+    public void testConcurrentStoreResolveAndClear() throws Exception {
+        Definition matched = new Definition("matched", null, null);
+        PatternDefinitionResolver<Integer> concurrentResolver = new AbstractPatternDefinitionResolver<>() {
+            @Override
+            protected Map<String, Definition> addDefinitionsAsPatternMatchers(List<DefinitionPatternMatcher> matchers,
+                                                                              Map<String, Definition> defsMap) {
+                for (String key : defsMap.keySet()) {
+                    matchers.add(name -> key.equals(name) ? matched : null);
+                }
+                return Map.of();
+            }
+        };
+
+        int threads = 8;
+        CyclicBarrier barrier = new CyclicBarrier(threads);
+        List<Throwable> errors = new CopyOnWriteArrayList<>();
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            List<Future<?>> futures = new ArrayList<>();
+            for (int t = 0; t < threads; t++) {
+                final boolean writer = (t % 2 == 0);
+                futures.add(pool.submit(() -> {
+                    try {
+                        barrier.await(5, TimeUnit.SECONDS);
+                        for (int i = 0; i < 400; i++) {
+                            int key = i % 4;
+                            if (writer) {
+                                concurrentResolver.storeDefinitionPatterns(
+                                    Map.of("p" + (i % 5), new Definition("p" + (i % 5), null, null)), key);
+                                if (i % 3 == 0) {
+                                    concurrentResolver.clearPatternPaths(key);
+                                } else if (i % 5 == 0) {
+                                    concurrentResolver.removePatternPaths(key);
+                                }
+                            } else {
+                                concurrentResolver.resolveDefinition("p" + (i % 5), key);
+                            }
+                        }
+                    } catch (Throwable ex) {
+                        errors.add(ex);
+                    }
+                }));
+            }
+            for (Future<?> f : futures) {
+                f.get(30, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertTrue("Concurrent resolver access failed: " + errors, errors.isEmpty());
     }
 
     private void testResolveDefinitionImpl() {

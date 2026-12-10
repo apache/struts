@@ -21,6 +21,7 @@ package org.apache.tiles.core.definition.pattern;
 import org.apache.tiles.api.Definition;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -43,18 +44,27 @@ public abstract class AbstractPatternDefinitionResolver<T> implements PatternDef
 
     /** {@inheritDoc} */
     public Definition resolveDefinition(String name, T customizationKey) {
-        Definition retValue = null;
-        if (localePatternPaths.containsKey(customizationKey)) {
-            retValue = searchAndResolveDefinition(localePatternPaths
-                    .get(customizationKey), name);
+        List<DefinitionPatternMatcher> paths = localePatternPaths.get(customizationKey);
+        if (paths != null) {
+            return searchAndResolveDefinition(paths, name);
         }
-        return retValue;
+        return null;
     }
 
     /** {@inheritDoc} */
     public Map<String, Definition> storeDefinitionPatterns(Map<String, Definition> localeDefsMap, T customizationKey) {
-        List<DefinitionPatternMatcher> lpaths = localePatternPaths.computeIfAbsent(customizationKey, k -> new ArrayList<>());
-        return addDefinitionsAsPatternMatchers(lpaths, localeDefsMap);
+        List<DefinitionPatternMatcher> newMatchers = new ArrayList<>();
+        Map<String, Definition> extracted = addDefinitionsAsPatternMatchers(newMatchers, localeDefsMap);
+        localePatternPaths.compute(customizationKey, (k, existing) -> {
+            if (existing == null || existing.isEmpty()) {
+                return Collections.unmodifiableList(newMatchers);
+            }
+            List<DefinitionPatternMatcher> merged = new ArrayList<>(existing.size() + newMatchers.size());
+            merged.addAll(existing);
+            merged.addAll(newMatchers);
+            return Collections.unmodifiableList(merged);
+        });
+        return extracted;
     }
 
     /**
@@ -100,8 +110,7 @@ public abstract class AbstractPatternDefinitionResolver<T> implements PatternDef
      */
     @Override
     public void clearPatternPaths(T customizationKey) {
-        if (localePatternPaths.get(customizationKey) != null)
-            localePatternPaths.get(customizationKey).clear();
+        localePatternPaths.remove(customizationKey);
     }
 
     /** {@inheritDoc} */

@@ -31,11 +31,10 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Base abstract class for a DAO that is based on URLs and locale as a
@@ -83,7 +82,7 @@ public abstract class BaseLocaleUrlDefinitionDAO implements DefinitionDAO<Locale
      */
     public BaseLocaleUrlDefinitionDAO(ApplicationContext applicationContext) {
         this.applicationContext = applicationContext;
-        lastModifiedDates = new HashMap<>();
+        lastModifiedDates = new ConcurrentHashMap<>();
     }
 
     public void setSources(List<ApplicationResource> sources) {
@@ -107,14 +106,17 @@ public abstract class BaseLocaleUrlDefinitionDAO implements DefinitionDAO<Locale
     public boolean refreshRequired() {
         boolean status = false;
 
-        Set<String> paths = lastModifiedDates.keySet();
-
         try {
-            for (String path : paths) {
-                Long lastModifiedDate = lastModifiedDates.get(path);
+            for (Map.Entry<String, Long> entry : lastModifiedDates.entrySet()) {
+                String path = entry.getKey();
+                Long lastModifiedDate = entry.getValue();
                 ApplicationResource resource = applicationContext.getResource(path);
+                if (resource == null) {
+                    status = true;
+                    break;
+                }
                 long newModDate = resource.getLastModified();
-                if (newModDate != lastModifiedDate) {
+                if (lastModifiedDate == null || newModDate != lastModifiedDate) {
                     status = true;
                     break;
                 }

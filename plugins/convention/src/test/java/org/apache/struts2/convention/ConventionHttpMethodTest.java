@@ -105,6 +105,28 @@ public class ConventionHttpMethodTest extends StrutsJUnit4TestCase<Object> {
     }
 
     @Test
+    public void actionWhoseOnlyViewIsNamedAfterItAllowsListedMethod() throws Exception {
+        request.setMethod("POST");
+
+        String output = executeAction(NAMESPACE + "/report.action");
+
+        assertTrue(output.contains("report executed"));
+    }
+
+    /**
+     * The view named after the action is not a rejection page, so the interceptor keeps its status rather than
+     * letting the unknown handler answer the {@code bad-request} result with it.
+     */
+    @Test
+    public void rejectionDoesNotRenderTheViewNamedAfterTheAction() throws Exception {
+        dispatch("GET", NAMESPACE + "/report.action");
+
+        assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, response.getStatus());
+        assertEquals("POST", response.getHeader("Allow"));
+        assertEquals("", response.getContentAsString());
+    }
+
+    @Test
     public void actionWithDeclaredBadRequestResultAllowsListedMethod() throws Exception {
         request.setMethod("PUT");
 

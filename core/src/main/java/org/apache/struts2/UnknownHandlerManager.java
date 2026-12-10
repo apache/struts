@@ -33,6 +33,21 @@ public interface UnknownHandlerManager {
     Result handleUnknownResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode);
 
     /**
+     * Asks the UnknownHandlers for a result dedicated to the given result code.
+     *
+     * <p>
+     * The default implementation returns {@code null}, so a manager written against an earlier version supplies no
+     * rejection page and the interceptor answers with its own status.
+     * </p>
+     *
+     * @since 7.6.0
+     * @see UnknownHandler#handleDedicatedResult(ActionContext, String, ActionConfig, String)
+     */
+    default Result handleDedicatedResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {
+        return null;
+    }
+
+    /**
      * Tries to handle passed methodName if cannot find method should re
      *
      * @param action Action's instance

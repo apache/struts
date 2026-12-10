@@ -19,7 +19,9 @@
 package org.apache.struts2.interceptor;
 
 import org.apache.struts2.ActionContext;
+import org.apache.struts2.UnknownHandlerManager;
 import org.apache.struts2.XWorkTestCase;
+import org.apache.struts2.action.Action;
 import org.apache.struts2.config.DefaultPropertiesProvider;
 import org.apache.struts2.config.RuntimeConfiguration;
 import org.apache.struts2.config.StrutsBeanSelectionProvider;
@@ -27,8 +29,12 @@ import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.entities.InterceptorMapping;
 import org.apache.struts2.config.entities.InterceptorStackConfig;
 import org.apache.struts2.config.entities.PackageConfig;
+import org.apache.struts2.config.entities.ResultConfig;
 import org.apache.struts2.config.providers.XmlConfigurationProvider;
+import org.apache.struts2.inject.Container;
 import org.apache.struts2.mock.MockActionInvocation;
+import org.apache.struts2.mock.MockActionProxy;
+import org.apache.struts2.result.Result;
 import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.config.StrutsXmlConfigurationProvider;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -60,13 +66,17 @@ import static org.apache.struts2.interceptor.ResourceIsolationPolicy.SITE_SAME_O
 import static org.apache.struts2.interceptor.ResourceIsolationPolicy.SITE_SAME_SITE;
 import static org.apache.struts2.interceptor.ResourceIsolationPolicy.VARY_HEADER;
 import static org.junit.Assert.assertNotEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 public class FetchMetadataInterceptorTest extends XWorkTestCase {
 
     private final FetchMetadataInterceptor interceptor = new FetchMetadataInterceptor();
     private final MockActionInvocation mai = new MockActionInvocation();
     private final MockHttpServletRequest request = new MockHttpServletRequest();
-    private final MockHttpServletResponse response = new MockHttpServletResponse();
+    private MockHttpServletResponse response = new MockHttpServletResponse();
     private static final String ACCEPT_ENCODING_VALUE = "Accept-Encoding";
     private static final String VARY_HEADER_VALUE = String.format("%s,%s,%s,%s", SEC_FETCH_DEST_HEADER, SEC_FETCH_MODE_HEADER, SEC_FETCH_SITE_HEADER, SEC_FETCH_USER_HEADER);
     private static final String SC_FORBIDDEN = String.valueOf(HttpServletResponse.SC_FORBIDDEN);
@@ -80,6 +90,23 @@ public class FetchMetadataInterceptorTest extends XWorkTestCase {
         ServletActionContext.setResponse(response);
         ActionContext context = ServletActionContext.getActionContext();
         mai.setInvocationContext(context);
+        MockActionProxy proxy = new MockActionProxy();
+        proxy.setConfig(new ActionConfig.Builder("package", "action", "").build());
+        mai.setProxy(proxy);
+    }
+
+    private void assertRejected(String message) throws Exception {
+        assertRejected(message, interceptor);
+    }
+
+    private void assertRejected(String message, FetchMetadataInterceptor target) throws Exception {
+        // a rejection commits the response, so give each one its own, on the context the interceptor reads
+        response = new MockHttpServletResponse();
+        ServletActionContext.setResponse(response);
+        mai.getInvocationContext().withServletResponse(response);
+
+        assertEquals(message, Action.NONE, target.intercept(mai));
+        assertEquals(message, HttpServletResponse.SC_FORBIDDEN, response.getStatus());
     }
 
     public void testNoSite() throws Exception {
@@ -121,7 +148,7 @@ public class FetchMetadataInterceptorTest extends XWorkTestCase {
             request.addHeader(SEC_FETCH_DEST_HEADER, DEST_DOCUMENT);
             request.setMethod(method);
 
-            assertEquals("Expected interceptor to NOT accept cross-site " + method + " navigation", SC_FORBIDDEN, interceptor.intercept(mai));
+            assertRejected("Expected interceptor to NOT accept cross-site " + method + " navigation");
         }
     }
 
@@ -135,7 +162,7 @@ public class FetchMetadataInterceptorTest extends XWorkTestCase {
             request.addHeader(SEC_FETCH_DEST_HEADER, modeAndDest[1]);
             request.setMethod("GET");
 
-            assertEquals("Expected interceptor to NOT accept cross-site GET " + modeAndDest[0] + "/" + modeAndDest[1], SC_FORBIDDEN, interceptor.intercept(mai));
+            assertRejected("Expected interceptor to NOT accept cross-site GET " + modeAndDest[0] + "/" + modeAndDest[1]);
         }
     }
 
@@ -146,8 +173,35 @@ public class FetchMetadataInterceptorTest extends XWorkTestCase {
             request.addHeader(SEC_FETCH_DEST_HEADER, header);
             request.setMethod("GET");
 
-            assertEquals("Expected interceptor to NOT accept this request", SC_FORBIDDEN, interceptor.intercept(mai));
+            assertRejected("Expected interceptor to NOT accept this request");
         }
+    }
+
+    public void testRejectionUsesMappedForbiddenResult() throws Exception {
+        MockActionProxy proxy = new MockActionProxy();
+        proxy.setConfig(new ActionConfig.Builder("package", "action", "")
+            .addResultConfig(new ResultConfig.Builder(SC_FORBIDDEN, "result").build())
+            .build());
+        mai.setProxy(proxy);
+        request.addHeader(SEC_FETCH_SITE_HEADER, SITE_CROSS_SITE);
+        request.setServletPath("/index.action");
+
+        assertEquals(SC_FORBIDDEN, interceptor.intercept(mai));
+        assertEquals(HttpServletResponse.SC_OK, response.getStatus());
+    }
+
+    public void testUnknownHandlerResultNotDedicatedToResultCodeSends403() throws Exception {
+        UnknownHandlerManager unknownHandlerManager = mock(UnknownHandlerManager.class);
+        when(unknownHandlerManager.hasUnknownHandlers()).thenReturn(true);
+        when(unknownHandlerManager.handleUnknownResult(any(), any(), any(), eq(SC_FORBIDDEN))).thenReturn(mock(Result.class));
+        when(unknownHandlerManager.handleDedicatedResult(any(), any(), any(), eq(SC_FORBIDDEN))).thenReturn(null);
+        Container container = mock(Container.class);
+        when(container.getInstance(UnknownHandlerManager.class)).thenReturn(unknownHandlerManager);
+        mai.getInvocationContext().withContainer(container);
+        request.addHeader(SEC_FETCH_SITE_HEADER, SITE_CROSS_SITE);
+        request.setServletPath("/index.action");
+
+        assertRejected("Expected interceptor to NOT accept this request");
     }
 
     public void testPathInExemptedPaths() throws Exception {
@@ -161,7 +215,7 @@ public class FetchMetadataInterceptorTest extends XWorkTestCase {
         request.addHeader(SEC_FETCH_SITE_HEADER, "foo");
         request.setServletPath("/foobar");
 
-        assertEquals("Expected interceptor to NOT accept this request", SC_FORBIDDEN, interceptor.intercept(mai));
+        assertRejected("Expected interceptor to NOT accept this request");
     }
 
     public void testPathInfoInExemptedPaths() throws Exception {
@@ -178,7 +232,7 @@ public class FetchMetadataInterceptorTest extends XWorkTestCase {
         request.setContextPath("/foo");
         request.setServletPath("/index.action");
 
-        assertEquals("Expected interceptor to NOT accept this request", SC_FORBIDDEN, interceptor.intercept(mai));
+        assertRejected("Expected interceptor to NOT accept this request");
     }
 
     public void testIncludedPathInExemptedPaths() throws Exception {
@@ -250,7 +304,7 @@ public class FetchMetadataInterceptorTest extends XWorkTestCase {
         request.removeHeader(SEC_FETCH_SITE_HEADER);
         request.addHeader(SEC_FETCH_SITE_HEADER, "foo");
         request.setServletPath("/foo");
-        assertEquals("Expected interceptor to NOT accept this request [/foo]", SC_FORBIDDEN, configuredFetchMetadataInterceptor.intercept(mai));
+        assertRejected("Expected interceptor to NOT accept this request [/foo]", configuredFetchMetadataInterceptor);
         request.setServletPath("/fetchMetadataExemptedGlobal.action");
         assertNotEquals("Expected interceptor to accept this request [/fetchMetadataExemptedGlobal]", SC_FORBIDDEN, configuredFetchMetadataInterceptor.intercept(mai));
         request.setServletPath("/someOtherPath.action");
@@ -305,7 +359,7 @@ public class FetchMetadataInterceptorTest extends XWorkTestCase {
         request.removeHeader(SEC_FETCH_SITE_HEADER);
         request.addHeader(SEC_FETCH_SITE_HEADER, fetchMetadataNotExemptedActionConfig.getName());
         request.setServletPath("/" + fetchMetadataNotExemptedActionConfig.getName() + ".action");
-        assertEquals("Expected interceptor to NOT accept this request [" + "/" + fetchMetadataNotExemptedActionConfig.getName() + ".action" + "]", SC_FORBIDDEN, configuredFetchMetadataInterceptor.intercept(mai));
+        assertRejected("Expected interceptor to NOT accept this request [" + "/" + fetchMetadataNotExemptedActionConfig.getName() + ".action" + "]", configuredFetchMetadataInterceptor);
 
         // Test fetchMetadata interceptor for the "fetchMetadataExemptedGlobal" action.
         currentActionInterceptors = fetchMetadataExemptedGlobalActionConfig.getInterceptors();

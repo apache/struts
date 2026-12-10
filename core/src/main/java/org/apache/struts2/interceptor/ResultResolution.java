@@ -34,6 +34,7 @@ public final class ResultResolution {
 
     /**
      * @return true when the action maps {@code resultName} (or a catch-all) or an unknown handler supplies a result
+     * dedicated to {@code resultName}
      * @since 7.5.0
      */
     public static boolean canResolve(ActionInvocation invocation, String resultName) {
@@ -43,7 +44,7 @@ public final class ResultResolution {
         }
         UnknownHandlerManager unknownHandlerManager = invocation.getInvocationContext().getContainer().getInstance(UnknownHandlerManager.class);
         return unknownHandlerManager.hasUnknownHandlers()
-            && unknownHandlerManager.handleUnknownResult(invocation.getInvocationContext(),
+            && unknownHandlerManager.handleDedicatedResult(invocation.getInvocationContext(),
                 invocation.getProxy().getActionName(), config, resultName) != null;
     }
 }

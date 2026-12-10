@@ -103,6 +103,27 @@ public class DefaultUnknownHandlerManager implements UnknownHandlerManager {
     }
 
     /**
+     * Iterate over UnknownHandlers and return the first result dedicated to the given result code
+     *
+     * @param actionContext the action context
+     * @param actionName the action name
+     * @param actionConfig  the action config
+     * @param resultCode the result code
+     * @return the first result dedicated to {@code resultCode}, or {@code null} when no handler has one
+     * @since 7.6.0
+     */
+    public Result handleDedicatedResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {
+        for (UnknownHandler unknownHandler : unknownHandlers) {
+            Result result = unknownHandler.handleDedicatedResult(actionContext, actionName, actionConfig, resultCode);
+            if (result != null) {
+                return result;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Iterate over UnknownHandlers and return the result of the first one that can handle it.
      * Must throw an exception if method cannot be handled.
      *

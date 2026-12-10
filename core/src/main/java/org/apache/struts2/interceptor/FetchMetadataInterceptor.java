@@ -21,6 +21,7 @@ package org.apache.struts2.interceptor;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.RequestUtils;
+import org.apache.struts2.action.Action;
 import org.apache.struts2.inject.Inject;
 import org.apache.struts2.interceptor.AbstractInterceptor;
 import org.apache.struts2.util.TextParseUtil;
@@ -29,6 +30,7 @@ import org.apache.logging.log4j.Logger;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -80,7 +82,22 @@ public class FetchMetadataInterceptor extends AbstractInterceptor {
         }
 
         LOG.warn("Fetch metadata rejected cross-origin request to: {}", path);
-        return SC_FORBIDDEN;
+        return rejectRequest(invocation);
+    }
+
+    /**
+     * @return the forbidden result name when the action maps that result, otherwise {@link Action#NONE}
+     * after sending {@code 403 Forbidden}
+     * @since 7.6.0
+     */
+    protected String rejectRequest(ActionInvocation invocation) throws IOException {
+        if (ResultResolution.canResolve(invocation, SC_FORBIDDEN)) {
+            return SC_FORBIDDEN;
+        }
+
+        LOG.debug("No result mapped for: {}, sending: {}", SC_FORBIDDEN, HttpServletResponse.SC_FORBIDDEN);
+        invocation.getInvocationContext().getServletResponse().sendError(HttpServletResponse.SC_FORBIDDEN);
+        return Action.NONE;
     }
 
     /**

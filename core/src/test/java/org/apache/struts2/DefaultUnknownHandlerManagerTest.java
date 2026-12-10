@@ -20,6 +20,8 @@ package org.apache.struts2;
 
 import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.providers.SomeUnknownHandler;
+import org.apache.struts2.result.Result;
+import org.apache.struts2.result.ServletDispatcherResult;
 
 import junit.framework.TestCase;
 
@@ -65,6 +67,51 @@ public class DefaultUnknownHandlerManagerTest extends TestCase {
             assertEquals(result, "specialActionMethod");
         }
 
+    }
+
+    /**
+     * A handler that does not implement the dedicated lookup supplies no rejection page.
+     */
+    public void testHandleDedicatedResultDefaultsToNull() {
+        DefaultUnknownHandlerManager defaultUnknownHandlerManager = new DefaultUnknownHandlerManager();
+        defaultUnknownHandlerManager.unknownHandlers = new ArrayList<>();
+        defaultUnknownHandlerManager.unknownHandlers.add(someUnknownHandler);
+
+        assertNull(defaultUnknownHandlerManager.handleDedicatedResult(null, "arbitraryActionName", actionConfig, "403"));
+    }
+
+    /**
+     * Relationship when the dedicated lookup is answered by a handler.
+     */
+    public void testHandleDedicatedResultIsDelegated() {
+        Result dedicated = new ServletDispatcherResult("/WEB-INF/content/403.jsp");
+        DefaultUnknownHandlerManager defaultUnknownHandlerManager = new DefaultUnknownHandlerManager();
+        defaultUnknownHandlerManager.unknownHandlers = new ArrayList<>();
+        defaultUnknownHandlerManager.unknownHandlers.add(someUnknownHandler);
+        defaultUnknownHandlerManager.unknownHandlers.add(new UnknownHandler() {
+            @Override
+            public ActionConfig handleUnknownAction(String namespace, String actionName) {
+                return null;
+            }
+
+            @Override
+            public Result handleUnknownResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {
+                return null;
+            }
+
+            @Override
+            public Result handleDedicatedResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {
+                return "403".equals(resultCode) ? dedicated : null;
+            }
+
+            @Override
+            public Object handleUnknownActionMethod(Object action, String methodName) {
+                return null;
+            }
+        });
+
+        assertSame(dedicated, defaultUnknownHandlerManager.handleDedicatedResult(null, "arbitraryActionName", actionConfig, "403"));
+        assertNull(defaultUnknownHandlerManager.handleDedicatedResult(null, "arbitraryActionName", actionConfig, "bad-request"));
     }
 
     @Override

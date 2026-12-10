@@ -33,7 +33,7 @@
     <name>Struts 2 Maven Plugin [EXPERIMENTAL]</name>
 
     <properties>
-        <maven.api.version>3.9.16</maven.api.version>
+        <maven.api.version>3.10.2</maven.api.version>
         <maven.plugin.tools.version>3.16.0</maven.plugin.tools.version>
         <skipITs>false</skipITs>
     </properties>

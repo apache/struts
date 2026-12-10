@@ -220,6 +220,17 @@ public class ConventionUnknownHandlerTest extends TestCase {
         }
     }
 
+    /** Dot segments that resolve inside the result location are normalised and the view is still looked up. */
+    public void testUnknownActionDotSegmentsInsideResultRootAreStillLookedUp() throws Exception {
+        List<String> requested = new ArrayList<>();
+        ConventionUnknownHandler handler = scopedHandler(recordingServletContext(requested),
+                new PackageConfig.Builder(DEFAULT_PARENT).build(), null);
+
+        handler.handleUnknownAction("/a/..", "b");
+
+        assertTrue("expected /WEB-INF/content/b.jsp in " + requested, requested.contains("/WEB-INF/content/b.jsp"));
+    }
+
     public void testUnknownResultDotSegmentsCannotEscapeResultRoot() throws Exception {
         List<String> requested = new ArrayList<>();
         ConventionUnknownHandler handler = scopedHandler(recordingServletContext(requested),

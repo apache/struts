@@ -137,9 +137,8 @@ public class ConventionUnknownHandler implements UnknownHandler {
         }
 
         Map<String, ResultTypeConfig> resultsByExtension = conventionsService.getResultTypesByExtension(parentPackage);
-        // the configured result location alone, without the request-derived namespace
-        String requiredRoot = conventionsService.determineResultPath((ActionConfig) null, parentPackage);
-        ResourceLookup lookup = new ResourceLookup(new ResultLocation(requiredRoot), resultsByExtension);
+        ResultLocation resultLocation = new ResultLocation(conventionsService.determineResultPath((ActionConfig) null, parentPackage));
+        ResourceLookup lookup = new ResourceLookup(resultLocation, resultsByExtension);
         String pathPrefix = determinePath(null, parentPackage, namespace);
         ActionConfig actionConfig = null;
 
@@ -195,7 +194,8 @@ public class ConventionUnknownHandler implements UnknownHandler {
         return actionConfig;
     }
 
-    protected record ResultLocation(String root) {
+    /** @since 7.6.0 */
+    public record ResultLocation(String root) {
         public ResultLocation {
             root = StaticContentLoader.Validator.canonicalisePath(root).map(path -> "/" + path).orElse(null);
         }
@@ -210,23 +210,27 @@ public class ConventionUnknownHandler implements UnknownHandler {
         }
     }
 
-    protected record ResourceLookup(ResultLocation location, Map<String, ResultTypeConfig> resultsByExtension) {
-        public ResourceLookup {}
-    }
+    /** @since 7.6.0 */
+    public record ResourceLookup(ResultLocation location, Map<String, ResultTypeConfig> resultsByExtension) {}
 
-    protected record ResultLookup(ResourceLookup resources, String resultCode, ActionContext actionContext) {
-        public ResultLookup {}
-    }
+    /** @since 7.6.0 */
+    public record ResultLookup(ResourceLookup resources, String resultCode, ActionContext actionContext) {}
 
-    /**
-     * @deprecated Use {@link #findResource(ResourceLookup, String...)} with an explicit result location.
-     */
+    /** @deprecated since 7.6.0, use {@link #findResource(ResourceLookup, String...)} */
     @Deprecated(since = "7.6.0", forRemoval = true)
     protected Resource findResource(Map<String, ResultTypeConfig> resultsByExtension, String... parts) {
         String root = conventionsService.determineResultPath((ActionConfig) null, parentPackage);
         return findResource(new ResourceLookup(new ResultLocation(root), resultsByExtension), parts);
     }
 
+    /**
+     * Finds a resource inside the result location using the given path parts and all of the extensions in the lookup.
+     *
+     * @param lookup The result location and the map of extension to result type config objects.
+     * @param parts  The parts of the resource.
+     * @return The resource path or null.
+     * @since 7.6.0
+     */
     protected Resource findResource(ResourceLookup lookup, String... parts) {
         for (String ext : lookup.resultsByExtension().keySet()) {
             Optional<String> resolved = lookup.location().resolve(string(parts) + "." + ext);
@@ -248,9 +252,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
         return null;
     }
 
-    /**
-     * @deprecated Use {@link ResultLocation#resolve(String)} to resolve paths within a result location.
-     */
+    /** @deprecated since 7.6.0, use {@link ResultLocation#resolve(String)} */
     @Deprecated(since = "7.6.0", forRemoval = true)
     protected String canonicalize(final String path) {
         if (path == null) {
@@ -339,19 +341,17 @@ public class ConventionUnknownHandler implements UnknownHandler {
 
         PackageConfig pkg = configuration.getPackageConfig(actionConfig.getPackageName());
         String ns = pkg.getNamespace();
-        // the configured result location alone, without the request-derived namespace
-        String requiredRoot = conventionsService.determineResultPath(actionConfig, pkg);
+        ResultLocation resultLocation = new ResultLocation(conventionsService.determineResultPath(actionConfig, pkg));
         String pathPrefix = determinePath(actionConfig, pkg, ns);
 
-        ResultLocation location = new ResultLocation(requiredRoot);
-        ResourceLookup resources = new ResourceLookup(location, conventionsService.getResultTypesByExtension(parentPackage));
+        ResourceLookup resources = new ResourceLookup(resultLocation, conventionsService.getResultTypesByExtension(parentPackage));
         ResultLookup lookup = new ResultLookup(resources, resultCode, actionContext);
         Match match = scanResultsByExtension(ns, actionName, pathPrefix, lookup);
 
         if (match == null) {
             // Try /idx/action/index.jsp
             Map<String, ResultTypeConfig> resultsByExtension = conventionsService.getResultTypesByExtension(pkg);
-            ResultLookup indexLookup = new ResultLookup(new ResourceLookup(location, resultsByExtension), resultCode, actionContext);
+            ResultLookup indexLookup = new ResultLookup(new ResourceLookup(resultLocation, resultsByExtension), resultCode, actionContext);
             for (String ext : resultsByExtension.keySet()) {
                 if (LOG.isTraceEnabled()) {
                     String fqan = ns + "/" + actionName;
@@ -403,9 +403,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
         }
     }
 
-    /**
-     * @deprecated Use {@link #findResult(ResultLookup, String, String)} with an explicit result location.
-     */
+    /** @deprecated since 7.6.0, use {@link #findResult(ResultLookup, String, String)} */
     @Deprecated(since = "7.6.0", forRemoval = true)
     protected Result findResult(String path, String resultCode, String ext, ActionContext actionContext,
                                 Map<String, ResultTypeConfig> resultsByExtension) {
@@ -414,6 +412,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
         return findResult(new ResultLookup(resources, resultCode, actionContext), path, ext);
     }
 
+    /** @since 7.6.0 */
     protected Result findResult(ResultLookup lookup, String path, String ext) {
         Optional<String> resolved = lookup.resources().location().resolve(path);
         if (resolved.isEmpty()) {
@@ -483,6 +482,7 @@ public class ConventionUnknownHandler implements UnknownHandler {
      */
     protected String determinePath(ActionConfig actionConfig, PackageConfig packageConfig, String namespace) {
         String finalPrefix = conventionsService.determineResultPath(actionConfig, packageConfig);
+
         if (!finalPrefix.endsWith("/")) {
             finalPrefix += "/";
         }

@@ -27,7 +27,7 @@
 </#if>
 >
     <td class="tdCheckboxErrorMessage" colspan="2"><#rt/>
-        <span class="errorMessage">${error}</span><#t/>
+        <span class="errorMessage">${tag.escapeMessage(error)?no_esc}</span><#t/>
     </td><#lt/>
 </tr>
 </#list>

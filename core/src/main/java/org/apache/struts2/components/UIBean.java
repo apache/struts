@@ -36,6 +36,9 @@ import org.apache.struts2.conversion.impl.XWorkConverter;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsException;
+import org.apache.struts2.components.escape.EscapeConfig;
+import org.apache.struts2.components.escape.TagEscaper;
+import org.apache.struts2.components.escape.TagOrigin;
 import org.apache.struts2.components.template.Template;
 import org.apache.struts2.components.template.TemplateEngine;
 import org.apache.struts2.components.template.TemplateEngineManager;
@@ -541,6 +544,8 @@ public abstract class UIBean extends Component {
 
     protected ScopedConstantProvider scopedConstantProvider;
 
+    private TagEscaper tagEscaper;
+
     protected TemplateEngineManager templateEngineManager;
 
     protected CspNonceReader cspNonceReader;
@@ -587,6 +592,45 @@ public abstract class UIBean extends Component {
     @Inject
     public void setCspNonceReader(CspNonceReader cspNonceReader) {
         this.cspNonceReader = cspNonceReader;
+    }
+
+    /**
+     * An instance of {@link TagEscaper}, selected with {@link StrutsConstants#STRUTS_TAG_ESCAPER}
+     *
+     * @since 7.6.0
+     */
+    @Inject
+    public void setTagEscaper(TagEscaper tagEscaper) {
+        this.tagEscaper = tagEscaper;
+    }
+
+    /**
+     * HTML-escapes a message through the configured {@link TagEscaper}, for templates that write action messages,
+     * action errors or field errors with escaping on. The {@link TagOrigin} passed to the escaper is
+     * {@link #getMessageOrigin()}.
+     *
+     * @param message the message, may be {@code null}
+     * @return the escaped message, or an empty string for a {@code null} message
+     * @since 7.6.0
+     */
+    public String escapeMessage(Object message) {
+        if (message == null) {
+            return "";
+        }
+        EscapeConfig config = EscapeConfig.builder(getMessageOrigin()).html(true).build();
+        String escaped = tagEscaper.escape(config, message.toString());
+        return escaped == null ? "" : escaped;
+    }
+
+    /**
+     * The origin reported to the {@link TagEscaper} by {@link #escapeMessage(Object)}. A form field writes only its
+     * own field errors, so this is {@link TagOrigin#FIELD_ERROR} unless a tag overrides it.
+     *
+     * @return the origin of the messages this tag writes
+     * @since 7.6.0
+     */
+    protected TagOrigin getMessageOrigin() {
+        return TagOrigin.FIELD_ERROR;
     }
 
     @Inject

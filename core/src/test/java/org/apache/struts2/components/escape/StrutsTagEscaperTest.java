@@ -40,6 +40,29 @@ public class StrutsTagEscaperTest {
     }
 
     @Test
+    public void messageOriginsEscapeOnlyTheFiveMarkupCharacters() {
+        for (TagOrigin origin : new TagOrigin[]{TagOrigin.ACTION_MESSAGE, TagOrigin.ACTION_ERROR, TagOrigin.FIELD_ERROR}) {
+            assertThat(escaper.escape(EscapeConfig.builder(origin).html(true).build(), "<a href=\"x\">it's</a> & café"))
+                    .as(origin.name())
+                    .isEqualTo("&lt;a href=&quot;x&quot;&gt;it&#39;s&lt;/a&gt; &amp; café");
+        }
+    }
+
+    @Test
+    public void messageOriginsKeepNull() {
+        assertThat(escaper.escape(EscapeConfig.builder(TagOrigin.ACTION_MESSAGE).html(true).build(), null)).isNull();
+    }
+
+    @Test
+    public void propertyAndTextOriginsStillEscapeHtml4() {
+        for (TagOrigin origin : new TagOrigin[]{TagOrigin.PROPERTY, TagOrigin.TEXT}) {
+            assertThat(escaper.escape(EscapeConfig.builder(origin).html(true).build(), "<b>café</b>"))
+                    .as(origin.name())
+                    .isEqualTo("&lt;b&gt;caf&eacute;&lt;/b&gt;");
+        }
+    }
+
+    @Test
     public void noFlagsReturnsValueUnchanged() {
         assertThat(escaper.escape(config().build(), VALUE)).isEqualTo(VALUE);
     }

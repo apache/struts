@@ -34,7 +34,7 @@
 ><#rt/>
 <#list actionErrors as error>
 <#if error??>
-<li><span><#if attributes.escape>${error!}<#else>${error!?no_esc}</#if></span></li><#rt/>
+<li><span><#if attributes.escape>${tag.escapeMessage(error!)?no_esc}<#else>${error!?no_esc}</#if></span></li><#rt/>
 </#if>
 </#list>
 </ul><#rt/>

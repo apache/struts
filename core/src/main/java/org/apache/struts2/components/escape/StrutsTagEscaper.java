@@ -18,6 +18,7 @@
  */
 package org.apache.struts2.components.escape;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 
 /**
@@ -29,6 +30,9 @@ import org.apache.commons.text.StringEscapeUtils;
  * override that hook only.
  */
 public class StrutsTagEscaper implements TagEscaper {
+
+    private static final String[] MARKUP_CHARS = {"&", "<", ">", "\"", "'"};
+    private static final String[] MARKUP_ENTITIES = {"&amp;", "&lt;", "&gt;", "&quot;", "&#39;"};
 
     @Override
     public String escape(EscapeConfig config, String value) {
@@ -49,7 +53,27 @@ public class StrutsTagEscaper implements TagEscaper {
     }
 
     protected String escapeHtml(EscapeConfig config, String value) {
+        if (isMessage(config.origin())) {
+            return escapeMarkup(value);
+        }
         return StringEscapeUtils.escapeHtml4(value);
+    }
+
+    /**
+     * Escapes the five characters that FreeMarker's HTML output format escapes ({@code < > & " '}), so that the
+     * action message, action error and field error tags render exactly as they did before they used a
+     * {@link TagEscaper}.
+     *
+     * @param value the message, may be {@code null}
+     * @return the escaped message, or {@code null} for a {@code null} value
+     * @since 7.6.0
+     */
+    protected String escapeMarkup(String value) {
+        return StringUtils.replaceEach(value, MARKUP_CHARS, MARKUP_ENTITIES);
+    }
+
+    private static boolean isMessage(TagOrigin origin) {
+        return origin == TagOrigin.ACTION_MESSAGE || origin == TagOrigin.ACTION_ERROR || origin == TagOrigin.FIELD_ERROR;
     }
 
     protected String escapeJavaScript(EscapeConfig config, String value) {

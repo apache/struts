@@ -38,7 +38,7 @@ ${attributes.after!}<#t/>
 <#if attributes.id??>
  errorFor="${attributes.id}"<#rt/>
 </#if>
- class="errorMessage">${error}</div><#rt/>
+ class="errorMessage">${tag.escapeMessage(error)?no_esc}</div><#rt/>
 </#list>
 </div><#t/>
 </#if>

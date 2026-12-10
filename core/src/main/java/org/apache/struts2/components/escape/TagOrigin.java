@@ -23,5 +23,24 @@ package org.apache.struts2.components.escape;
  */
 public enum TagOrigin {
     PROPERTY,
-    TEXT
+    TEXT,
+    /**
+     * A message written by {@code <s:actionmessage>}.
+     *
+     * @since 7.6.0
+     */
+    ACTION_MESSAGE,
+    /**
+     * An error written by {@code <s:actionerror>}.
+     *
+     * @since 7.6.0
+     */
+    ACTION_ERROR,
+    /**
+     * A field error, written by {@code <s:fielderror>} or next to a form field by the {@code xhtml} and
+     * {@code css_xhtml} themes.
+     *
+     * @since 7.6.0
+     */
+    FIELD_ERROR
 }

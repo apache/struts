@@ -52,8 +52,8 @@ import java.util.stream.Collectors;
  * thus value will be used instead.
  * <p/>
  * To limit allowed http methods, annotate action class with {@link AllowedHttpMethod} and specify,
- * which methods are allowed. You can also use shorter versions {@link HttpGet}, {@link HttpPost},
- * {@link HttpPut}, {@link HttpDelete} and {@link HttpGetOrPost}
+ * which methods are allowed. You can also use shorter versions {@link HttpGet}, {@link HttpHead},
+ * {@link HttpPost}, {@link HttpPut}, {@link HttpDelete} and {@link HttpGetOrPost}
  * <p>
  * You can combine any of these annotations to achieve required allowed methods' filtering.
  * <p>
@@ -72,6 +72,7 @@ import java.util.stream.Collectors;
  * @see HttpMethod
  * @see AllowedHttpMethod
  * @see HttpGet
+ * @see HttpHead
  * @see HttpPost
  * @see HttpPut
  * @see HttpDelete

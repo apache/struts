@@ -37,6 +37,7 @@ import org.apache.struts2.inject.ContainerBuilder;
 import org.apache.struts2.ognl.accessor.RootAccessor;
 import org.apache.struts2.test.StubConfigurationProvider;
 import org.apache.struts2.test.TestBean2;
+import org.apache.struts2.text.ReadOnlyTextProvider;
 import org.apache.struts2.text.TextProvider;
 import org.apache.struts2.util.Bar;
 import org.apache.struts2.util.BarJunior;
@@ -1030,8 +1031,11 @@ public class OgnlValueStackTest extends XWorkTestCase {
         assertEquals("Jack", vs.findValue("top.name"));
     }
 
-    public void testTopIsDefaultTextProvider() {
-        assertEquals(container.getInstance(TextProvider.class, "system"), vs.findValue("top"));
+    public void testTopIsReadOnlyViewOfDefaultTextProvider() {
+        Object top = vs.findValue("top");
+        assertTrue(top instanceof ReadOnlyTextProvider);
+        String key = "xwork.error.action.execution";
+        assertEquals(container.getInstance(TextProvider.class, "system").getText(key), ((TextProvider) top).getText(key));
     }
 
     public void testTwoDogs() {

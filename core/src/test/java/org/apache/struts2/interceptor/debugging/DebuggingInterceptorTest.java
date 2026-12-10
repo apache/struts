@@ -146,7 +146,7 @@ public class DebuggingInterceptorTest extends StrutsJUnit4InternalTestCase {
                       <org.apache.struts2.util.OgnlValueStack.MAP_IDENTIFIER_KEY></org.apache.struts2.util.OgnlValueStack.MAP_IDENTIFIER_KEY>
                     </value>
                     <value>
-                      <class>class org.apache.struts2.text.DefaultTextProvider</class>
+                      <class>class org.apache.struts2.text.ReadOnlyTextProvider</class>
                     </value>
                   </valueStack>
                 </debug>
@@ -253,7 +253,7 @@ public class DebuggingInterceptorTest extends StrutsJUnit4InternalTestCase {
                       &amp;lt;org.apache.struts2.util.OgnlValueStack.MAP_IDENTIFIER_KEY&amp;gt;&amp;lt;/org.apache.struts2.util.OgnlValueStack.MAP_IDENTIFIER_KEY&amp;gt;
                     &amp;lt;/value&amp;gt;
                     &amp;lt;value&amp;gt;
-                      &amp;lt;class&amp;gt;class org.apache.struts2.text.DefaultTextProvider&amp;lt;/class&amp;gt;
+                      &amp;lt;class&amp;gt;class org.apache.struts2.text.ReadOnlyTextProvider&amp;lt;/class&amp;gt;
                     &amp;lt;/value&amp;gt;
                   &amp;lt;/valueStack&amp;gt;
                 &amp;lt;/debug&amp;gt;

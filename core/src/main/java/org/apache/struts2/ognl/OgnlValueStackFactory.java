@@ -33,6 +33,7 @@ import ognl.PropertyAccessor;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsConstants;
+import org.apache.struts2.text.ReadOnlyTextProvider;
 
 import java.util.Set;
 
@@ -46,6 +47,7 @@ public class OgnlValueStackFactory implements ValueStackFactory {
     protected XWorkConverter xworkConverter;
     protected RootAccessor compoundRootAccessor;
     protected TextProvider textProvider;
+    private TextProvider stackTextProvider;
     protected Container container;
 
     @Inject
@@ -68,6 +70,18 @@ public class OgnlValueStackFactory implements ValueStackFactory {
     @Inject("system")
     protected void setTextProvider(TextProvider textProvider) {
         this.textProvider = textProvider;
+        this.stackTextProvider = new ReadOnlyTextProvider(textProvider);
+    }
+
+    /**
+     * Allowlists the read-only wrapper that {@link #createValueStack()} puts at the bottom of each stack, not the
+     * {@code system} text provider itself.
+     *
+     * @since 7.6.0
+     */
+    @Inject
+    public void setProviderAllowlist(ProviderAllowlist providerAllowlist) {
+        providerAllowlist.registerAllowlist(this, Set.of(ReadOnlyTextProvider.class));
     }
 
     @Override
@@ -82,7 +96,7 @@ public class OgnlValueStackFactory implements ValueStackFactory {
 
     protected ValueStack createValueStack(ValueStack stack, boolean useTextProvider) {
         ValueStack newStack = new OgnlValueStack(
-                stack, xworkConverter, compoundRootAccessor, useTextProvider ? textProvider : null,
+                stack, xworkConverter, compoundRootAccessor, useTextProvider ? stackTextProvider : null,
                 container.getInstance(SecurityMemberAccess.class), container.getInstance(ContextNodeGuard.class));
         container.inject(newStack);
         return newStack.getActionContext().withContainer(container).withValueStack(newStack).getValueStack();

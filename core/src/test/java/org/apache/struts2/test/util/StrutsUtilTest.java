@@ -43,14 +43,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 public class StrutsUtilTest extends StrutsInternalTestCase {
 
-    /**
-     * Opted out because of framework behaviour, not a test fixture gap (WW-5662): with the allowlist on,
-     * {@code DefaultTextProvider.getText} is rejected. This test also pushes anonymous classes, which cannot be
-     * declared in {@link #allowlistedFixtureClasses()}.
-     */
     @Override
-    protected boolean isAllowlistEnabled() {
-        return false;
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{MyBean.class, FooBean.class, FooBarBean.class};
     }
 
     protected ValueStack stack = null;
@@ -65,14 +60,7 @@ public class StrutsUtilTest extends StrutsInternalTestCase {
     }
 
     public void testIsTrueMethod() {
-        stack.push(new Object() {
-            public String getMyString() {
-                return "myString";
-            }
-            public boolean getMyBoolean(boolean bool) {
-                return bool;
-            }
-        });
+        stack.push(new MyBean());
         assertTrue(strutsUtil.isTrue("myString == 'myString'"));
         assertFalse(strutsUtil.isTrue("myString == 'myOtherString'"));
         assertTrue(strutsUtil.isTrue("getMyBoolean(true)"));
@@ -80,14 +68,7 @@ public class StrutsUtilTest extends StrutsInternalTestCase {
     }
 
     public void testFindStringMethod() {
-        stack.push(new Object() {
-            public String getMyString() {
-                return "myString";
-            }
-            public boolean getMyBoolean(boolean bool) {
-                return bool;
-            }
-        });
+        stack.push(new MyBean());
 
         assertEquals(strutsUtil.findString("myString"), "myString");
         assertNull(strutsUtil.findString("myOtherString"));
@@ -117,14 +98,7 @@ public class StrutsUtilTest extends StrutsInternalTestCase {
 
 
     public void testFindValueMethod() throws Exception {
-        stack.push(new Object() {
-            public String getMyString() {
-                return "myString";
-            }
-            public boolean getMyBoolean(boolean bool) {
-                return bool;
-            }
-        });
+        stack.push(new MyBean());
         Object obj1 = strutsUtil.findValue("myString", "java.lang.String");
         Object obj2 = strutsUtil.findValue("getMyBoolean(true)", "java.lang.Boolean");
 
@@ -245,11 +219,7 @@ public class StrutsUtilTest extends StrutsInternalTestCase {
     }
 
     public void testTranslateVariables() {
-        stack.push(new Object() {
-            public String getFoo() {
-                return "bar";
-            }
-        });
+        stack.push(new FooBean());
         String obj1 = strutsUtil.translateVariables("try: %{foo}");
 
         assertNotNull(obj1);
@@ -257,18 +227,37 @@ public class StrutsUtilTest extends StrutsInternalTestCase {
     }
 
     public void testTranslateVariablesRecursion() {
-        stack.push(new Object() {
-            public String getFoo() {
-                return "%{bar}";
-            }
-            public String getBar() {
-                return "bar";
-            }
-        });
+        stack.push(new FooBarBean());
         String obj1 = strutsUtil.translateVariables("try: %{foo}");
 
         assertNotNull(obj1);
         assertEquals("try: %{bar}", obj1);
+    }
+
+    public static class MyBean {
+        public String getMyString() {
+            return "myString";
+        }
+
+        public boolean getMyBoolean(boolean bool) {
+            return bool;
+        }
+    }
+
+    public static class FooBean {
+        public String getFoo() {
+            return "bar";
+        }
+    }
+
+    public static class FooBarBean {
+        public String getFoo() {
+            return "%{bar}";
+        }
+
+        public String getBar() {
+            return "bar";
+        }
     }
 
     // === Junit Hook

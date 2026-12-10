@@ -46,13 +46,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class ParameterAuthorizerTest {
 
     private StrutsParameterAuthorizer authorizer;
+    private OgnlUtil ognlUtil;
 
     @Before
     public void setUp() {
         authorizer = new StrutsParameterAuthorizer();
         authorizer.setRequireAnnotations(Boolean.TRUE.toString());
 
-        var ognlUtil = new OgnlUtil(
+        ognlUtil = new OgnlUtil(
                 new DefaultOgnlExpressionCacheFactory<>(String.valueOf(1000), LRU.toString()),
                 new DefaultOgnlBeanInfoCacheFactory<>(String.valueOf(1000), LRU.toString()),
                 new StrutsOgnlGuard());
@@ -506,6 +507,122 @@ public class ParameterAuthorizerTest {
     }
 
     // --- Inner test classes ---
+
+    // --- WW-5884: OGNL channels authorize the parsed expression, body channels the text of the path ---
+
+    /** As the OGNL channels do: the parsed path if there is one, otherwise the name. */
+    private boolean authorizeParsed(String name, Object target, Object action) {
+        ParameterPath path = ParameterPath.parse(name, ognlUtil);
+        return path == null
+                ? authorizer.isAuthorized(name, target, action)
+                : authorizer.isPathAuthorized(path, target, action);
+    }
+
+    @Test
+    public void parsed_quotedKeyContainingADot_isOneLevel_authorizedAtDepthOne() {
+        // The text-based derivation counts the '.' inside the key and asks for depth 2
+        var action = new MapHolderAction();
+        assertThat(authorizeParsed("settings['a.b']", action, action)).isTrue();
+        assertThat(authorizer.isAuthorized("settings['a.b']", action, action)).isFalse();
+    }
+
+    @Test
+    public void parsed_quotedKeyContainingADot_secondLevel_stillRejectedAtDepthOne() {
+        var action = new MapHolderAction();
+        assertThat(authorizeParsed("settings['a.b'].c", action, action)).isFalse();
+    }
+
+    @Test
+    public void parsed_nameWithoutNamedRoot_rejected() {
+        var action = new SecureAction();
+        assertThat(authorizeParsed("[0].name", action, action)).isFalse();
+        assertThat(authorizeParsed("['name']", action, action)).isFalse();
+    }
+
+    @Test
+    public void parsed_unparsableName_rejected() {
+        var action = new SecureAction();
+        assertThat(authorizeParsed("address..city", action, action)).isFalse();
+    }
+
+    @Test
+    public void parsed_stepContainingAFurtherPath_rejected() {
+        var mapAction = new MapHolderAction();
+        assertThat(authorizeParsed("settings[a.b.c]", mapAction, mapAction)).isFalse();
+        assertThat(authorizeParsed("settings.{a.b.c}", mapAction, mapAction)).isFalse();
+        assertThat(authorizeParsed("settings.a(b.c.d)", mapAction, mapAction)).isFalse();
+        var action = new SecureAction();
+        assertThat(authorizeParsed("address[inner.city]", action, action)).isFalse();
+    }
+
+    @Test
+    public void parsed_requireAnnotationsOff_stillPermitsEverything() {
+        authorizer.setRequireAnnotations(Boolean.FALSE.toString());
+        var action = new SecureAction();
+        assertThat(authorizeParsed("address..city", action, action)).isTrue();
+        assertThat(authorizeParsed("address.city", action, action)).isTrue();
+    }
+
+    /**
+     * The JSON and REST plugins describe where a body value goes with a path they build themselves ({@code prefix + "."
+     * + name}). It is not an OGNL expression, so names that are OGNL keywords or not OGNL identifiers must keep binding.
+     */
+    @Test
+    public void bodyPaths_notOgnlExpressions_keepTheTextDerivation() {
+        var keywords = new KeywordPropertyAction();
+        assertThat(authorizer.isAuthorized("new", keywords, keywords)).isTrue();
+        assertThat(authorizer.isAuthorized("in", keywords, keywords)).isTrue();
+        assertThat(authorizer.isAuthorized("not", keywords, keywords)).isTrue();
+
+        var action = new SecureAction();
+        assertThat(authorizer.isAuthorized("address.new", action, action)).isTrue();
+        assertThat(authorizer.isAuthorized("address.city", action, action)).isTrue();
+
+        var mapAction = new MapHolderAction();
+        assertThat(authorizer.isAuthorized("settings.in", mapAction, mapAction)).isTrue();
+        assertThat(authorizer.isAuthorized("settings.my-key", mapAction, mapAction)).isTrue();
+        assertThat(authorizer.isAuthorized("settings.1st", mapAction, mapAction)).isTrue();
+        assertThat(authorizer.isAuthorized("settings.@type", mapAction, mapAction)).isTrue();
+    }
+
+    @Test
+    public void bodyPaths_stillRejectedBeyondTheAnnotatedDepth() {
+        var mapAction = new MapHolderAction();
+        assertThat(authorizer.isAuthorized("settings.in.deeper", mapAction, mapAction)).isFalse();
+        var keywords = new KeywordPropertyAction();
+        assertThat(authorizer.isAuthorized("unannotated", keywords, keywords)).isFalse();
+    }
+
+    public static class KeywordPropertyAction {
+        private boolean isNew;
+        private String in;
+        private String not;
+        private String unannotated;
+
+        @StrutsParameter
+        public void setNew(boolean isNew) { this.isNew = isNew; }
+        public boolean isNew() { return isNew; }
+
+        @StrutsParameter
+        public void setIn(String in) { this.in = in; }
+        public String getIn() { return in; }
+
+        @StrutsParameter
+        public void setNot(String not) { this.not = not; }
+        public String getNot() { return not; }
+
+        public void setUnannotated(String unannotated) { this.unannotated = unannotated; }
+        public String getUnannotated() { return unannotated; }
+    }
+
+    public static class MapHolderAction {
+        private final Map<String, Object> settings = new HashMap<>();
+
+        @StrutsParameter(depth = 1)
+        public Map<String, Object> getSettings() {
+            return settings;
+        }
+    }
 
     public static class PreviousAction {
         private String foo;

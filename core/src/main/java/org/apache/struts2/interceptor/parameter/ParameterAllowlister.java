@@ -59,4 +59,19 @@ public interface ParameterAllowlister {
             primeAllowlistForPath(parameterName, action);
         }
     }
+
+    /**
+     * Same as {@link #primeAllowlistForPath(String, Object, Object)}, for a name whose root property and depth were
+     * taken from the parsed OGNL expression ({@link ParameterPath#parse}). The default implementation delegates with
+     * the original name.
+     *
+     * @param path   the parsed parameter name; for a name that does not parse to a path,
+     *               {@link #primeAllowlistForPath(String, Object, Object)} is called instead
+     * @param target the object receiving the parameter value, as resolved by {@link ParameterAuthorizer#resolveTarget}
+     * @param action the action instance
+     * @since 7.6.0
+     */
+    default void primeAllowlistForParsedPath(ParameterPath path, Object target, Object action) {
+        primeAllowlistForPath(path.getName(), target, action);
+    }
 }

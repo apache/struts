@@ -416,11 +416,18 @@ public class ParametersInterceptor extends MethodFilterInterceptor {
         Object target = parameterAuthorizer.resolveTarget(action);
 
         // Delegate authorization check to shared ParameterAuthorizer (no OGNL side effects)
-        if (!parameterAuthorizer.isAuthorized(name, target, action)) {
+        ParameterPath path = ParameterPath.parse(name, ognlUtil);
+        if (path == null) {
+            if (!parameterAuthorizer.isAuthorized(name, target, action)) {
+                return false;
+            }
+            parameterAllowlister.primeAllowlistForPath(name, target, action);
+            return true;
+        }
+        if (!parameterAuthorizer.isPathAuthorized(path, target, action)) {
             return false;
         }
-
-        parameterAllowlister.primeAllowlistForPath(name, target, action);
+        parameterAllowlister.primeAllowlistForParsedPath(path, target, action);
         return true;
     }
 

@@ -9,6 +9,32 @@ maintained in [`THREAT_MODEL.md`](THREAT_MODEL.md). It is additive to this polic
 this `SECURITY.md` and the [security guidance](https://struts.apache.org/security/)
 remain canonical for the reporting process and configuration details.
 
+### When to read it
+
+Read it when you are judging a report or a scanner finding. If you are preparing a change, read it when
+the change does any of these:
+
+- touches how request-derived input is read, bound, evaluated, rendered, stored or logged;
+- changes a framework default or its wiring: `default.properties`, the interceptor stacks and beans in
+  `struts-default.xml` / `struts-beans.xml`, action mapping and method dispatch, result and redirect
+  handling, token checks, or a bean's scope or per-request state;
+- changes a security setting, a limit, a filter or an allowlist;
+- bumps a library that parses, evaluates, deserializes or renders request data (OGNL, FreeMarker,
+  Velocity, Tiles, file upload, JSON or XML parsing).
+
+Any other change — a test, an unrelated dependency bump, a refactoring that leaves those paths alone —
+needs only this policy.
+
+When you read it, start from the section that answers your question:
+
+| Question | Section |
+|---|---|
+| Does the framework claim a control here? | §8, and §9 for what it does not provide |
+| Is this a known false positive? | §11a |
+| Which triage disposition applies? | §13 |
+| Is this input, component or configuration in scope? | §2–§4, §5a, §6 |
+| Was this already published as a bulletin? | §16 for S2-070 onward; earlier ones on the [Security Bulletins](https://cwiki.apache.org/confluence/display/WW/Security+Bulletins) page |
+
 ## Supported Versions
 
 Please visit the [Releases](https://struts.apache.org/releases.html#prior-releases) page to see full information about each version 

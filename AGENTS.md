@@ -29,9 +29,11 @@ message-bundle file still counts as code):
 
 1. **Review the branch against [`GOOD_PRACTICES.md`](GOOD_PRACTICES.md)** and fix what belongs in this pull request; wider improvements go in a
    "Suggested follow-ups" section of the PR description. Do this first, so the security review sees the final diff.
-2. **Read [`THREAT_MODEL.md`](THREAT_MODEL.md)** — scope, trust boundaries, the known non-findings (§11a), and the triage dispositions (§13).
+2. **Read [`SECURITY.md`](SECURITY.md)** — the control test, and [§ Threat Model › When to read it](SECURITY.md#when-to-read-it), which says whether this diff
+   needs [`THREAT_MODEL.md`](THREAT_MODEL.md) and which of its sections.
 3. **Review the final branch diff for security issues**, with whatever security-review tool your environment provides, and judge each candidate finding
-   against that threat model — in particular, whether the diff weakens a §8 property or a documented limit (`VALID: control-not-enforced` in §13).
+   against the control test — in particular, whether the diff weakens a `THREAT_MODEL.md` §8 property or a documented limit
+   (`VALID: control-not-enforced` in §13). A candidate finding is a reason to read the threat model sections step 2 skipped.
    When in doubt, treat it as security-sensitive.
 4. **Stop before pushing if the diff fixes, describes, or hints at a suspected vulnerability, or the review turns up one in existing code.** Push nothing
    and open no pull request; tell the contributor to report it privately to `security@struts.apache.org` per

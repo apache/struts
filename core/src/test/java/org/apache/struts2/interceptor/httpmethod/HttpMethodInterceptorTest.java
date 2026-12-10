@@ -235,6 +235,62 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
         assertEquals(HttpMethod.POST, action.getHttpMethod());
     }
 
+    public void testHeadOnlyOnMethod() throws Exception {
+        HttpMethodsTestAction action = new HttpMethodsTestAction();
+        prepareActionInvocation(action);
+        actionProxy.setMethod("onHeadOnly");
+        actionProxy.setMethodSpecified(true);
+        invocation.setResultCode("onHeadOnly");
+
+        prepareRequest("HEAD");
+
+        assertEquals("onHeadOnly", interceptor.intercept(invocation));
+        assertEquals(HttpMethod.HEAD, action.getHttpMethod());
+    }
+
+    public void testGetIsNotAllowedOnHeadOnlyMethod() throws Exception {
+        prepareActionInvocation(new HttpMethodsTestAction(), actionConfig());
+        actionProxy.setMethod("onHeadOnly");
+        actionProxy.setMethodSpecified(true);
+        MockHttpServletResponse response = prepareRequest("GET");
+
+        assertEquals(Action.NONE, interceptor.intercept(invocation));
+        assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, response.getStatus());
+        assertEquals("HEAD", response.getHeader("Allow"));
+    }
+
+    public void testHeadIsNotAllowedOnGetOnlyMethod() throws Exception {
+        prepareActionInvocation(new HttpMethodsTestAction(), actionConfig());
+        actionProxy.setMethod("onGetOnly");
+        actionProxy.setMethodSpecified(true);
+        MockHttpServletResponse response = prepareRequest("HEAD");
+
+        assertEquals(Action.NONE, interceptor.intercept(invocation));
+        assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, response.getStatus());
+        assertEquals("GET", response.getHeader("Allow"));
+    }
+
+    public void testGetOrHeadOnMethod() throws Exception {
+        HttpMethodsTestAction action = new HttpMethodsTestAction();
+        prepareActionInvocation(action, actionConfig());
+        actionProxy.setMethod("onGetOrHead");
+        actionProxy.setMethodSpecified(true);
+        invocation.setResultCode("onGetOrHead");
+
+        prepareRequest("GET");
+        assertEquals("onGetOrHead", interceptor.intercept(invocation));
+        assertEquals(HttpMethod.GET, action.getHttpMethod());
+
+        prepareRequest("HEAD");
+        assertEquals("onGetOrHead", interceptor.intercept(invocation));
+        assertEquals(HttpMethod.HEAD, action.getHttpMethod());
+
+        MockHttpServletResponse response = prepareRequest("POST");
+        assertEquals(Action.NONE, interceptor.intercept(invocation));
+        assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, response.getStatus());
+        assertEquals("GET, HEAD", response.getHeader("Allow"));
+    }
+
     /**
      * Simulates a wildcard action like {@code <action name="Wild-*" method="{1}">}
      * resolving to method "onPostOnly" (annotated with @HttpPost).
@@ -409,6 +465,22 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
         assertEquals("onGetPostOnly", interceptor.intercept(invocation));
 
         prepareRequest("post");
+        assertEquals("bad-request", interceptor.intercept(invocation));
+    }
+
+    public void testConfigAndHeadAnnotationMustBothAllowTheMethod() throws Exception {
+        ActionConfig config = new ActionConfig.Builder(actionConfig("bad-request"))
+            .addHttpMethods(List.of(HttpMethod.HEAD))
+            .build();
+        prepareActionInvocation(new HttpMethodsTestAction(), config);
+        actionProxy.setMethod("onGetOrHead");
+        actionProxy.setMethodSpecified(true);
+        invocation.setResultCode("onGetOrHead");
+
+        prepareRequest("HEAD");
+        assertEquals("onGetOrHead", interceptor.intercept(invocation));
+
+        prepareRequest("GET");
         assertEquals("bad-request", interceptor.intercept(invocation));
     }
 
@@ -620,6 +692,21 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
     }
 
+    public void testHeadOnlyOnClass() throws Exception {
+        prepareActionInvocation(new HeadOnlyAction(), actionConfig());
+        actionProxy.setMethod("execute");
+        actionProxy.setMethodSpecified(false);
+        invocation.setResultCode("success");
+        MockHttpServletResponse response = prepareRequest("GET");
+
+        assertEquals(Action.NONE, interceptor.intercept(invocation));
+        assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, response.getStatus());
+        assertEquals("HEAD", response.getHeader("Allow"));
+
+        prepareRequest("HEAD");
+        assertEquals("success", interceptor.intercept(invocation));
+    }
+
     public void testMissingImplicitExecuteStillChecksClassAnnotation() throws Exception {
         prepareActionInvocation(new PostOnlyWithoutExecute(), actionConfig());
         actionProxy.setMethod("execute");
@@ -713,6 +800,13 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
 
     @HttpPost
     public static class PostOnlyWithoutExecute {
+    }
+
+    @HttpHead
+    public static class HeadOnlyAction {
+        public String execute() {
+            return "success";
+        }
     }
 
     public static class UnrestrictedHttpMethodAwareAction implements HttpMethodAware {

@@ -52,8 +52,8 @@ import java.util.stream.Collectors;
  * thus value will be used instead.
  * <p/>
  * To limit allowed http methods, annotate action class with {@link AllowedHttpMethod} and specify,
- * which methods are allowed. You can also use shorter versions {@link HttpGet}, {@link HttpPost},
- * {@link HttpPut}, {@link HttpDelete} and {@link HttpGetOrPost}
+ * which methods are allowed. You can also use shorter versions {@link HttpGet}, {@link HttpHead},
+ * {@link HttpPost}, {@link HttpPut}, {@link HttpDelete} and {@link HttpGetOrPost}
  * <p>
  * You can combine any of these annotations to achieve required allowed methods' filtering.
  * <p>
@@ -72,6 +72,7 @@ import java.util.stream.Collectors;
  * @see HttpMethod
  * @see AllowedHttpMethod
  * @see HttpGet
+ * @see HttpHead
  * @see HttpPost
  * @see HttpPut
  * @see HttpDelete
@@ -84,6 +85,7 @@ public class HttpMethodInterceptor extends AbstractInterceptor {
     private static final Class<? extends Annotation>[] HTTP_METHOD_ANNOTATIONS = new Class[]{
         AllowedHttpMethod.class,
         HttpGet.class,
+        HttpHead.class,
         HttpPost.class,
         HttpGetOrPost.class,
         HttpPut.class,
@@ -265,6 +267,9 @@ public class HttpMethodInterceptor extends AbstractInterceptor {
         }
         if (AnnotationUtils.isAnnotatedBy(element, HttpGet.class)) {
             allowedMethods.addAll(Arrays.asList(element.getAnnotation(HttpGet.class).value()));
+        }
+        if (AnnotationUtils.isAnnotatedBy(element, HttpHead.class)) {
+            allowedMethods.addAll(Arrays.asList(element.getAnnotation(HttpHead.class).value()));
         }
         if (AnnotationUtils.isAnnotatedBy(element, HttpPost.class)) {
             allowedMethods.addAll(Arrays.asList(element.getAnnotation(HttpPost.class).value()));

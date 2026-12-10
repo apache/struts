@@ -23,6 +23,7 @@ import org.apache.struts2.interceptor.httpmethod.AllowedHttpMethod;
 import org.apache.struts2.interceptor.httpmethod.HttpDelete;
 import org.apache.struts2.interceptor.httpmethod.HttpGet;
 import org.apache.struts2.interceptor.httpmethod.HttpGetOrPost;
+import org.apache.struts2.interceptor.httpmethod.HttpHead;
 import org.apache.struts2.interceptor.httpmethod.HttpMethod;
 import org.apache.struts2.interceptor.httpmethod.HttpMethodAware;
 import org.apache.struts2.interceptor.httpmethod.HttpPost;
@@ -46,6 +47,16 @@ public class HttpMethodsTestAction extends ActionSupport implements HttpMethodAw
     @HttpGet
     public String onGetOnly() {
         return "onGetOnly";
+    }
+
+    @HttpHead
+    public String onHeadOnly() {
+        return "onHeadOnly";
+    }
+
+    @HttpGet @HttpHead
+    public String onGetOrHead() {
+        return "onGetOrHead";
     }
 
     @HttpPost

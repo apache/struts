@@ -105,8 +105,8 @@ import java.util.HashMap;
  * {@code update} or {@code destroy}. {@code @HttpPut} and {@code @HttpDelete} alone require
  * actual PUT and DELETE requests; add {@code @HttpPost} to also accept tunneled POST forms.
  * XML {@code http-method} restrictions must likewise allow the actual request method.
- * {@code @HttpGet} allows GET alone, so a method it annotates rejects a HEAD; add
- * {@code @AllowedHttpMethod(HttpMethod.HEAD)} beside it to accept both.
+ * {@code @HttpGet} allows GET alone, so a method it annotates rejects a HEAD; add {@code @HttpHead}
+ * beside it to accept both.
  * </p>
  * <!-- END SNIPPET: description -->
  */

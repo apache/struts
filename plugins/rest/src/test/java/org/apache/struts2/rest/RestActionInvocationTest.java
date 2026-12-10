@@ -33,7 +33,8 @@ import org.apache.struts2.ognl.DefaultOgnlExpressionCacheFactory;
 import org.apache.struts2.ognl.OgnlUtil;
 import org.apache.struts2.util.XWorkTestCaseHelper;
 import jakarta.servlet.http.HttpServletResponse;
-import junit.framework.TestCase;
+import org.junit.Before;
+import org.junit.Test;
 import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.ognl.StrutsOgnlGuard;
 import org.apache.struts2.result.HttpHeaderResult;
@@ -50,16 +51,17 @@ import static org.apache.struts2.ognl.OgnlCacheFactory.CacheType.BASIC;
 import static jakarta.servlet.http.HttpServletResponse.SC_FORBIDDEN;
 import static jakarta.servlet.http.HttpServletResponse.SC_NOT_MODIFIED;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
-public class RestActionInvocationTest extends TestCase {
+public class RestActionInvocationTest {
 
     RestActionInvocation restActionInvocation;
     MockHttpServletRequest request;
     MockHttpServletResponse response;
 
-    @Override
-    protected void setUp() throws Exception {
-        super.setUp();
+    @Before
+    public void setUp() throws Exception {
 
         restActionInvocation = new RestActionInvocationTester();
         request = new MockHttpServletRequest();
@@ -73,6 +75,7 @@ public class RestActionInvocationTest extends TestCase {
      * Test the correct action results: null, String, HttpHeaders, Result
      * @throws Exception
      */
+    @Test
     public void testSaveResult() throws Exception {
 
         Object methodResult = "index";
@@ -106,6 +109,7 @@ public class RestActionInvocationTest extends TestCase {
      * Test the target selection: exception, error messages, model and null
      * @throws Exception
      */
+    @Test
     public void testSelectTarget() throws Exception {
 
         // Exception
@@ -157,6 +161,7 @@ public class RestActionInvocationTest extends TestCase {
         assertEquals(model.get(0), "Item1");
     }
 
+    @Test
     public void testSelectTargetKeepsTheModelOnHead() throws Exception {
         List<String> model = seedModel();
 
@@ -169,6 +174,7 @@ public class RestActionInvocationTest extends TestCase {
         assertEquals(model, restActionInvocation.target);
     }
 
+    @Test
     public void testHeadIsAnsweredLikeGetApartFromTheBody() throws Exception {
         request.setMethod("GET");
         seedModel();
@@ -198,6 +204,7 @@ public class RestActionInvocationTest extends TestCase {
      * Test the not modified status code.
      * @throws Exception
      */
+    @Test
     public void testResultNotModified() throws Exception {
 
         request.addHeader("If-None-Match", "123");
@@ -222,6 +229,7 @@ public class RestActionInvocationTest extends TestCase {
      * Test the default error result.
      * @throws Exception
      */
+    @Test
     public void testDefaultErrorResult() throws Exception {
 
         // Exception
@@ -254,6 +262,7 @@ public class RestActionInvocationTest extends TestCase {
      * ({@code FetchMetadataInterceptor} returns {@code "403"}) must not be answered with 200
      * and the unexecuted model once the REST stack carries it.
      */
+    @Test
     public void testHttpStatusResultCodeWithoutMappedResultIsAnsweredWithThatStatus() throws Exception {
         DefaultContentTypeHandlerManager handlerManager = new DefaultContentTypeHandlerManager();
         handlerManager.handlersByExtension.put("json", new JacksonJsonHandler());
@@ -269,6 +278,7 @@ public class RestActionInvocationTest extends TestCase {
         assertThat(response.getContentAsString()).doesNotContain("Item");
     }
 
+    @Test
     public void testNoResult() throws Exception {
 
         RestAction restAction = (RestAction)restActionInvocation.getAction();
@@ -294,6 +304,7 @@ public class RestActionInvocationTest extends TestCase {
      * Test the global execution
      * @throws Exception
      */
+    @Test
     public void testInvoke() throws Exception {
 
         // Default index method return 'success'

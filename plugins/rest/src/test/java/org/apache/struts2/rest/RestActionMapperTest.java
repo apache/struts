@@ -23,11 +23,16 @@ import org.apache.struts2.config.ConfigurationManager;
 import org.apache.struts2.config.entities.PackageConfig;
 import org.apache.struts2.config.impl.DefaultConfiguration;
 import org.apache.struts2.inject.Container;
-import junit.framework.TestCase;
+import org.junit.Before;
+import org.junit.Test;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
 import org.springframework.mock.web.MockHttpServletRequest;
 
-public class RestActionMapperTest extends TestCase {
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+
+public class RestActionMapperTest {
 
     private RestActionMapper mapper;
     private ConfigurationManager configManager;
@@ -35,8 +40,8 @@ public class RestActionMapperTest extends TestCase {
     private MockHttpServletRequest req;
     private String allowDynamicMethodInvocation = "true";
 
-    protected void setUp() throws Exception {
-        super.setUp();
+    @Before
+    public void setUp() throws Exception {
         req = new MockHttpServletRequest();
         req.setContextPath("/myapp");
         req.setMethod("GET");
@@ -55,10 +60,12 @@ public class RestActionMapperTest extends TestCase {
         };
     }
 
+    @Test
     public void testDoesNotSupportDeclaredExtensions() {
         assertFalse(mapper.supportsDeclaredExtensions());
     }
 
+    @Test
     public void testRootMapping() throws Exception {
         req.setRequestURI("/myapp/");
         req.setServletPath("/");
@@ -68,6 +75,7 @@ public class RestActionMapperTest extends TestCase {
         assertNotNull(mapping);
     }
 
+    @Test
     public void testGetMapping() throws Exception {
         req.setRequestURI("/myapp/animals/dog");
         req.setServletPath("/animals/dog");
@@ -79,6 +87,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("index", mapping.getMethod());
     }
 
+    @Test
     public void testPostMapping() throws Exception {
         req.setRequestURI("/myapp/animals/dog");
         req.setServletPath("/animals/dog");
@@ -91,6 +100,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("create", mapping.getMethod());
     }
 
+    @Test
     public void testDeleteMapping() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido");
         req.setServletPath("/animals/dog/fido");
@@ -104,6 +114,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
     }
 
+    @Test
     public void testPutMapping() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido");
         req.setServletPath("/animals/dog/fido");
@@ -117,6 +128,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
     }
 
+    @Test
     public void testDeleteTunnelAppliesOnPost() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido");
         req.setServletPath("/animals/dog/fido");
@@ -131,6 +143,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
     }
 
+    @Test
     public void testDeleteTunnelIsIgnoredOnGet() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido");
         req.setServletPath("/animals/dog/fido");
@@ -145,6 +158,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
     }
 
+    @Test
     public void testDeleteTunnelIsIgnoredOnHead() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido");
         req.setServletPath("/animals/dog/fido");
@@ -159,6 +173,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
     }
 
+    @Test
     public void testDeleteTunnelIsIgnoredOnPut() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido");
         req.setServletPath("/animals/dog/fido");
@@ -173,6 +188,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
     }
 
+    @Test
     public void testPutTunnelIsIgnoredOnGet() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido");
         req.setServletPath("/animals/dog/fido");
@@ -187,6 +203,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
     }
 
+    @Test
     public void testGetIdMapping() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido");
         req.setServletPath("/animals/dog/fido");
@@ -200,6 +217,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
     }
 
+    @Test
     public void testNewMapping() throws Exception {
         req.setRequestURI("/myapp/animals/dog/new");
         req.setServletPath("/animals/dog/new");
@@ -212,6 +230,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("editNew", mapping.getMethod());
     }
 
+    @Test
     public void testEditMapping() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido/edit");
         req.setServletPath("/animals/dog/fido/edit");
@@ -225,82 +244,102 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("edit", mapping.getMethod());
     }
 
+    @Test
     public void testApplicationMethodInPathIsUnaffected() throws Exception {
         assertPathMethodMapping("GET", null, "deleteConfirm", "deleteConfirm");
     }
 
+    @Test
     public void testCreateInPathIsIgnoredOnGet() throws Exception {
         assertPathMethodMapping("GET", null, "create", "show");
     }
 
+    @Test
     public void testUpdateInPathIsIgnoredOnGet() throws Exception {
         assertPathMethodMapping("GET", null, "update", "show");
     }
 
+    @Test
     public void testDestroyInPathIsIgnoredOnGet() throws Exception {
         assertPathMethodMapping("GET", null, "destroy", "show");
     }
 
+    @Test
     public void testDestroyInPathIsIgnoredOnHead() throws Exception {
         assertPathMethodMapping("HEAD", null, "destroy", "show");
     }
 
+    @Test
     public void testCreateInPathAppliesOnPost() throws Exception {
         assertPathMethodMapping("POST", null, "create", "create");
     }
 
+    @Test
     public void testUpdateInPathAppliesOnPut() throws Exception {
         assertPathMethodMapping("PUT", null, "update", "update");
     }
 
+    @Test
     public void testDestroyInPathAppliesOnDelete() throws Exception {
         assertPathMethodMapping("DELETE", null, "destroy", "destroy");
     }
 
+    @Test
     public void testUpdateInPathAppliesOnTunneledPost() throws Exception {
         assertPathMethodMapping("POST", "PUT", "update", "update");
     }
 
+    @Test
     public void testDestroyInPathAppliesOnTunneledPost() throws Exception {
         assertPathMethodMapping("POST", "DELETE", "destroy", "destroy");
     }
 
+    @Test
     public void testDestroyInPathIsIgnoredOnTunneledPut() throws Exception {
         assertPathMethodMapping("PUT", "DELETE", "destroy", "update");
     }
 
+    @Test
     public void testDestroyInPathAppliesOnPlainPost() throws Exception {
         assertPathMethodMapping("POST", null, "destroy", "destroy");
     }
 
+    @Test
     public void testUpdateInPathAppliesOnPlainPost() throws Exception {
         assertPathMethodMapping("POST", null, "update", "update");
     }
 
+    @Test
     public void testCreateInPathIsIgnoredOnHead() throws Exception {
         assertPathMethodMapping("HEAD", null, "create", "show");
     }
 
+    @Test
     public void testUpdateInPathIsIgnoredOnHead() throws Exception {
         assertPathMethodMapping("HEAD", null, "update", "show");
     }
 
+    @Test
     public void testCreateContinueInPathIsIgnoredOnGet() throws Exception {
         assertPathMethodMapping("GET", null, "createContinue", "show");
     }
 
+    @Test
     public void testUpdateContinueInPathIsIgnoredOnGet() throws Exception {
         assertPathMethodMapping("GET", null, "updateContinue", "show");
     }
 
+    @Test
     public void testCreateContinueInPathAppliesOnPost() throws Exception {
         assertPathMethodMapping("POST", null, "createContinue", "createContinue");
     }
 
+    @Test
     public void testUpdateContinueInPathAppliesOnPut() throws Exception {
         assertPathMethodMapping("PUT", null, "updateContinue", "updateContinue");
     }
 
+    @Test
     public void testUpdateContinueInPathAppliesOnPlainPost() throws Exception {
         assertPathMethodMapping("POST", null, "updateContinue", "updateContinue");
     }
@@ -310,14 +349,17 @@ public class RestActionMapperTest extends TestCase {
      * and the name in the path does not. These pin that, since it is a consequence of refusing rather than an
      * aim of it.
      */
+    @Test
     public void testUpdateInPathOnDeleteFallsBackToDestroy() throws Exception {
         assertPathMethodMapping("DELETE", null, "update", "destroy");
     }
 
+    @Test
     public void testDestroyInPathOnPutFallsBackToUpdate() throws Exception {
         assertPathMethodMapping("PUT", null, "destroy", "update");
     }
 
+    @Test
     public void testCreateInPathOnDeleteFallsBackToDestroy() throws Exception {
         assertPathMethodMapping("DELETE", null, "create", "destroy");
     }
@@ -325,22 +367,27 @@ public class RestActionMapperTest extends TestCase {
     /**
      * HEAD is defined to be identical to GET apart from the response body, so it selects the same method.
      */
+    @Test
     public void testHeadMapsToIndexLikeGet() throws Exception {
         assertHeadMapsLikeGet("/animals/dog", "index");
     }
 
+    @Test
     public void testHeadMapsToIndexLikeGetOnTrailingSlash() throws Exception {
         assertHeadMapsLikeGet("/animals/dog/", "index");
     }
 
+    @Test
     public void testHeadMapsToShowLikeGet() throws Exception {
         assertHeadMapsLikeGet("/animals/dog/fido", "show");
     }
 
+    @Test
     public void testHeadMapsToEditNewLikeGet() throws Exception {
         assertHeadMapsLikeGet("/animals/dog/new", "editNew");
     }
 
+    @Test
     public void testHeadMapsToApplicationMethodLikeGet() throws Exception {
         assertHeadMapsLikeGet("/animals/dog/fido/edit", "edit");
     }
@@ -398,6 +445,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals(expectedMethod, mapping.getMethod());
     }
 
+    @Test
     public void testSemicolonEditIsNotSpecial() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido;edit");
         req.setServletPath("/animals/dog/fido;edit");
@@ -411,6 +459,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("show", mapping.getMethod());
     }
 
+    @Test
     public void testGetJsessionIdSemicolonMapping() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido;jsessionid=29fefpv23do1g");
         req.setServletPath("/animals/dog/fido");
@@ -424,6 +473,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("show", mapping.getMethod());
     }
 
+    @Test
     public void testGetJsessionIdSemicolonMappingWithMethod() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido!update;jsessionid=29fefpv23do1g");
         req.setServletPath("/animals/dog/fido!update");
@@ -437,6 +487,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("show", mapping.getMethod());
     }
 
+    @Test
     public void testGetJsessionIdSemicolonMappingWithMethodAllowDMI() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido!update;jsessionid=29fefpv23do1g");
         req.setServletPath("/animals/dog/fido!update");
@@ -453,6 +504,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("update", mapping.getMethod());
     }
 
+    @Test
     public void testMappingWithMethodAndId() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido/test/some-id!create;jsessionid=29fefpv23do1g");
         req.setServletPath("/animals/dog/fido/test/some-id!create");
@@ -466,6 +518,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("create", mapping.getMethod());
     }
 
+    @Test
     public void testMappingForStaticFiles() throws Exception {
         req.setRequestURI("/myApp/custom/menu/Yosemite/Vernal_Fall/Vernal_Fall_Image!iframe");
         req.setServletPath("/custom/menu/Yosemite/Vernal_Fall/Vernal_Fall_Image!iframe");
@@ -479,6 +532,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("iframe", mapping.getMethod());
     }
 
+    @Test
     public void testMappingForStaticFilesWithJsessionId() throws Exception {
         req.setRequestURI("/myApp/custom/menu/Yosemite/Vernal_Fall/Vernal_Fall_Image!iframe;jsessionid=29fefpv23do1g");
         req.setServletPath("/custom/menu/Yosemite/Vernal_Fall/Vernal_Fall_Image!iframe");
@@ -492,6 +546,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("iframe", mapping.getMethod());
     }
 
+    @Test
     public void testParseNameAndNamespace() {
         tryUri("/foo/23", "", "foo/23");
         tryUri("/foo/", "", "foo/");
@@ -499,6 +554,7 @@ public class RestActionMapperTest extends TestCase {
         tryUri("/", "/", "");
     }
 
+    @Test
     public void testParseNameAndNamespaceWithNamespaces() {
         tryUri("/my/foo/23", "/my", "foo/23");
         tryUri("/my/foo/", "/my", "foo/");
@@ -510,6 +566,7 @@ public class RestActionMapperTest extends TestCase {
      * "/foo/23" agree on where the action lives. Without a root package the default namespace
      * still wins - see {@link #testParseNameAndNamespace()}.
      */
+    @Test
     public void testParseNameAndNamespaceWithRootPackage() {
         config.addPackageConfig("root", new PackageConfig.Builder("root").namespace("/").build());
 
@@ -521,6 +578,7 @@ public class RestActionMapperTest extends TestCase {
         tryUri("/my/foo/23", "/my", "foo/23");
     }
 
+    @Test
     public void testShouldAllowExclamation() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido!edit");
         req.setServletPath("/animals/dog/fido!edit");
@@ -535,6 +593,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("edit", mapping.getMethod());
     }
 
+    @Test
     public void testShouldBlockDynamicMethodInvocationAnsUseShow() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido!edit");
         req.setServletPath("/animals/dog/fido!edit");
@@ -549,6 +608,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("show", mapping.getMethod());
     }
 
+    @Test
     public void testShouldBlockDynamicMethodInvocationAnsUseDestroy() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido!destroy");
         req.setServletPath("/animals/dog/fido!destroy");
@@ -563,6 +623,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("destroy", mapping.getMethod());
     }
 
+    @Test
     public void testShouldBlockDynamicMethodInvocationAndUseUpdate() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido!update");
         req.setServletPath("/animals/dog/fido!update");
@@ -585,6 +646,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals(expectedNamespace, mapping.getNamespace());
     }
 
+    @Test
     public void testOptionsMapping() throws Exception {
         req.setRequestURI("/myapp/animals/dog");
         req.setServletPath("/animals/dog");
@@ -597,6 +659,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("options", mapping.getMethod());
     }
 
+    @Test
     public void testPostContinueMapping() throws Exception {
         req.setRequestURI("/myapp/animals/dog");
         req.setServletPath("/animals/dog");
@@ -610,6 +673,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("createContinue", mapping.getMethod());
     }
 
+    @Test
     public void testPutContinueMapping() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido");
         req.setServletPath("/animals/dog/fido");
@@ -624,6 +688,7 @@ public class RestActionMapperTest extends TestCase {
         assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
     }
 
+    @Test
     public void testDynamicMethodInvocation() throws Exception {
         // given
         req.setRemoteAddr("/myapp/animals/dog/23!edit");

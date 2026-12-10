@@ -48,8 +48,9 @@ Read it first and follow its pre-reporting checks, assessment checklist, and rep
 `security@struts.apache.org`; do not open a public GitHub issue, Jira issue, pull request, or mailing list thread for a suspected vulnerability before private
 triage. [`AGENTS.md`](AGENTS.md) is a shorter LLM-facing wrapper around the same process, and holds the tool-neutral pre-PR security workflow.
 [`THREAT_MODEL.md`](THREAT_MODEL.md) is where the scope lives — trust boundaries, the security properties the framework does and does not provide, the
-recurring non-findings (§11a), and the triage dispositions (§13). Read it before judging whether a finding is real: on Struts most candidate findings are
-closed as application responsibility or non-default configuration rather than as framework bugs.
+recurring non-findings (§11a), and the triage dispositions (§13). [`SECURITY.md` § Threat Model › When to read it](SECURITY.md#when-to-read-it) says when it is needed and
+which section answers which question; read those sections before judging whether a finding is real: on Struts most candidate findings are closed as
+application responsibility or non-default configuration rather than as framework bugs.
 
 ## Testing
 
@@ -76,7 +77,8 @@ Before pushing a branch or opening a PR, run the `reviewing-code-quality` skill 
 its follow-ups go in the PR description, not the PR. Then run the security review on the final diff: a suspected vulnerability
 means push nothing and open no PR (`AGENTS.md` step 4, linked below); a weakness the diff itself introduces is fixed in the branch.
 The security review follows [`AGENTS.md` § Workflow: Before Opening a Pull Request](AGENTS.md#workflow-before-opening-a-pull-request);
-in Claude Code, `/security-review` is step 3; it never reads `THREAT_MODEL.md`, so step 2 still applies.
+in Claude Code, the `reviewing-security-before-pr` skill runs its steps 2–4 in a subagent and returns a verdict report. In this repo it
+replaces `/security-review`, which never reads `SECURITY.md` or `THREAT_MODEL.md`.
 
 ## Pull Requests
 

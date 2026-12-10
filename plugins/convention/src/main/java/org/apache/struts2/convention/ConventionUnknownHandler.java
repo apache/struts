@@ -287,11 +287,8 @@ public class ConventionUnknownHandler implements UnknownHandler {
     /**
      * {@inheritDoc}
      * <p>
-     * Of the names scanned for a result code, only some carry it; the rest name the action's own view, which is what
-     * lets a result code an action returns itself, such as {@code success}, find that view. A result counts as
-     * dedicated to the result code only when the name that matched first carries it, so that this answer and the one
-     * {@link #handleUnknownResult(ActionContext, String, ActionConfig, String)} gives for the same code agree on the
-     * page.
+     * A result is dedicated only when the first name that matches carries the result code, so a non-null answer is the
+     * same result {@link #handleUnknownResult(ActionContext, String, ActionConfig, String)} returns for that code.
      * </p>
      */
     public Result handleDedicatedResult(ActionContext actionContext, String actionName,

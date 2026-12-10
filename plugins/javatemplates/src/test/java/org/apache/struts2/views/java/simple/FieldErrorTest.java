@@ -22,6 +22,8 @@ package org.apache.struts2.views.java.simple;
 
 import org.apache.struts2.components.FieldError;
 import org.apache.struts2.components.UIBean;
+import org.apache.struts2.components.escape.StrutsTagEscaper;
+import org.apache.struts2.components.template.TemplateRenderingContext;
 import org.apache.struts2.interceptor.csp.CspNonceSource;
 import org.apache.struts2.interceptor.csp.StrutsCspNonceReader;
 
@@ -122,6 +124,36 @@ public class FieldErrorTest extends AbstractTest {
         assertEquals(s("<ul class='errorMessage'></ul>"), output);
     }
 
+    public void testEscapesThroughTheConfiguredTagEscaper() {
+        tag.setTagEscaper((config, value) -> "[" + config.origin() + (config.html() ? "|html" : "") + "]" + value);
+        this.fieldNames.clear();
+
+        assertEquals(s("<ul class='errorMessage'><li><span>[FIELD_ERROR|html]not good</span></li><li><span>[FIELD_ERROR|html]bad</span></li><li><span>[FIELD_ERROR|html]bad to the bone</span></li></ul>"), render());
+    }
+
+    public void testDefaultEscaperEscapesTheFiveMarkupCharacters() {
+        this.errors.clear();
+        this.errors.put("field1", List.of("it's <b>\"x\"</b> & café"));
+
+        assertEquals(s("<ul class='errorMessage'><li><span>it&#39;s &lt;b&gt;&quot;x&quot;&lt;/b&gt; &amp; café</span></li></ul>"), render());
+    }
+
+    public void testEscapeFalseBypassesTheTagEscaper() {
+        tag.setTagEscaper((config, value) -> "[escaped]" + value);
+        tag.setEscape(false);
+        this.errors.clear();
+        this.errors.put("field1", List.of("<b>raw</b>"));
+
+        assertEquals(s("<ul class='errorMessage'><li><span><b>raw</b></span></li></ul>"), render());
+    }
+
+    private String render() {
+        tag.evaluateParams();
+        map.putAll(tag.getAttributes());
+        theme.renderTag(getTagName(), context);
+        return writer.getBuffer().toString();
+    }
+
     @Override
     protected void setUp() throws Exception {
         this.errors = new LinkedHashMap<String, List<String>>() {
@@ -139,6 +171,8 @@ public class FieldErrorTest extends AbstractTest {
         this.tag = new FieldError(stack, request, response);
         this.tag.setCspNonceReader(new StrutsCspNonceReader(CspNonceSource.SESSION.name()));
         this.tag.setScopedConstantProvider(name -> null);
+        this.tag.setTagEscaper(new StrutsTagEscaper());
+        context = new TemplateRenderingContext(template, writer, stack, map, tag);
     }
 
     @Override

@@ -371,12 +371,8 @@
                     <configuration>
                         <inputExcludeStds>ALL</inputExcludeStds>
                         <inputExcludes>
-                            <exclude>CLAUDE.md</exclude>
+                            <exclude>**/*.md</exclude>
                             <exclude>CODEOWNERS</exclude>
-                            <exclude>SECURITY.md</exclude>
-                            <exclude>AGENTS.md</exclude>
-                            <exclude>**/README.md</exclude>
-                            <exclude>docs/**/*.md</exclude>
                             <exclude>src/main/resources/*-LICENSE.txt</exclude>
                             <exclude>src/site/resources/tags/**/*.html</exclude>
                             <exclude>src/test/resources/**/*.txt</exclude>
@@ -392,7 +388,6 @@
                             <exclude>src/main/resources/static/js/**/*.js</exclude>
                             <exclude>**/src/main/resources/docs.cfg</exclude>
                             <exclude>src/main/webapp/fonts/**/*</exclude>
-                            <exclude>thoughts/**/*.md</exclude>
                             <exclude>test-output/**</exclude>
                         </inputExcludes>
                     </configuration>

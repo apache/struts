@@ -51,8 +51,8 @@ pipeline {
         stage('Detect changes') {
           steps {
             script {
-              // Skip the build when a change only touched .claude/ or the root
-              // process docs - agent instructions and policy, not code. The
+              // Skip the build when a change only touched .claude/ or Markdown
+              // files - agent instructions and documentation, not code. The
               // pattern mirrors .github/actions/detect-changes; keep the two in
               // step. Fails open: anything unexpected (no baseline, an
               // unreachable commit, a git error) reports true and the build
@@ -79,14 +79,14 @@ pipeline {
                   echo true
                   exit 0
                 fi
-                outside=$(git diff --name-only "$base" HEAD | grep -vE '^(\\.claude/|CLAUDE\\.md$|AGENTS\\.md$|SECURITY\\.md$|THREAT_MODEL\\.md$|$)' || true)
+                outside=$(git diff --name-only --no-renames "$base" HEAD | grep -vE '^(\\.claude/|.*\\.md$|$)' || true)
                 if [ -n "$outside" ]; then
                   echo true
                 else
                   echo false
                 fi
               ''').trim()
-              echo "Changes outside .claude/ and the process docs: ${env.CODE_CHANGED}"
+              echo "Changes outside .claude/ and Markdown files: ${env.CODE_CHANGED}"
             }
           }
         }

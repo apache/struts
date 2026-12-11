@@ -175,6 +175,120 @@ public class ConventionUnknownHandlerTest extends TestCase {
         }
     }
 
+    public void testUnknownActionUsesOverriddenPathPrefix() throws Exception {
+        List<String> requested = new ArrayList<>();
+        PackageConfig defaultParent = new PackageConfig.Builder(DEFAULT_PARENT).build();
+
+        Configuration configuration = createNiceMock(Configuration.class);
+        expect(configuration.getPackageConfig(DEFAULT_PARENT)).andStubReturn(defaultParent);
+        RuntimeConfiguration runtime = createNiceMock(RuntimeConfiguration.class);
+        expect(configuration.getRuntimeConfiguration()).andStubReturn(runtime);
+
+        // A non-empty configured result path, distinct from the overridden prefix below, so the root used for
+        // the containment check only matches if it is derived from the same override.
+        ConventionsServiceImpl service = new ConventionsServiceImpl("/WEB-INF/content/");
+        service.setScopedConstantProvider(name -> "/WEB-INF/content/");
+        Container container = createNiceMock(Container.class);
+        expect(container.getInstance(String.class, ConventionConstants.CONVENTION_CONVENTIONS_SERVICE)).andStubReturn("test");
+        expect(container.getInstance(ConventionsService.class, "test")).andStubReturn(service);
+        expect(container.getInstance(ProxyService.class))
+                .andStubReturn(new StrutsProxyService(new StrutsProxyCacheFactory<>("1000", "basic")));
+
+        replay(configuration, runtime, container);
+
+        ConventionUnknownHandler handler = new ConventionUnknownHandler(configuration, null,
+                recordingServletContext(requested), container, DEFAULT_PARENT, "false", "-") {
+            @Override
+            protected String determinePath(ActionConfig actionConfig, PackageConfig pkg, String namespace) {
+                return "/custom/";
+            }
+        };
+
+        handler.handleUnknownAction("", "example");
+
+        assertTrue(requested.contains("/custom/example.jsp"));
+    }
+
+    /** A namespace containing dot segments cannot produce a lookup outside the result location. */
+    public void testUnknownActionNamespaceDotSegmentsCannotEscapeResultRoot() throws Exception {
+        List<String> requested = new ArrayList<>();
+        ConventionUnknownHandler handler = scopedHandler(recordingServletContext(requested),
+                new PackageConfig.Builder(DEFAULT_PARENT).build(), null);
+
+        handler.handleUnknownAction("/a/../../..", "a");
+
+        for (String path : requested) {
+            assertFalse("dot segment leaked into a resource lookup: " + path, path.contains(".."));
+            assertTrue("escaped the configured result root /WEB-INF/content/: " + path,
+                    path.startsWith("/WEB-INF/content/"));
+        }
+    }
+
+    /** An action name containing dot segments cannot produce a lookup outside the result location. */
+    public void testUnknownActionNameDotSegmentsCannotEscapeResultRoot() throws Exception {
+        List<String> requested = new ArrayList<>();
+        ConventionUnknownHandler handler = scopedHandler(recordingServletContext(requested),
+                new PackageConfig.Builder(DEFAULT_PARENT).build(), null);
+
+        handler.handleUnknownAction("", "../../../a");
+
+        for (String path : requested) {
+            assertFalse("dot segment leaked into a resource lookup: " + path, path.contains(".."));
+            assertTrue("escaped the configured result root /WEB-INF/content/: " + path,
+                    path.startsWith("/WEB-INF/content/"));
+        }
+    }
+
+    /** Dot segments that resolve inside the result location are normalised and the view is still looked up. */
+    public void testUnknownActionDotSegmentsInsideResultRootAreStillLookedUp() throws Exception {
+        List<String> requested = new ArrayList<>();
+        ConventionUnknownHandler handler = scopedHandler(recordingServletContext(requested),
+                new PackageConfig.Builder(DEFAULT_PARENT).build(), null);
+
+        handler.handleUnknownAction("/a/..", "b");
+
+        assertTrue("expected /WEB-INF/content/b.jsp in " + requested, requested.contains("/WEB-INF/content/b.jsp"));
+    }
+
+    public void testUnknownResultDotSegmentsCannotEscapeResultRoot() throws Exception {
+        List<String> requested = new ArrayList<>();
+        ConventionUnknownHandler handler = scopedHandler(recordingServletContext(requested),
+                new PackageConfig.Builder(DEFAULT_PARENT).build(),
+                new PackageConfig.Builder("pkg").namespace("/").build());
+        ActionConfig actionConfig = new ActionConfig.Builder("pkg", "foo", NoAnnotationAction.class.getName()).build();
+
+        handler.handleUnknownResult(null, "../../../a", actionConfig, "../../../b");
+
+        for (String path : requested) {
+            assertFalse("dot segment leaked into a resource lookup: " + path, path.contains(".."));
+            assertTrue("escaped the configured result root /WEB-INF/content/: " + path,
+                    path.startsWith("/WEB-INF/content/"));
+        }
+    }
+
+    /** A package namespace containing dot segments cannot produce a result lookup outside the result location. */
+    public void testUnknownResultNamespaceDotSegmentsCannotEscapeResultRoot() throws Exception {
+        List<String> requested = new ArrayList<>();
+        ConventionUnknownHandler handler = scopedHandler(recordingServletContext(requested),
+                new PackageConfig.Builder(DEFAULT_PARENT).build(),
+                new PackageConfig.Builder("pkg").namespace("/a/../../..").build());
+        ActionConfig actionConfig = new ActionConfig.Builder("pkg", "foo", NoAnnotationAction.class.getName()).build();
+
+        handler.handleUnknownResult(null, "foo", actionConfig, "bar");
+
+        for (String path : requested) {
+            assertFalse("dot segment leaked into a resource lookup: " + path, path.contains(".."));
+            assertTrue("escaped the configured result root /WEB-INF/content/: " + path,
+                    path.startsWith("/WEB-INF/content/"));
+        }
+    }
+
+    public void testResolveNormalisesResultRoot() {
+        ConventionUnknownHandler.ResultLocation location = new ConventionUnknownHandler.ResultLocation("/WEB-INF/./content//");
+        assertEquals("/WEB-INF/content/a.jsp", location.resolve("/WEB-INF//content/./a.jsp").orElseThrow());
+        assertTrue(location.resolve("/WEB-INF/content/../a.jsp").isEmpty());
+    }
+
     public void testUnknownResultUsesScopedResultPathOfActionPackage() throws Exception {
         List<String> requested = new ArrayList<>();
         PackageConfig actionPackage = packageWithResultPath("admin", "/admin", "/WEB-INF/scoped/");
@@ -448,7 +562,7 @@ public class ConventionUnknownHandlerTest extends TestCase {
         expect(mock.getInstance(String.class, ConventionConstants.CONVENTION_CONVENTIONS_SERVICE)).andReturn("test");
         expect(mock.getInstance(ConventionsService.class, "test")).andStubReturn(service);
 
-        expect(service.determineResultPath((ActionConfig) null, packageConfiguration)).andReturn("");
+        expect(service.determineResultPath((ActionConfig) null, packageConfiguration)).andStubReturn("");
         Map<String, ResultTypeConfig> results = new HashMap<>();
         results.put("jsp", new ResultTypeConfig.Builder("dispatcher", ServletDispatcherResult.class.getName()).build());
         expect(service.getResultTypesByExtension(packageConfiguration)).andReturn(results);

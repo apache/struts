@@ -31,7 +31,7 @@ import java.util.List;
 
 public class ActionMessageTest extends AbstractTest {
     private ActionMessage tag;
-    private List<String> errors;
+    private List<String> messages;
 
     public void testRenderActionMessage() {
         tag.setCssClass("class");
@@ -57,7 +57,7 @@ public class ActionMessageTest extends AbstractTest {
     }
 
     public void testRenderActionMessageNoMessages() {
-        this.errors.clear();
+        this.messages.clear();
         tag.evaluateParams();
         map.putAll(tag.getAttributes());
         theme.renderTag(getTagName(), context);
@@ -72,8 +72,8 @@ public class ActionMessageTest extends AbstractTest {
     }
 
     public void testDefaultEscaperEscapesTheFiveMarkupCharacters() throws Exception {
-        this.errors.clear();
-        this.errors.add("it's <b>\"x\"</b> & café");
+        this.messages.clear();
+        this.messages.add("it's <b>\"x\"</b> & café");
 
         assertEquals(s("<ul class='actionMessage'><li><span>it&#39;s &lt;b&gt;&quot;x&quot;&lt;/b&gt; &amp; café</span></li></ul>"), render());
     }
@@ -81,19 +81,19 @@ public class ActionMessageTest extends AbstractTest {
     public void testEscapeFalseBypassesTheTagEscaper() throws Exception {
         tag.setTagEscaper((config, value) -> "[escaped]" + value);
         tag.setEscape(false);
-        this.errors.clear();
-        this.errors.add("<b>raw</b>");
+        this.messages.clear();
+        this.messages.add("<b>raw</b>");
 
         assertEquals(s("<ul class='actionMessage'><li><span><b>raw</b></span></li></ul>"), render());
     }
 
     @Override
     protected void setUp() throws Exception {
-        this.errors = new ArrayList<String>();
-        this.errors.add("this clas is bad");
-        this.errors.add("baaaaad");
+        this.messages = new ArrayList<String>();
+        this.messages.add("this clas is bad");
+        this.messages.add("baaaaad");
 
-        //errors are needed to setup stack
+        //messages are needed to setup stack
         super.setUp();
         this.tag = new ActionMessage(stack, request, response);
         this.tag.setCspNonceReader(new StrutsCspNonceReader(CspNonceSource.SESSION.name()));
@@ -103,7 +103,7 @@ public class ActionMessageTest extends AbstractTest {
     @Override
     protected void setUpStack() {
         super.setUpStack();
-        expectFind("actionMessages", this.errors);
+        expectFind("actionMessages", this.messages);
     }
 
     @Override

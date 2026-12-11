@@ -79,6 +79,8 @@ means push nothing and open no PR (`AGENTS.md` step 4, linked below); a weakness
 The security review follows [`AGENTS.md` § Workflow: Before Opening a Pull Request](AGENTS.md#workflow-before-opening-a-pull-request);
 in Claude Code, the `reviewing-security-before-pr` skill runs its steps 2–4 in a subagent and returns a verdict report. In this repo it
 replaces `/security-review`, which never reads `SECURITY.md` or `THREAT_MODEL.md`.
+To review someone else's pull request (quality, security, bugs and the ticket together, with a draft review that is posted only
+after approval), use the `reviewing-pull-requests` skill.
 
 ## Pull Requests
 

@@ -128,7 +128,7 @@ notes lines, struts-site docs, disagreements with a sub-review, findings dropped
 
 **Body:**
 > <two to five sentences: thanks, overall verdict, Follow-ups as suggestions for the contributor>
-> <then one bullet per draft finding that has no diff line, such as a PR description item>
+> <then one bullet per draft finding that has no diff line, such as a PR description item on an open PR>
 
 **Inline comments:**
 1. `path:line` — > <comment text>

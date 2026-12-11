@@ -35,7 +35,9 @@ Target: a PR number, with or without a leading `#`. Anything else: stop and ask 
    with the Jira MCP. Other keys in the body are context only. With no spec ticket: a `docs:`,
    `build(ci):` or `chore:` PR or a Dependabot bump has `Ticket: n/a`. Any other code change gets
    a Should-fix item asking for a ticket. A code change whose title and `Fixes` lines do not name
-   the same keys gets a Should-fix item asking them to match.
+   the same keys, including one with keys in only one of the two, gets a Should-fix item asking
+   them to match; `docs:`, `build(ci):`, `chore:` and Dependabot PRs are exempt. Read
+   `gh pr diff <N>` before the two checks below.
 
    **Ticket against the diff.** List each thing the ticket asks this repository to do and whether
    the diff delivers it. Each listed behaviour or test case is one item. Items outside the
@@ -43,10 +45,11 @@ Target: a PR number, with or without a leading `#`. Anything else: stop and ask 
    `### For you only`. If the ticket gives a literal example, look for it verbatim in the test
    suite, identifiers included: `present` if found as written, `adapted` if only a variant is
    there (name the difference under `### For you only`), `missing` otherwise. A missing item or
-   example is a Must-fix finding. An item delivered differently counts as delivered only when an
-   earlier review or comment by the maintainer running this skill (`gh api user -q .login`)
-   accepts that item by name; quote it under `### For you only` and say the ticket text no longer
-   matches. A difference anyone else accepted stays a finding, and the item names who accepted it.
+   example is a Must-fix finding. A behaviour item delivered differently counts as delivered only
+   when an earlier review or comment by the maintainer running this skill
+   (`gh api user -q .login`) accepts that item by name; quote it under `### For you only` and say
+   the ticket text no longer matches. A difference anyone else accepted stays a finding, and the
+   item names who accepted it. The literal example keeps its own `adapted` rule above.
 
    **Description against the diff**, in both directions:
    - **Claims.** List each statement the body makes about the change: what it does, what the
@@ -57,8 +60,8 @@ Target: a PR number, with or without a leading `#`. Anything else: stop and ask 
      description accounts for: new public API, dependency bumps, edits to unrelated files,
      behaviour changes. A change the title names is accounted for. Each one is a Should-fix
      item: explain it in the description or move it to its own PR. When a PR comment already
-     explains it, the item says whose comment and asks only for the explanation to move into the
-     description.
+     explains it and the diff bears the comment out, the item says whose comment and asks only for
+     the explanation to move into the description.
 4. **Verify the findings.** Every item that could reach the draft gets verified: bugs, nits,
    Fix-in-this-PR items, FIX IN BRANCH findings, missing ticket items, wrong claims and
    unexplained changes. Open the code at `headRefOid` (`git fetch origin pull/<N>/head`, then
@@ -102,7 +105,7 @@ Your reply is the report, in these sections and this order. An empty section say
 ## PR review — #<N> <title>
 **State:** open | merged <ISO date>: comments are post-merge notes | closed unmerged
 **Recommendation:** approve | request changes | comment | no post needed | hold (security)
-**Security:** <verdict> · **Bugs:** <confirmed count> · **Quality:** <n> fix-in-PR, <n> follow-ups · **Ticket:** <n>/<m> items delivered, literal example present | adapted | missing | none in ticket · **Description:** <n>/<m> claims hold, <k> unexplained changes
+**Security:** <verdict> · **Bugs:** <confirmed count> · **Quality:** <n> fix-in-PR, <n> follow-ups · **Ticket:** n/a | <n>/<m> items delivered, literal example present | adapted | missing | none in ticket (one entry per spec ticket) · **Description:** <n>/<m> claims hold, <k> unexplained changes
 
 ### Must fix
 1. `path:line` — <bug, missing ticket item, or FIX IN BRANCH finding> — <the change to make>
@@ -133,9 +136,9 @@ notes lines, struts-site docs, disagreements with a sub-review, findings dropped
 The draft review carries only what the contributor can act on. On an open PR, that means the Must
 fix and Should fix items, plus Follow-ups that have no existing ticket and that no earlier review
 has raised. On a merged PR, it means only the Must fix and Should fix items worth a follow-up PR;
-Follow-ups, cosmetic items and PR description items go under `### For you only`. A PR closed without merging gets no
-draft; its findings go under `### For you only`. Everything from `### For you only`
-stays out of the draft. When nothing is left for the contributor, the
+Follow-ups, cosmetic items and PR description items, even Must-fix ones, go under
+`### For you only`. A PR closed without merging gets no draft; its findings go under
+`### For you only`. Everything from `### For you only` stays out of the draft. When nothing is left for the contributor, the
 recommendation is `no post needed` and `### Draft review` says `none`. The draft
 speaks for the maintainer, so it commits them to nothing: it offers no ticket, follow-up PR or
 future action.

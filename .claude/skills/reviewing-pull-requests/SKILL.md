@@ -29,19 +29,33 @@ Target: a PR number, with or without a leading `#`. Anything else: stop and ask 
    - `code-review` with argument `high <N>`, the bug pass. Never pass `--comment` or `--fix`.
 
    A review may return in the background. Wait for all three results before step 5.
-3. **Check the ticket.** Take each `WW-XXXX` from the title and read it with the Jira MCP. With no
-   ticket in the title: a `docs:`, `build(ci):` or `chore:` PR or a Dependabot bump has
-   `Ticket: n/a`. Any other code change gets a Should-fix item asking for a ticket. List each
-   thing the ticket asks this repository to do and whether the diff delivers it. Each listed
+3. **Check the ticket and the description.** Take each `WW-XXXX` from the title and the body
+   and read it with the Jira MCP. A key only in the body gets a Should-fix item asking for it in
+   the title. With no ticket anywhere: a `docs:`, `build(ci):` or `chore:` PR or a Dependabot
+   bump has `Ticket: n/a`. Any other code change gets a Should-fix item asking for a ticket.
+   List each thing the ticket asks this repository to do and whether the diff delivers it. Each listed
    behaviour or test case is one item. Items outside the repository (struts-site, Jira, release
    notes) are not counted; they go under `### For you only`. If the ticket gives a literal example,
    look for it verbatim in the test suite, identifiers included: `present` if found as written,
    `adapted` if only a variant is there (name the difference under `### For you only`), `missing`
    otherwise. A missing item or example is a Must-fix finding.
+
+   Then compare the PR description with the diff, in both directions:
+   - **Claims.** List each statement the body makes about the change: what it does, what the
+     tests cover, compatibility ("no behaviour change"), files it says it touched. Mark each
+     `holds`, `wrong` or `partly` against the diff. A `wrong` or `partly` claim is a Should-fix
+     item (fix the code or the description), or Must-fix when it hides a behaviour change.
+   - **Unexplained changes.** List each change in the diff that neither the ticket nor the
+     description accounts for: new public API, dependency bumps, edits to unrelated files,
+     behaviour changes. One a PR comment explains counts as explained. Each one left is a
+     Should-fix item: explain it in the description or move it to its own PR.
+
+   A deviation from the ticket that an earlier review accepted is not a finding; note under
+   `### For you only` that the ticket text no longer matches.
 4. **Verify the findings.** Every item that could reach the draft gets verified: bugs, nits,
-   Fix-in-this-PR items, FIX IN BRANCH findings and missing ticket items. Open the code at
-   `headRefOid` (`git fetch origin pull/<N>/head`, then `git show <sha>:<path>` with the literal
-   SHA, or `"${SHA}:<path>"` braced, because zsh reads `$SHA:c` as a history modifier). Confirm the
+   Fix-in-this-PR items, FIX IN BRANCH findings, missing ticket items, wrong claims and
+   unexplained changes. Open the code at `headRefOid` (`git fetch origin pull/<N>/head`, then
+   `git show <sha>:<path>` with the literal SHA, or `"${SHA}:<path>"` braced, because zsh reads `$SHA:c` as a history modifier). Confirm the
    finding and take its line number from that file, not from the sub-review. Drop anything that
    does not hold up, and list what you dropped. A bug-pass nit that holds up becomes a Should-fix
    item and is not counted as a bug. An inline comment needs a RIGHT-side line inside a hunk of
@@ -81,10 +95,10 @@ Your reply is the report, in these sections and this order. An empty section say
 ## PR review — #<N> <title>
 **State:** open | merged <ISO date>: comments are post-merge notes | closed unmerged
 **Recommendation:** approve | request changes | comment | no post needed | hold (security)
-**Security:** <verdict> · **Bugs:** <confirmed count> · **Quality:** <n> fix-in-PR, <n> follow-ups · **Ticket:** <n>/<m> items delivered, literal example present | adapted | missing | none in ticket
+**Security:** <verdict> · **Bugs:** <confirmed count> · **Quality:** <n> fix-in-PR, <n> follow-ups · **Ticket:** <n>/<m> items delivered, literal example present | adapted | missing | none in ticket · **Description:** <n>/<m> claims hold, <k> unexplained changes
 
 ### Must fix
-1. `path:line` — <bug, missing ticket item, or FIX IN BRANCH finding> — <the change to make>
+1. `path:line` — <bug, missing ticket item, claim hiding a behaviour change, or FIX IN BRANCH finding> — <the change to make>
 
 ### Should fix in this PR
 1. `path:line` — <rule> — <the change to make>
@@ -145,6 +159,8 @@ new yes. Never re-anchor it to a different line.
 |---|---|
 | "No bugs" from reading the diff yourself | Step 2: the bug pass is `code-review`, every time |
 | Skipping the ticket because the PR description explains it | Step 3: the ticket is the spec, the description is a claim |
+| Passing the description because the ticket check passed | Step 3: check each claim against the diff; "tests cover both paths" can be half true |
+| Reviewing only what the ticket asks for | Step 3: list the diff's changes that neither ticket nor description explains |
 | Threat-model or security-doc gaps in the draft | `### For you only`: public text stays functional |
 | "I'll open a ticket for that" in the draft | The draft promises nothing; the ticket goes in `### For you only` |
 | Drafting quality comments on a STOP PR "since they're harmless" | Step 5: any comment draws attention to the PR; draft nothing |

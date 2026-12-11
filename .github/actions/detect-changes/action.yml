@@ -14,14 +14,14 @@
 # limitations under the License.
 
 # Decides whether a change needs a build. The one place on GitHub that knows
-# which paths do not: .claude/ and the root process documents. Workflows run
-# this as a step instead of filtering by path in their triggers, so the list is
-# not repeated per workflow and a required check still reports (see maven.yml).
-# The Jenkinsfile carries the same pattern for the ASF Jenkins build; keep
-# the two in step.
+# which paths do not: .claude/ and Markdown files. Workflows run this as a step
+# instead of filtering by path in their triggers, so the list is not repeated
+# per workflow and a required check still reports (see maven.yml). The
+# Jenkinsfile carries the same pattern for the ASF Jenkins build; keep the two
+# in step.
 
 name: Detect changes
-description: "Sets code=true when the change touches anything outside .claude/ and the root process docs"
+description: "Sets code=true when the change touches anything other than .claude/ and Markdown files"
 
 inputs:
   token:
@@ -30,7 +30,7 @@ inputs:
 
 outputs:
   code:
-    description: "'true' when the change touches anything outside .claude/ and the root process docs"
+    description: "'true' when the change touches anything other than .claude/ and Markdown files"
     value: ${{ steps.filter.outputs.code }}
 
 runs:
@@ -43,16 +43,15 @@ runs:
         GH_TOKEN: ${{ inputs.token }}
       run: |
         set -eu
-        # Anything not matched here needs a build. Every pattern is anchored
-        # to the repository root: a nested file of the same name still builds.
-        skip='^(\.claude/|CLAUDE\.md$|AGENTS\.md$|SECURITY\.md$|THREAT_MODEL\.md$|$)'
+        # Holds only while the apache-rat-plugin config in pom.xml excludes **/*.md.
+        skip='^(\.claude/|.*\.md$|$)'
         # When the file list cannot be fetched, build: the required check
         # must still report, and building is the safe direction.
         case "${{ github.event_name }}" in
           pull_request)
             files=$(gh api --paginate \
               "repos/${{ github.repository }}/pulls/${{ github.event.number }}/files" \
-              --jq '.[].filename') || {
+              --jq '.[] | .filename, (.previous_filename // empty)') || {
               echo "Listing the pull request files failed - building."
               echo "code=true" >> "$GITHUB_OUTPUT"
               exit 0
@@ -60,7 +59,7 @@ runs:
             ;;
           push)
             # A new branch has no "before" to compare against. The compare API
-            # lists at most 300 files; a push that large is not docs-only.
+            # lists at most 300 files, so a list that long may be truncated.
             before="${{ github.event.before }}"
             if [ "$before" = "0000000000000000000000000000000000000000" ]; then
               echo "New branch - building."
@@ -69,8 +68,8 @@ runs:
             fi
             files=$(gh api \
               "repos/${{ github.repository }}/compare/${before}...${{ github.sha }}" \
-              --jq '.files[].filename') || {
-              echo "Compare failed - building."
+              --jq 'if (.files | length) >= 300 then error("truncated") else (.files[] | .filename, (.previous_filename // empty)) end') || {
+              echo "Compare failed or truncated - building."
               echo "code=true" >> "$GITHUB_OUTPUT"
               exit 0
             }
@@ -89,6 +88,6 @@ runs:
         if [ -n "$outside" ]; then
           echo "code=true" >> "$GITHUB_OUTPUT"
         else
-          echo "Only .claude/ or the process docs changed - skipping the build."
+          echo "Only .claude/ or Markdown files changed - skipping the build."
           echo "code=false" >> "$GITHUB_OUTPUT"
         fi

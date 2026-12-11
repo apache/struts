@@ -1,15 +1,16 @@
 ---
 name: reviewing-pull-requests
-description: Use when asked to review a pull request in this repository end to end (code quality, security and bugs together), to draft the review comments to post on a PR, or to decide whether a contributor's PR is ready to approve.
+description: Use when asked to review a pull request in this repository end to end (code quality, security, bugs, and the ticket and description against the diff), to draft the review comments to post on a PR, or to decide whether a contributor's PR is ready to approve.
 ---
 
 # Reviewing Pull Requests
 
 ## Overview
 
-A full PR review is three independent reviews plus a ticket check, merged into one report and one
-draft GitHub review. The security verdict gates everything: nothing is drafted for a PR the
-security review stops. Nothing is posted until the maintainer approves the exact draft.
+A full PR review is three independent reviews plus a check of the ticket and the PR description
+against the diff, merged into one report and one draft GitHub review. The security verdict gates
+everything: nothing is drafted for a PR the security review stops. Nothing is posted until the
+maintainer approves the exact draft.
 
 This skill runs in the main conversation, because posting needs the maintainer's approval. The
 three reviews run as their own skills.
@@ -29,29 +30,53 @@ Target: a PR number, with or without a leading `#`. Anything else: stop and ask 
    - `code-review` with argument `high <N>`, the bug pass. Never pass `--comment` or `--fix`.
 
    A review may return in the background. Wait for all three results before step 5.
-3. **Check the ticket.** Take each `WW-XXXX` from the title and read it with the Jira MCP. With no
-   ticket in the title: a `docs:`, `build(ci):` or `chore:` PR or a Dependabot bump has
-   `Ticket: n/a`. Any other code change gets a Should-fix item asking for a ticket. List each
-   thing the ticket asks this repository to do and whether the diff delivers it. Each listed
-   behaviour or test case is one item. Items outside the repository (struts-site, Jira, release
-   notes) are not counted; they go under `### For you only`. If the ticket gives a literal example,
-   look for it verbatim in the test suite, identifiers included: `present` if found as written,
-   `adapted` if only a variant is there (name the difference under `### For you only`), `missing`
-   otherwise. A missing item or example is a Must-fix finding.
+3. **Check the ticket and the description.** The spec tickets are the `WW-XXXX` keys in the
+   title together with the keys in the body's `Fixes [WW-XXXX]` lines; read each with the Jira
+   MCP. Other keys in the body are context only. With no spec ticket: a `docs:`,
+   `build(ci):` or `chore:` PR or a Dependabot bump has `Ticket: n/a`. Any other code change gets
+   a Should-fix item asking for a ticket. A code change whose title and `Fixes` lines do not name
+   the same keys, including one with keys in only one of the two, gets a Should-fix item asking
+   them to match; `docs:`, `build(ci):`, `chore:` and Dependabot PRs are exempt. Read
+   `gh pr diff <N>` before the two checks below.
+
+   **Ticket against the diff.** List each thing the ticket asks this repository to do and whether
+   the diff delivers it. Each listed behaviour or test case is one item. Items outside the
+   repository (struts-site, Jira, release notes) are not counted; they go under
+   `### For you only`. If the ticket gives a literal example, look for it verbatim in the test
+   suite, identifiers included: `present` if found as written, `adapted` if only a variant is
+   there (name the difference under `### For you only`), `missing` otherwise. A missing item or
+   example is a Must-fix finding. A behaviour item delivered differently counts as delivered only
+   when an earlier review or comment by the maintainer running this skill
+   (`gh api user -q .login`) accepts that item by name; quote it under `### For you only` and say
+   the ticket text no longer matches. A difference anyone else accepted stays a finding, and the
+   item names who accepted it. The literal example keeps its own `adapted` rule above.
+
+   **Description against the diff**, in both directions:
+   - **Claims.** List each statement the body makes about the change: what it does, what the
+     tests cover, compatibility ("no behaviour change"), files it says it touched. Mark each
+     `holds`, `wrong` or `partly` against the diff. A `wrong` or `partly` claim is a Should-fix
+     item (fix the code or the description), or Must-fix when it hides a behaviour change.
+   - **Unexplained changes.** List each change in the diff that neither the ticket nor the
+     description accounts for: new public API, dependency bumps, edits to unrelated files,
+     behaviour changes. A change the title names is accounted for. Mechanical edits (imports,
+     formatting) are not listed. Each one is a Should-fix
+     item: explain it in the description or move it to its own PR. When a PR comment already
+     explains it and the diff bears the comment out, the item says whose comment and asks only for
+     the explanation to move into the description.
 4. **Verify the findings.** Every item that could reach the draft gets verified: bugs, nits,
-   Fix-in-this-PR items, FIX IN BRANCH findings and missing ticket items. Open the code at
-   `headRefOid` (`git fetch origin pull/<N>/head`, then `git show <sha>:<path>` with the literal
-   SHA, or `"${SHA}:<path>"` braced, because zsh reads `$SHA:c` as a history modifier). Confirm the
-   finding and take its line number from that file, not from the sub-review. Drop anything that
-   does not hold up, and list what you dropped. A bug-pass nit that holds up becomes a Should-fix
-   item and is not counted as a bug. An inline comment needs a RIGHT-side line inside a hunk of
-   `gh pr diff <N>`, within an `@@ +start,len @@` range. A finding without one goes in the review
-   body.
+   Fix-in-this-PR items, FIX IN BRANCH findings, missing ticket items, wrong claims and
+   unexplained changes. Open the code at `headRefOid` (`git fetch origin pull/<N>/head`, then
+   `git show <sha>:<path>` with the literal SHA, or `"${SHA}:<path>"` braced, because zsh reads
+   `$SHA:c` as a history modifier). Confirm the finding and take its line number from that file,
+   not from the sub-review. Drop anything that does not hold up, and list what you dropped. A
+   bug-pass nit that holds up becomes a Should-fix item and is not counted as a bug. An inline
+   comment needs a RIGHT-side line inside a hunk of `gh pr diff <N>`, within an
+   `@@ +start,len @@` range. A finding without one goes in the review body.
 5. **Apply the security gate.** The trigger is any of these:
    - the security verdict is **STOP** or **FIX IN BRANCH**;
    - the code-quality report opens with its `Security tripwire` line;
-   - a bug-pass or ticket finding could weaken a security control or describes a possible
-     vulnerability.
+   - a bug-pass, ticket or description finding could weaken a security control or describes a
+     possible vulnerability.
 
    Pick the first rule that matches:
    - A trigger fires, and the finding is a weakness that an open PR's own diff introduces: write
@@ -81,13 +106,15 @@ Your reply is the report, in these sections and this order. An empty section say
 ## PR review — #<N> <title>
 **State:** open | merged <ISO date>: comments are post-merge notes | closed unmerged
 **Recommendation:** approve | request changes | comment | no post needed | hold (security)
-**Security:** <verdict> · **Bugs:** <confirmed count> · **Quality:** <n> fix-in-PR, <n> follow-ups · **Ticket:** <n>/<m> items delivered, literal example present | adapted | missing | none in ticket
+**Security:** <verdict> · **Bugs:** <confirmed count> · **Quality:** <n> fix-in-PR, <n> follow-ups · **Ticket:** n/a | <n>/<m> items delivered, literal example present | adapted | missing | none in ticket (one entry per spec ticket) · **Description:** <n>/<m> claims hold, <k> unexplained changes
 
 ### Must fix
 1. `path:line` — <bug, missing ticket item, or FIX IN BRANCH finding> — <the change to make>
+2. PR description — <claim> vs <the behaviour change the diff makes> — <the change to make>
 
 ### Should fix in this PR
 1. `path:line` — <rule> — <the change to make>
+2. PR description — <claim> vs <what the diff does> — <the change to make>
 
 ### Follow-ups
 1. <imperative title> — <area> — <why>
@@ -101,6 +128,7 @@ notes lines, struts-site docs, disagreements with a sub-review, findings dropped
 
 **Body:**
 > <two to five sentences: thanks, overall verdict, Follow-ups as suggestions for the contributor>
+> <then one bullet per draft finding that has no diff line, such as a PR description item on an open PR>
 
 **Inline comments:**
 1. `path:line` — > <comment text>
@@ -109,12 +137,11 @@ notes lines, struts-site docs, disagreements with a sub-review, findings dropped
 The draft review carries only what the contributor can act on. On an open PR, that means the Must
 fix and Should fix items, plus Follow-ups that have no existing ticket and that no earlier review
 has raised. On a merged PR, it means only the Must fix and Should fix items worth a follow-up PR;
-Follow-ups and cosmetic items go under `### For you only`. A PR closed without merging gets no
-draft; its findings go under `### For you only`. Everything from `### For you only`
-stays out of the draft. When nothing is left for the contributor, the
-recommendation is `no post needed` and `### Draft review` says `none`. The draft
-speaks for the maintainer, so it commits them to nothing: it offers no ticket, follow-up PR or
-future action.
+Follow-ups, cosmetic items and PR description items, even Must-fix ones, go under
+`### For you only`. A PR closed without merging gets no draft; its findings go under `### For you only`.
+Everything from `### For you only` stays out of the draft. When nothing is left for the contributor,
+the recommendation is `no post needed` and `### Draft review` says `none`. The draft speaks for the
+maintainer, so it commits them to nothing: it offers no ticket, follow-up PR or future action.
 
 ## Posting
 
@@ -145,6 +172,8 @@ new yes. Never re-anchor it to a different line.
 |---|---|
 | "No bugs" from reading the diff yourself | Step 2: the bug pass is `code-review`, every time |
 | Skipping the ticket because the PR description explains it | Step 3: the ticket is the spec, the description is a claim |
+| Passing the description because the ticket check passed | Step 3: check each claim against the diff; "tests cover both paths" can be half true |
+| Reviewing only what the ticket asks for | Step 3: list the diff's changes that neither ticket nor description explains |
 | Threat-model or security-doc gaps in the draft | `### For you only`: public text stays functional |
 | "I'll open a ticket for that" in the draft | The draft promises nothing; the ticket goes in `### For you only` |
 | Drafting quality comments on a STOP PR "since they're harmless" | Step 5: any comment draws attention to the PR; draft nothing |

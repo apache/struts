@@ -58,6 +58,26 @@ public class InvocationSessionStoreTest extends StrutsInternalTestCase {
         assertEquals(invocation, InvocationSessionStore.loadInvocation(INVOCATION_KEY, TOKEN_VALUE));
     }
 
+    public void testLoadRejectsAnythingButTheStoredToken() {
+        InvocationSessionStore.storeInvocation(INVOCATION_KEY, TOKEN_VALUE, invocation);
+
+        String lastCharDiffers = TOKEN_VALUE.substring(0, TOKEN_VALUE.length() - 1) + "X";
+
+        assertNull(InvocationSessionStore.loadInvocation(INVOCATION_KEY, lastCharDiffers));
+        assertNull(InvocationSessionStore.loadInvocation(INVOCATION_KEY, TOKEN_VALUE + "0"));
+        assertNull(InvocationSessionStore.loadInvocation(INVOCATION_KEY, TOKEN_VALUE.substring(1)));
+        assertNull(InvocationSessionStore.loadInvocation(INVOCATION_KEY, ""));
+        assertNull(InvocationSessionStore.loadInvocation(INVOCATION_KEY, null));
+        assertEquals(invocation, InvocationSessionStore.loadInvocation(INVOCATION_KEY, new String(TOKEN_VALUE)));
+    }
+
+    public void testLoadRejectsInvocationStoredWithoutToken() {
+        InvocationSessionStore.storeInvocation(INVOCATION_KEY, null, invocation);
+
+        assertNull(InvocationSessionStore.loadInvocation(INVOCATION_KEY, TOKEN_VALUE));
+        assertNull(InvocationSessionStore.loadInvocation(INVOCATION_KEY, null));
+    }
+
     public void testValueStackReset() {
         ActionContext actionContext = ActionContext.getContext();
         assertEquals(stack, actionContext.getValueStack());

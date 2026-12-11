@@ -4,9 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 For detailed procedures, use the specialized skills in `.claude/skills/`.
 
-## Project Overview
-
-Apache Struts is a mature MVC web application framework for Java (originally WebWork 2). Uses OGNL for value stack expressions and FreeMarker for UI tag templates.
+## Versioning & Build
 
 **Version**: the `-SNAPSHOT` in the root `pom.xml` is a placeholder — the release version is chosen at
 release time from the semver impact of the accumulated changes. Released versions are git tags like `STRUTS_7_2_1`.
@@ -28,18 +26,10 @@ mvn clean install -Pjakartaee11
 
 Apache Struts has a history of security vulnerabilities (OGNL injection, temp file exploits). Apply these Struts-specific patterns:
 
-1. **Temporary files**: Use UUID-based names in controlled locations (see example below)
+1. **Temporary files**: Use UUID-based names in controlled locations (see `AbstractMultiPartRequest#createTemporaryFile`)
 2. **OGNL expressions**: Evaluate only framework-generated OGNL; use allowlist member access
 3. **File uploads**: Validate content types, sanitize filenames, enforce size limits
 4. **Parameter filtering**: Use `ParameterNameAware` to restrict accepted parameter names
-
-```java
-// Secure temporary file pattern
-protected File createTemporaryFile(String fileName, Path location) {
-    String uid = UUID.randomUUID().toString().replace("-", "_");
-    return location.resolve("upload_" + uid + ".tmp").toFile();
-}
-```
 
 ## Security Reports & Scans
 

@@ -31,8 +31,8 @@ Target: a PR number, with or without a leading `#`. Anything else: stop and ask 
 
    A review may return in the background. Wait for all three results before step 5.
 3. **Check the ticket and the description.** The spec tickets are the `WW-XXXX` keys in the
-   title, or, when the title has none, the keys in the body's `Fixes [WW-XXXX]` lines; read each
-   with the Jira MCP. Other keys in the body are context only. With no spec ticket: a `docs:`,
+   title together with the keys in the body's `Fixes [WW-XXXX]` lines; read each with the Jira
+   MCP. Other keys in the body are context only. With no spec ticket: a `docs:`,
    `build(ci):` or `chore:` PR or a Dependabot bump has `Ticket: n/a`. Any other code change gets
    a Should-fix item asking for a ticket. A code change whose title and `Fixes` lines do not name
    the same keys, including one with keys in only one of the two, gets a Should-fix item asking
@@ -58,7 +58,8 @@ Target: a PR number, with or without a leading `#`. Anything else: stop and ask 
      item (fix the code or the description), or Must-fix when it hides a behaviour change.
    - **Unexplained changes.** List each change in the diff that neither the ticket nor the
      description accounts for: new public API, dependency bumps, edits to unrelated files,
-     behaviour changes. A change the title names is accounted for. Each one is a Should-fix
+     behaviour changes. A change the title names is accounted for. Mechanical edits (imports,
+     formatting) are not listed. Each one is a Should-fix
      item: explain it in the description or move it to its own PR. When a PR comment already
      explains it and the diff bears the comment out, the item says whose comment and asks only for
      the explanation to move into the description.
@@ -137,11 +138,10 @@ The draft review carries only what the contributor can act on. On an open PR, th
 fix and Should fix items, plus Follow-ups that have no existing ticket and that no earlier review
 has raised. On a merged PR, it means only the Must fix and Should fix items worth a follow-up PR;
 Follow-ups, cosmetic items and PR description items, even Must-fix ones, go under
-`### For you only`. A PR closed without merging gets no draft; its findings go under
-`### For you only`. Everything from `### For you only` stays out of the draft. When nothing is left for the contributor, the
-recommendation is `no post needed` and `### Draft review` says `none`. The draft
-speaks for the maintainer, so it commits them to nothing: it offers no ticket, follow-up PR or
-future action.
+`### For you only`. A PR closed without merging gets no draft; its findings go under `### For you only`.
+Everything from `### For you only` stays out of the draft. When nothing is left for the contributor,
+the recommendation is `no post needed` and `### Draft review` says `none`. The draft speaks for the
+maintainer, so it commits them to nothing: it offers no ticket, follow-up PR or future action.
 
 ## Posting
 

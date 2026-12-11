@@ -122,6 +122,29 @@ public class FieldErrorTest extends AbstractTest {
         assertEquals(s("<ul class='errorMessage'></ul>"), output);
     }
 
+    public void testEscapesThroughTheConfiguredTagEscaper() throws Exception {
+        tag.setTagEscaper((config, value) -> "[" + config.origin() + (config.html() ? "|html" : "") + "]" + value);
+        this.fieldNames.clear();
+
+        assertEquals(s("<ul class='errorMessage'><li><span>[FIELD_ERROR|html]not good</span></li><li><span>[FIELD_ERROR|html]bad</span></li><li><span>[FIELD_ERROR|html]bad to the bone</span></li></ul>"), render());
+    }
+
+    public void testDefaultEscaperEscapesTheFiveMarkupCharacters() throws Exception {
+        this.errors.clear();
+        this.errors.put("field1", List.of("it's <b>\"x\"</b> & café"));
+
+        assertEquals(s("<ul class='errorMessage'><li><span>it&#39;s &lt;b&gt;&quot;x&quot;&lt;/b&gt; &amp; café</span></li></ul>"), render());
+    }
+
+    public void testEscapeFalseBypassesTheTagEscaper() throws Exception {
+        tag.setTagEscaper((config, value) -> "[escaped]" + value);
+        tag.setEscape(false);
+        this.errors.clear();
+        this.errors.put("field1", List.of("<b>raw</b>"));
+
+        assertEquals(s("<ul class='errorMessage'><li><span><b>raw</b></span></li></ul>"), render());
+    }
+
     @Override
     protected void setUp() throws Exception {
         this.errors = new LinkedHashMap<String, List<String>>() {
@@ -138,7 +161,7 @@ public class FieldErrorTest extends AbstractTest {
         super.setUp();
         this.tag = new FieldError(stack, request, response);
         this.tag.setCspNonceReader(new StrutsCspNonceReader(CspNonceSource.SESSION.name()));
-        this.tag.setScopedConstantProvider(name -> null);
+        useMessageTag(tag);
     }
 
     @Override

@@ -21,7 +21,6 @@
 package org.apache.struts2.views.java.simple;
 
 import org.apache.struts2.components.ActionError;
-import org.apache.struts2.components.Anchor;
 import org.apache.struts2.components.UIBean;
 import org.apache.struts2.interceptor.csp.CspNonceSource;
 import org.apache.struts2.interceptor.csp.StrutsCspNonceReader;
@@ -65,6 +64,28 @@ public class ActionErrorTest extends AbstractTest {
         assertEquals("", output);
     }
 
+    public void testEscapesThroughTheConfiguredTagEscaper() throws Exception {
+        tag.setTagEscaper((config, value) -> "[" + config.origin() + (config.html() ? "|html" : "") + "]" + value);
+
+        assertEquals(s("<ul class='errorMessage'><li><span>[ACTION_ERROR|html]this clas is bad</span></li><li><span>[ACTION_ERROR|html]baaaaad</span></li></ul>"), render());
+    }
+
+    public void testDefaultEscaperEscapesTheFiveMarkupCharacters() throws Exception {
+        this.errors.clear();
+        this.errors.add("it's <b>\"x\"</b> & café");
+
+        assertEquals(s("<ul class='errorMessage'><li><span>it&#39;s &lt;b&gt;&quot;x&quot;&lt;/b&gt; &amp; café</span></li></ul>"), render());
+    }
+
+    public void testEscapeFalseBypassesTheTagEscaper() throws Exception {
+        tag.setTagEscaper((config, value) -> "[escaped]" + value);
+        tag.setEscape(false);
+        this.errors.clear();
+        this.errors.add("<b>raw</b>");
+
+        assertEquals(s("<ul class='errorMessage'><li><span><b>raw</b></span></li></ul>"), render());
+    }
+
     @Override
     protected void setUp() throws Exception {
         this.errors = new ArrayList<String>();
@@ -75,7 +96,7 @@ public class ActionErrorTest extends AbstractTest {
         super.setUp();
         this.tag = new ActionError(stack, request, response);
         this.tag.setCspNonceReader(new StrutsCspNonceReader(CspNonceSource.SESSION.name()));
-        this.tag.setScopedConstantProvider(name -> null);
+        useMessageTag(tag);
     }
 
     @Override
@@ -86,7 +107,7 @@ public class ActionErrorTest extends AbstractTest {
 
     @Override
     protected UIBean getUIBean() {
-        return new Anchor(stack, request, response);
+        return tag;
     }
 
     @Override

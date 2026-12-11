@@ -37,7 +37,7 @@ public class TokenTest extends AbstractTest {
 
     private Token tag;
 
-    public void testRenderTokenTag() {
+    public void testRenderTokenTag() throws Exception {
         tag.setName("name");
         tag.setValue("val1");
 
@@ -48,7 +48,7 @@ public class TokenTest extends AbstractTest {
         assertTrue(Pattern.matches(pattern, output));
     }
 
-    public void testTokenNameIsHtmlEscaped() {
+    public void testTokenNameIsHtmlEscaped() throws Exception {
         tag.setName(UNSAFE_TOKEN_NAME);
         holdToken(UNSAFE_TOKEN_NAME, FIXED_TOKEN);
 
@@ -58,13 +58,6 @@ public class TokenTest extends AbstractTest {
     private static String expectedMarkup() {
         return s("<input type='hidden' name='struts.token.name' value='" + ESCAPED_TOKEN_NAME + "'></input>"
                 + "<input type='hidden' name='" + ESCAPED_TOKEN_NAME + "' value='" + FIXED_TOKEN + "'></input>");
-    }
-
-    private String render() {
-        tag.evaluateParams();
-        map.putAll(tag.getAttributes());
-        theme.renderTag(getTagName(), context);
-        return writer.getBuffer().toString();
     }
 
     private void holdToken(String name, String token) {

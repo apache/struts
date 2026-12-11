@@ -78,7 +78,11 @@ public class FieldErrorHandler extends AbstractTagHandler implements TagGenerato
     private void writeError(Map<String, Object> params, String fieldError) throws IOException {
         start("li", null);
         start("span", null);
-        characters(fieldError, params.containsKey("escape") ? (Boolean) params.get("escape") : true);
+        if (params.containsKey("escape") ? (Boolean) params.get("escape") : true) {
+            writeMessage(fieldError);
+        } else {
+            characters(fieldError, false);
+        }
         end("span");
         end("li");
     }

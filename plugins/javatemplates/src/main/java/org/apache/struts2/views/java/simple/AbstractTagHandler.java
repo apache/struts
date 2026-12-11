@@ -76,6 +76,15 @@ public abstract class AbstractTagHandler implements TagHandler {
         return TextParseUtil.translateVariables('%', expr, stack);
     }
 
+    /**
+     * Writes the message escaped through the {@link org.apache.struts2.components.escape.TagEscaper} of the tag being rendered.
+     *
+     * @since 7.6.0
+     */
+    protected void writeMessage(String message) throws IOException {
+        characters(context.getTag().escapeMessage(message), false);
+    }
+
     protected Object findValue(String expr) {
         if (expr == null) {
             return null;

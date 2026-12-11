@@ -30,11 +30,12 @@ Target: a PR number, with or without a leading `#`. Anything else: stop and ask 
    - `code-review` with argument `high <N>`, the bug pass. Never pass `--comment` or `--fix`.
 
    A review may return in the background. Wait for all three results before step 5.
-3. **Check the ticket and the description.** The spec tickets are the `WW-XXXX` keys in the
-   title and in the body's `Fixes [WW-XXXX]` line; read each with the Jira MCP. Other keys in the
-   body are context only. A spec key missing from the title gets a Should-fix item asking for it
-   there. With no spec ticket: a `docs:`, `build(ci):` or `chore:` PR or a Dependabot bump has
-   `Ticket: n/a`. Any other code change gets a Should-fix item asking for a ticket.
+3. **Check the ticket and the description.** The spec ticket is the `WW-XXXX` key in the title,
+   or, without one, the key in the body's `Fixes [WW-XXXX]` line; read it with the Jira MCP.
+   Other keys in the body are context only. A key in only one of those two places, or a title key
+   and a `Fixes` key that differ, gets a Should-fix item asking for the same key in both. With no
+   spec ticket: a `docs:`, `build(ci):` or `chore:` PR or a Dependabot bump has `Ticket: n/a`.
+   Any other code change gets a Should-fix item asking for a ticket.
 
    **Ticket against the diff.** List each thing the ticket asks this repository to do and whether
    the diff delivers it. Each listed behaviour or test case is one item. Items outside the
@@ -42,9 +43,10 @@ Target: a PR number, with or without a leading `#`. Anything else: stop and ask 
    `### For you only`. If the ticket gives a literal example, look for it verbatim in the test
    suite, identifiers included: `present` if found as written, `adapted` if only a variant is
    there (name the difference under `### For you only`), `missing` otherwise. A missing item or
-   example is a Must-fix finding. An item delivered differently, where an earlier review whose
-   `authorAssociation` is `OWNER`, `MEMBER` or `COLLABORATOR` accepted the difference, counts as
-   delivered; say under `### For you only` that the ticket text no longer matches.
+   example is a Must-fix finding. An item delivered differently counts as delivered only when an
+   earlier review or comment by the maintainer running this skill (`gh api user -q .login`)
+   accepted the difference; say under `### For you only` that the ticket text no longer matches.
+   A difference anyone else accepted stays a finding, and the item names who accepted it.
 
    **Description against the diff**, in both directions:
    - **Claims.** List each statement the body makes about the change: what it does, what the
@@ -53,18 +55,18 @@ Target: a PR number, with or without a leading `#`. Anything else: stop and ask 
      item (fix the code or the description), or Must-fix when it hides a behaviour change.
    - **Unexplained changes.** List each change in the diff that neither the ticket nor the
      description accounts for: new public API, dependency bumps, edits to unrelated files,
-     behaviour changes. An explanation in a comment by the PR author or a maintainer counts once
-     the diff bears it out. Each one left is a Should-fix item: explain it in the description or
-     move it to its own PR.
+     behaviour changes. Each one is a Should-fix item: explain it in the description or move it to
+     its own PR. When a PR comment already explains it, the item quotes that comment and asks
+     only for the explanation to move into the description.
 4. **Verify the findings.** Every item that could reach the draft gets verified: bugs, nits,
    Fix-in-this-PR items, FIX IN BRANCH findings, missing ticket items, wrong claims and
    unexplained changes. Open the code at `headRefOid` (`git fetch origin pull/<N>/head`, then
    `git show <sha>:<path>` with the literal SHA, or `"${SHA}:<path>"` braced, because zsh reads
    `$SHA:c` as a history modifier). Confirm the finding and take its line number from that file,
    not from the sub-review. Drop anything that does not hold up, and list what you dropped. A
-   bug-pass nit that holds up becomes a Should-fix item and is not counted as a bug. An inline comment needs a RIGHT-side line inside a hunk of
-   `gh pr diff <N>`, within an `@@ +start,len @@` range. A finding without one goes in the review
-   body.
+   bug-pass nit that holds up becomes a Should-fix item and is not counted as a bug. An inline
+   comment needs a RIGHT-side line inside a hunk of `gh pr diff <N>`, within an
+   `@@ +start,len @@` range. A finding without one goes in the review body.
 5. **Apply the security gate.** The trigger is any of these:
    - the security verdict is **STOP** or **FIX IN BRANCH**;
    - the code-quality report opens with its `Security tripwire` line;
@@ -102,11 +104,12 @@ Your reply is the report, in these sections and this order. An empty section say
 **Security:** <verdict> · **Bugs:** <confirmed count> · **Quality:** <n> fix-in-PR, <n> follow-ups · **Ticket:** <n>/<m> items delivered, literal example present | adapted | missing | none in ticket · **Description:** <n>/<m> claims hold, <k> unexplained changes
 
 ### Must fix
-1. `path:line` — <bug, missing ticket item, claim hiding a behaviour change, or FIX IN BRANCH finding> — <the change to make>
+1. `path:line` — <bug, missing ticket item, or FIX IN BRANCH finding> — <the change to make>
+2. PR description — <claim> vs <the behaviour change the diff makes> — <the change to make>
 
 ### Should fix in this PR
 1. `path:line` — <rule> — <the change to make>
-1. PR description — <claim> vs <what the diff does> — <the change to make>
+2. PR description — <claim> vs <what the diff does> — <the change to make>
 
 ### Follow-ups
 1. <imperative title> — <area> — <why>
@@ -120,6 +123,7 @@ notes lines, struts-site docs, disagreements with a sub-review, findings dropped
 
 **Body:**
 > <two to five sentences: thanks, overall verdict, Follow-ups as suggestions for the contributor>
+> <then one bullet per finding that has no diff line, such as a PR description item>
 
 **Inline comments:**
 1. `path:line` — > <comment text>

@@ -51,7 +51,11 @@ public abstract class AbstractMessageListHandler extends AbstractTagHandler impl
 
                     //span for error
                     start("span", null);
-                    message(error, escape);
+                    if (escape) {
+                        writeMessage(error);
+                    } else {
+                        characters(error, false);
+                    }
                     end("span");
                     end("li");
 

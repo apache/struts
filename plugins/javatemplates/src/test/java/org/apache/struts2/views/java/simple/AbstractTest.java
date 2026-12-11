@@ -31,6 +31,7 @@ import jakarta.servlet.http.HttpSession;
 import junit.framework.TestCase;
 import org.apache.struts2.components.Component;
 import org.apache.struts2.components.UIBean;
+import org.apache.struts2.components.escape.StrutsTagEscaper;
 import org.apache.struts2.components.template.Template;
 import org.apache.struts2.components.template.TemplateRenderingContext;
 
@@ -132,6 +133,23 @@ public abstract class AbstractTest extends TestCase {
         replay(container);
 
         actionContext.withContainer(container).withServletRequest(request);
+    }
+
+    /**
+     * Makes the tag the one being rendered, escaping with the default {@link StrutsTagEscaper}.
+     */
+    protected void useMessageTag(UIBean tag) {
+        tag.setScopedConstantProvider(name -> null);
+        tag.setTagEscaper(new StrutsTagEscaper());
+        context = new TemplateRenderingContext(template, writer, stack, map, tag);
+    }
+
+    protected String render() throws Exception {
+        UIBean tag = getUIBean();
+        tag.evaluateParams();
+        map.putAll(tag.getAttributes());
+        theme.renderTag(getTagName(), context);
+        return writer.getBuffer().toString();
     }
 
     protected static String s(String input) {

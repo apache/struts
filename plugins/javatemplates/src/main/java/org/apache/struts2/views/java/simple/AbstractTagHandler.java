@@ -77,16 +77,12 @@ public abstract class AbstractTagHandler implements TagHandler {
     }
 
     /**
-     * Writes an action message, action error or field error. With {@code escape} on, the message goes through the
-     * configured {@link org.apache.struts2.components.escape.TagEscaper}, with the origin of the tag being rendered;
-     * otherwise it is written as it is.
+     * Writes the message escaped through the {@link org.apache.struts2.components.escape.TagEscaper} of the tag being rendered.
      *
-     * @param message the message
-     * @param escape  whether to escape the message
      * @since 7.6.0
      */
-    protected void message(String message, boolean escape) throws IOException {
-        characters(escape ? context.getTag().escapeMessage(message) : message, false);
+    protected void writeMessage(String message) throws IOException {
+        characters(context.getTag().escapeMessage(message), false);
     }
 
     protected Object findValue(String expr) {

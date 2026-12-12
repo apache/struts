@@ -502,11 +502,6 @@ public class ConventionUnknownHandler implements UnknownHandler {
         return finalPrefix + namespace;
     }
 
-    /**
-     * Builds the result location that a lookup must stay inside, using the same overridable hook as the
-     * candidate path prefix ({@link #determinePath(ActionConfig, PackageConfig, String)}), so a subclass that
-     * overrides it still has its candidates checked against a matching root instead of all being skipped.
-     */
     private ResultLocation resultLocation(ActionConfig actionConfig, PackageConfig packageConfig) {
         return new ResultLocation(determinePath(actionConfig, packageConfig, ""));
     }

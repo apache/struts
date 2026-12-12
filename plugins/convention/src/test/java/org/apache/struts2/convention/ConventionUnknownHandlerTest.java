@@ -184,8 +184,6 @@ public class ConventionUnknownHandlerTest extends TestCase {
         RuntimeConfiguration runtime = createNiceMock(RuntimeConfiguration.class);
         expect(configuration.getRuntimeConfiguration()).andStubReturn(runtime);
 
-        // A non-empty configured result path, distinct from the overridden prefix below, so the root used for
-        // the containment check only matches if it is derived from the same override.
         ConventionsServiceImpl service = new ConventionsServiceImpl("/WEB-INF/content/");
         service.setScopedConstantProvider(name -> "/WEB-INF/content/");
         Container container = createNiceMock(Container.class);

@@ -26,6 +26,8 @@ import org.apache.struts2.result.ServletDispatcherResult;
 import junit.framework.TestCase;
 
 import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Function;
 
 /**
  * Partial test to the DefaultUnknownHandlerManager to understand the relationship between Manager and Handlers.
@@ -88,30 +90,135 @@ public class DefaultUnknownHandlerManagerTest extends TestCase {
         DefaultUnknownHandlerManager defaultUnknownHandlerManager = new DefaultUnknownHandlerManager();
         defaultUnknownHandlerManager.unknownHandlers = new ArrayList<>();
         defaultUnknownHandlerManager.unknownHandlers.add(someUnknownHandler);
-        defaultUnknownHandlerManager.unknownHandlers.add(new UnknownHandler() {
-            @Override
-            public ActionConfig handleUnknownAction(String namespace, String actionName) {
-                return null;
-            }
-
-            @Override
-            public Result handleUnknownResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {
-                return null;
-            }
-
-            @Override
-            public Result handleDedicatedResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {
-                return "403".equals(resultCode) ? dedicated : null;
-            }
-
-            @Override
-            public Object handleUnknownActionMethod(Object action, String methodName) {
-                return null;
-            }
-        });
+        defaultUnknownHandlerManager.unknownHandlers.add(handlerWithPageFor("403", dedicated));
 
         assertSame(dedicated, defaultUnknownHandlerManager.handleDedicatedResult(null, "arbitraryActionName", actionConfig, "403"));
         assertNull(defaultUnknownHandlerManager.handleDedicatedResult(null, "arbitraryActionName", actionConfig, "bad-request"));
+    }
+
+    /**
+     * The dedicated lookup answers with its own result, not with the one the unknown lookup of the handler finds.
+     */
+    public void testHandleDedicatedResultIsTheOneOfTheDedicatedLookup() {
+        Result dedicated = new ServletDispatcherResult("/WEB-INF/content/403.jsp");
+        Result unknown = new ServletDispatcherResult("/WEB-INF/content/403.jsp");
+        DefaultUnknownHandlerManager defaultUnknownHandlerManager = new DefaultUnknownHandlerManager();
+        defaultUnknownHandlerManager.unknownHandlers = new ArrayList<>();
+        defaultUnknownHandlerManager.unknownHandlers.add(new ResultUnknownHandler(code -> unknown, code -> dedicated));
+
+        assertSame(dedicated, defaultUnknownHandlerManager.handleDedicatedResult(null, "arbitraryActionName", actionConfig, "403"));
+    }
+
+    /**
+     * Without a dedicated result there is nothing to compare, so a stack of handlers that only implement the unknown
+     * lookup is not asked for a result while a request is being rejected.
+     */
+    public void testHandleDedicatedResultAsksForNoUnknownResultWithoutADedicatedOne() {
+        List<String> unknownLookups = new ArrayList<>();
+        DefaultUnknownHandlerManager defaultUnknownHandlerManager = new DefaultUnknownHandlerManager();
+        defaultUnknownHandlerManager.unknownHandlers = new ArrayList<>();
+        defaultUnknownHandlerManager.unknownHandlers.add(new ResultUnknownHandler(code -> {
+            unknownLookups.add(code);
+            return new ServletDispatcherResult("/WEB-INF/content/orders.jsp");
+        }, code -> null));
+
+        assertNull(defaultUnknownHandlerManager.handleDedicatedResult(null, "arbitraryActionName", actionConfig, "403"));
+        assertTrue(unknownLookups.isEmpty());
+    }
+
+    /**
+     * Result resolution takes the first result of any kind, so a page dedicated to the code in a later handler is
+     * never rendered and must not be reported.
+     */
+    public void testHandleDedicatedResultStopsAtTheFirstHandlerOfferingAnyResult() {
+        Result view = new ServletDispatcherResult("/WEB-INF/content/orders.jsp");
+        DefaultUnknownHandlerManager defaultUnknownHandlerManager = new DefaultUnknownHandlerManager();
+        defaultUnknownHandlerManager.unknownHandlers = new ArrayList<>();
+        defaultUnknownHandlerManager.unknownHandlers.add(handlerWithViewForAnyCode(view));
+        defaultUnknownHandlerManager.unknownHandlers.add(handlerWithPageFor("403", new ServletDispatcherResult("/WEB-INF/content/403.jsp")));
+
+        assertSame(view, defaultUnknownHandlerManager.handleUnknownResult(null, "arbitraryActionName", actionConfig, "403"));
+        assertNull(defaultUnknownHandlerManager.handleDedicatedResult(null, "arbitraryActionName", actionConfig, "403"));
+    }
+
+    public void testHandleDedicatedResultIsTheResultOfTheFirstHandler() {
+        Result dedicated = new ServletDispatcherResult("/WEB-INF/content/403.jsp");
+        DefaultUnknownHandlerManager defaultUnknownHandlerManager = new DefaultUnknownHandlerManager();
+        defaultUnknownHandlerManager.unknownHandlers = new ArrayList<>();
+        defaultUnknownHandlerManager.unknownHandlers.add(handlerWithPageFor("403", dedicated));
+        defaultUnknownHandlerManager.unknownHandlers.add(handlerWithViewForAnyCode(new ServletDispatcherResult("/WEB-INF/content/orders.jsp")));
+
+        assertSame(dedicated, defaultUnknownHandlerManager.handleUnknownResult(null, "arbitraryActionName", actionConfig, "403"));
+        assertSame(dedicated, defaultUnknownHandlerManager.handleDedicatedResult(null, "arbitraryActionName", actionConfig, "403"));
+    }
+
+    /**
+     * A handler answering only the dedicated lookup has a page result resolution cannot reach.
+     */
+    public void testHandleDedicatedResultSkipsAHandlerWithoutAnUnknownResult() {
+        Result view = new ServletDispatcherResult("/WEB-INF/content/orders.jsp");
+        Result unreachablePage = new ServletDispatcherResult("/WEB-INF/content/403.jsp");
+        DefaultUnknownHandlerManager defaultUnknownHandlerManager = new DefaultUnknownHandlerManager();
+        defaultUnknownHandlerManager.unknownHandlers = new ArrayList<>();
+        defaultUnknownHandlerManager.unknownHandlers.add(new ResultUnknownHandler(code -> null, code -> unreachablePage));
+        defaultUnknownHandlerManager.unknownHandlers.add(handlerWithViewForAnyCode(view));
+
+        assertSame(view, defaultUnknownHandlerManager.handleUnknownResult(null, "arbitraryActionName", actionConfig, "403"));
+        assertNull(defaultUnknownHandlerManager.handleDedicatedResult(null, "arbitraryActionName", actionConfig, "403"));
+    }
+
+    public void testHandleDedicatedResultIsNullWhenNoHandlerOffersAnUnknownResult() {
+        Result unreachablePage = new ServletDispatcherResult("/WEB-INF/content/403.jsp");
+        DefaultUnknownHandlerManager defaultUnknownHandlerManager = new DefaultUnknownHandlerManager();
+        defaultUnknownHandlerManager.unknownHandlers = new ArrayList<>();
+        defaultUnknownHandlerManager.unknownHandlers.add(new ResultUnknownHandler(code -> null, code -> unreachablePage));
+
+        assertNull(defaultUnknownHandlerManager.handleUnknownResult(null, "arbitraryActionName", actionConfig, "403"));
+        assertNull(defaultUnknownHandlerManager.handleDedicatedResult(null, "arbitraryActionName", actionConfig, "403"));
+    }
+
+    public void testHandleDedicatedResultIsTheOneOfTheHandlerOfferingAResult() {
+        Result unreachablePage = new ServletDispatcherResult("/WEB-INF/content/403.jsp");
+        Result dedicated = new ServletDispatcherResult("/WEB-INF/content/403.jsp");
+        DefaultUnknownHandlerManager defaultUnknownHandlerManager = new DefaultUnknownHandlerManager();
+        defaultUnknownHandlerManager.unknownHandlers = new ArrayList<>();
+        defaultUnknownHandlerManager.unknownHandlers.add(new ResultUnknownHandler(code -> null, code -> unreachablePage));
+        defaultUnknownHandlerManager.unknownHandlers.add(handlerWithPageFor("403", dedicated));
+
+        assertSame(dedicated, defaultUnknownHandlerManager.handleUnknownResult(null, "arbitraryActionName", actionConfig, "403"));
+        assertSame(dedicated, defaultUnknownHandlerManager.handleDedicatedResult(null, "arbitraryActionName", actionConfig, "403"));
+    }
+
+    private static UnknownHandler handlerWithViewForAnyCode(Result view) {
+        return new ResultUnknownHandler(code -> view, code -> null);
+    }
+
+    private static UnknownHandler handlerWithPageFor(String resultCode, Result page) {
+        Function<String, Result> pageForCode = code -> resultCode.equals(code) ? page : null;
+        return new ResultUnknownHandler(pageForCode, pageForCode);
+    }
+
+    private record ResultUnknownHandler(Function<String, Result> unknownResults,
+                                        Function<String, Result> dedicatedResults) implements UnknownHandler {
+        @Override
+        public ActionConfig handleUnknownAction(String namespace, String actionName) {
+            return null;
+        }
+
+        @Override
+        public Result handleUnknownResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {
+            return unknownResults.apply(resultCode);
+        }
+
+        @Override
+        public Result handleDedicatedResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {
+            return dedicatedResults.apply(resultCode);
+        }
+
+        @Override
+        public Object handleUnknownActionMethod(Object action, String methodName) {
+            return null;
+        }
     }
 
     @Override

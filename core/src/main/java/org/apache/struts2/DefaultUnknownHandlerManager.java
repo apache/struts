@@ -103,20 +103,39 @@ public class DefaultUnknownHandlerManager implements UnknownHandlerManager {
     }
 
     /**
-     * Iterate over UnknownHandlers and return the first result dedicated to the given result code
+     * Iterate over UnknownHandlers and return the result dedicated to the given result code by the first one offering
+     * any result for it, the handler {@link #handleUnknownResult} of this class takes its result from
      *
      * @param actionContext the action context
      * @param actionName the action name
      * @param actionConfig  the action config
      * @param resultCode the result code
-     * @return the first result dedicated to {@code resultCode}, or {@code null} when no handler has one
+     * @return that handler's result dedicated to {@code resultCode}, or {@code null} when it has none or no handler
+     * offers a result
      * @since 7.6.0
      */
     public Result handleDedicatedResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {
         for (UnknownHandler unknownHandler : unknownHandlers) {
             Result result = unknownHandler.handleDedicatedResult(actionContext, actionName, actionConfig, resultCode);
-            if (result != null) {
+            if (result == null) {
+                continue;
+            }
+            UnknownHandler resolvingHandler = firstHandlerOfferingAResult(actionContext, actionName, actionConfig, resultCode);
+            if (resolvingHandler == unknownHandler) {
                 return result;
+            }
+            return resolvingHandler != null
+                ? resolvingHandler.handleDedicatedResult(actionContext, actionName, actionConfig, resultCode)
+                : null;
+        }
+
+        return null;
+    }
+
+    private UnknownHandler firstHandlerOfferingAResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {
+        for (UnknownHandler unknownHandler : unknownHandlers) {
+            if (unknownHandler.handleUnknownResult(actionContext, actionName, actionConfig, resultCode) != null) {
+                return unknownHandler;
             }
         }
 

@@ -21,6 +21,7 @@ package org.apache.struts2.interceptor.httpmethod;
 import com.opensymphony.xwork2.ActionInvocation;
 import com.opensymphony.xwork2.interceptor.AbstractInterceptor;
 import com.opensymphony.xwork2.util.AnnotationUtils;
+import com.opensymphony.xwork2.util.ProxyUtil;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -45,6 +46,8 @@ import java.util.List;
  * {@link HttpPut}, {@link HttpDelete} and {@link HttpGetOrPost}
  * <p>
  * You can combine any of these annotations to achieve required allowed methods' filtering.
+ * <p>
+ * For a proxied action the annotations are read from the class behind the proxy.
  *
  * @see HttpMethodAware
  * @see HttpMethod
@@ -83,18 +86,19 @@ public class HttpMethodInterceptor extends AbstractInterceptor {
             ((HttpMethodAware) (action)).setMethod(HttpMethod.parse(request.getMethod()));
         }
 
+        Class<?> actionClass = ProxyUtil.ultimateTargetClass(action);
         if (invocation.getProxy().isMethodSpecified()) {
-            Method method = action.getClass().getMethod(invocation.getProxy().getMethod());
+            Method method = actionClass.getMethod(invocation.getProxy().getMethod());
             if (AnnotationUtils.isAnnotatedBy(method, HTTP_METHOD_ANNOTATIONS)) {
                 LOG.debug("Action's method: {} annotated with: {}, checking if request: {} meets allowed methods!",
                     invocation.getProxy().getMethod(), AllowedHttpMethod.class.getSimpleName(), request.getMethod());
                 return doIntercept(invocation, method);
             }
         }
-        if (AnnotationUtils.isAnnotatedBy(action.getClass(), HTTP_METHOD_ANNOTATIONS)) {
+        if (AnnotationUtils.isAnnotatedBy(actionClass, HTTP_METHOD_ANNOTATIONS)) {
             LOG.debug("Action: {} annotated with: {}, checking if request: {} meets allowed methods!",
                 action, AllowedHttpMethod.class.getSimpleName(), request.getMethod());
-            return doIntercept(invocation, action.getClass());
+            return doIntercept(invocation, actionClass);
         }
 
         return invocation.invoke();

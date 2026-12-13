@@ -56,7 +56,9 @@ public interface UnknownHandler {
     /**
      * Returns a result dedicated to the given result code, never one found by the action's name alone. Interceptors
      * resolve the result names they reject a request with through this method, and send their own status when it
-     * returns {@code null}.
+     * returns {@code null}. A handler must return its dedicated result from {@link #handleUnknownResult} as well:
+     * the action invocation takes the result it executes from that method only, so a page offered by this method
+     * alone is passed over.
      *
      * @since 7.6.0
      * @param actionContext The action context

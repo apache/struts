@@ -28,12 +28,30 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Test case to test SortIteratorTag.
  *
  */
 public class SortIteratorTagTest extends AbstractTagTest {
+
+    public void testNoSourceSortsStackTopNotTopExpression() throws Exception {
+        stack.push(List.of(3, 1, 2));
+        stack.setExprOverrides(Map.of("top", "'overridden'"));
+
+        SortIteratorTag tag = new SortIteratorTag();
+        tag.setComparator("comparator");
+        tag.setPageContext(pageContext);
+        tag.doStartTag();
+
+        Iterator sortedIterator = (Iterator) stack.peek();
+        assertEquals(1, sortedIterator.next());
+        assertEquals(2, sortedIterator.next());
+        assertEquals(3, sortedIterator.next());
+        assertFalse(sortedIterator.hasNext());
+        tag.doEndTag();
+    }
 
     public void testSortWithoutId() throws Exception {
         SortIteratorTag tag = new SortIteratorTag();

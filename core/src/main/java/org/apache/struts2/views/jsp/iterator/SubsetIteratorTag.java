@@ -207,7 +207,7 @@ public class SubsetIteratorTag extends StrutsBodyTagSupport {
         // source
         Object source;
         if (sourceAttr == null || sourceAttr.isEmpty()) {
-            source = findValue("top");
+            source = getStack().peek();
         } else {
             source = findValue(sourceAttr);
         }

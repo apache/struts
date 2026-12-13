@@ -19,6 +19,7 @@
 package org.apache.struts2.views.jsp;
 
 import java.io.StringWriter;
+import java.util.Map;
 
 import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.StrutsInternalTestCase;
@@ -39,6 +40,32 @@ public class PropertyTagTest extends StrutsInternalTestCase {
     StrutsMockHttpServletRequest request = new StrutsMockHttpServletRequest();
     ValueStack stack;
 
+
+    public void testNoValueWritesStackTopNotTopExpression() throws Exception {
+        stack.push("real");
+        stack.setExprOverrides(Map.of("top", "'overridden'"));
+
+        assertEquals("real", renderPropertyWithoutValue(null));
+    }
+
+    public void testNoValueWithNullTopWritesDefault() throws Exception {
+        stack.push(null);
+
+        assertEquals("dflt", renderPropertyWithoutValue("dflt"));
+    }
+
+    private String renderPropertyWithoutValue(String defaultValue) throws JspException {
+        StringWriter sw = new StringWriter();
+        StrutsMockPageContext pageContext = new StrutsMockPageContext(null, request, null);
+        pageContext.setJspWriter(new MockJspWriter(sw));
+
+        PropertyTag tag = new PropertyTag();
+        tag.setPageContext(pageContext);
+        tag.setDefault(defaultValue);
+        tag.doStartTag();
+        tag.doEndTag();
+        return sw.toString();
+    }
 
     public void testDefaultValue() {
         PropertyTag tag = new PropertyTag();

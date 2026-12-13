@@ -20,7 +20,9 @@ package org.apache.struts2.views.jsp;
 
 import java.io.IOException;
 import java.io.StringWriter;
+import java.util.Map;
 
+import org.apache.struts2.components.Set;
 import org.springframework.mock.web.MockJspWriter;
 
 import jakarta.servlet.jsp.JspException;
@@ -29,6 +31,19 @@ public class SetTagTest extends AbstractUITagTest {
 
     private Chewbacca chewie;
     private SetTag tag;
+
+    public void testNoValueNoBodySetsStackTopNotTopExpression() {
+        stack.setExprOverrides(Map.of("top", "'overridden'"));
+        Set set = new Set(stack);
+        set.setVar("foo");
+        set.setScope("request");
+
+        StringWriter writer = new StringWriter();
+        set.start(writer);
+        set.end(writer, null);
+
+        assertSame(chewie, request.getAttribute("foo"));
+    }
 
     public void testApplicationScope() throws JspException {
         tag.setName("foo");

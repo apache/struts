@@ -20,6 +20,7 @@
  */
 package org.apache.struts2.views.java.simple;
 
+import org.apache.struts2.ActionContext;
 import org.apache.struts2.components.Select;
 import org.apache.struts2.components.UIBean;
 import org.apache.struts2.interceptor.csp.CspNonceSource;
@@ -27,6 +28,11 @@ import org.apache.struts2.interceptor.csp.StrutsCspNonceReader;
 
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
+
+import static org.easymock.EasyMock.expect;
+import static org.easymock.EasyMock.replay;
+import static org.easymock.EasyMock.reset;
 
 public class SelectTest extends AbstractCommonAttributesTest {
     private Bean bean1;
@@ -49,6 +55,25 @@ public class SelectTest extends AbstractCommonAttributesTest {
         String output = writer.getBuffer().toString();
         String expected = s("<select name='name_' size='10' disabled='disabled' tabindex='1' id='id_' class='class' style='style' title='title'></select>");
         assertEquals(expected, output);
+    }
+
+    public void testListWithoutKeyReadsStackTopNotTopExpression() {
+        ActionContext actionContext = ActionContext.getContext();
+        reset(stack);
+        expect(stack.getActionContext()).andReturn(actionContext).anyTimes();
+        expect(stack.getContext()).andReturn(stackContext).anyTimes();
+        expectFind("items", List.of("a"));
+        expectFind("top", "overridden");
+        expect(stack.peek()).andReturn("a").anyTimes();
+        replay(stack);
+
+        tag.setList("%{items}");
+
+        tag.evaluateParams();
+        map.putAll(tag.getAttributes());
+        theme.renderTag(getTagName(), context);
+        String output = writer.getBuffer().toString();
+        assertEquals(s("<select name=''><option value='a'>a</option></select>"), output);
     }
 
     public void testRenderSelectWithHeader() {

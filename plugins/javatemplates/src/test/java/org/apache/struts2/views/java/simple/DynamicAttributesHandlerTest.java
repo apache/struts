@@ -97,6 +97,7 @@ public class DynamicAttributesHandlerTest extends AbstractTest {
         expect(stack.findValue("1+1", String.class)).andReturn("2").anyTimes();
         expect(stack.findValue("top", String.class)).andReturn("x").anyTimes();
         expect(stack.findValue("top")).andReturn("x").anyTimes();
+        expect(stack.peek()).andReturn("x").anyTimes();
     }
 
     @Override

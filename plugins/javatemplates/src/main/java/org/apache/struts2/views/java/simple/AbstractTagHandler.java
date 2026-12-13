@@ -94,4 +94,11 @@ public abstract class AbstractTagHandler implements TagHandler {
         return stack.findValue(ComponentUtils.stripExpression(expr));
     }
 
+    protected Object findListItemValue(String expr) {
+        if (expr == null || "top".equals(expr)) {
+            return context.getStack().peek();
+        }
+        return findValue(expr);
+    }
+
 }

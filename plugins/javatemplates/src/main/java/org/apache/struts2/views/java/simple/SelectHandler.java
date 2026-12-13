@@ -80,10 +80,10 @@ public class SelectHandler extends AbstractTagHandler implements TagGenerator {
                 stack.push(item);
 
                 //key
-                Object itemKey = findValue(listKey != null ? listKey : "top");
+                Object itemKey = findListItemValue(listKey);
                 String itemKeyStr = StringUtils.defaultString(itemKey == null ? null : itemKey.toString());
                 //value
-                Object itemValue = findValue(listValue != null ? listValue : "top");
+                Object itemValue = findListItemValue(listValue);
                 String itemValueStr = StringUtils.defaultString(itemValue == null ? null : itemValue.toString());
 
                 boolean selected = ContainUtil.contains(value, itemKey);
@@ -132,9 +132,9 @@ public class SelectHandler extends AbstractTagHandler implements TagGenerator {
                 Object optGroupBean = itt.next();
                 stack.push(optGroupBean);
 
-                Object tmpKey = stack.findValue(listKey != null ? listKey : "top");
+                Object tmpKey = findListItemValue(listKey);
                 String tmpKeyStr = StringUtils.defaultString(tmpKey.toString());
-                Object tmpValue = stack.findValue(listValue != null ? listValue : "top");
+                Object tmpValue = findListItemValue(listValue);
                 String tmpValueStr = StringUtils.defaultString(tmpValue.toString());
                 boolean selected = ContainUtil.contains(value, tmpKeyStr);
                 writeOption(tmpKeyStr, tmpValueStr, selected);

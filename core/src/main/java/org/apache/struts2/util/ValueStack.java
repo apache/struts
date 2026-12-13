@@ -136,6 +136,7 @@ public interface ValueStack {
      * {@link #findString(String)} converts a value, but without evaluating an expression.
      *
      * @return the object on the top converted to a String, or {@code null}.
+     * @since 7.7.0
      */
     default String peekString() {
         return findString("top");

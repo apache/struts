@@ -94,6 +94,12 @@ public abstract class AbstractTagHandler implements TagHandler {
         return stack.findValue(ComponentUtils.stripExpression(expr));
     }
 
+    /**
+     * Reads a list item property, taking the item itself from the top of the stack when the expression is unset or
+     * {@code top}, without evaluating it.
+     *
+     * @since 7.7.0
+     */
     protected Object findListItemValue(String expr) {
         if (expr == null || "top".equals(expr)) {
             return context.getStack().peek();

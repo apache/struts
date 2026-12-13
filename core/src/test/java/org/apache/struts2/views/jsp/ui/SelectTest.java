@@ -36,7 +36,8 @@ public class SelectTest extends AbstractUITagTest {
 
 
     public void testListElementsRenderWhenTopExpressionOverridden() throws Exception {
-        String output = renderSelectOverList("simple", List.of("a", "b"), true);
+        overrideTopExpression();
+        String output = renderSelectOverList("simple", List.of("a", "b"));
 
         assertTrue(output, output.contains("<option value=\"a\">a</option>"));
         assertTrue(output, output.contains("<option value=\"b\">b</option>"));
@@ -44,7 +45,8 @@ public class SelectTest extends AbstractUITagTest {
     }
 
     public void testListElementsRenderWhenTopExpressionOverriddenHtml5() throws Exception {
-        String output = renderSelectOverList("html5", List.of("a", "b"), true);
+        overrideTopExpression();
+        String output = renderSelectOverList("html5", List.of("a", "b"));
 
         assertTrue(output, output.contains("<option value=\"a\">a</option>"));
         assertTrue(output, output.contains("<option value=\"b\">b</option>"));
@@ -52,7 +54,7 @@ public class SelectTest extends AbstractUITagTest {
     }
 
     public void testNullListElementRendersEmptyOption() throws Exception {
-        String output = renderSelectOverList("simple", Arrays.asList("a", null), false);
+        String output = renderSelectOverList("simple", Arrays.asList("a", null));
 
         assertTrue(output, output.contains("<option value=\"a\">a</option>"));
         assertTrue(output, output.contains("<option value=\"\"></option>"));
@@ -65,16 +67,17 @@ public class SelectTest extends AbstractUITagTest {
         String expected = stack.findString("top");
         stack.pop();
 
-        String output = renderSelectOverList("simple", List.of(number), false);
+        String output = renderSelectOverList("simple", List.of(number));
 
         assertTrue(output, output.contains("<option value=\"" + expected + "\">" + expected + "</option>"));
     }
 
-    private String renderSelectOverList(String theme, List<?> list, boolean overrideTop) throws Exception {
+    private void overrideTopExpression() {
+        stack.setExprOverrides(Map.of("top", "'overridden'"));
+    }
+
+    private String renderSelectOverList(String theme, List<?> list) throws Exception {
         stack.getContext().put("items", list);
-        if (overrideTop) {
-            stack.setExprOverrides(Map.of("top", "'overridden'"));
-        }
         SelectTag tag = new SelectTag();
         tag.setPageContext(pageContext);
         tag.setTheme(theme);

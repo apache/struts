@@ -21,9 +21,11 @@ package org.apache.struts2.interceptor.httpmethod;
 import org.apache.commons.lang3.ClassUtils;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.action.Action;
+import org.apache.struts2.inject.Inject;
 import org.apache.struts2.interceptor.AbstractInterceptor;
 import org.apache.struts2.interceptor.ResultResolution;
 import org.apache.struts2.util.AnnotationUtils;
+import org.apache.struts2.util.ProxyService;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -60,6 +62,7 @@ import java.util.stream.Collectors;
  * Method annotations apply to the invoked method, including the implicit {@code execute()} method.
  * Its annotation takes precedence; otherwise annotated declarations are looked up through the class
  * and interface hierarchy. Class annotations are looked up only when no method annotation is found.
+ * For a proxied action the annotations are read from the class behind the proxy.
  * Restrictions apply to {@link HttpServletRequest#getMethod()}, not a {@code _method} parameter.
  * <p>
  * The allowed methods can also be declared on the action in XML with the {@code http-method} attribute.
@@ -95,6 +98,12 @@ public class HttpMethodInterceptor extends AbstractInterceptor {
     private static final Logger LOG = LogManager.getLogger(HttpMethodInterceptor.class);
 
     private String badRequestResultName = "bad-request";
+    private ProxyService proxyService;
+
+    @Inject
+    public void setProxyService(ProxyService proxyService) {
+        this.proxyService = proxyService;
+    }
 
     @Override
     public String intercept(ActionInvocation invocation) throws Exception {
@@ -108,16 +117,17 @@ public class HttpMethodInterceptor extends AbstractInterceptor {
             ((HttpMethodAware) (action)).setMethod(requestedHttpMethod);
         }
 
-        Method method = resolveInvokedMethod(invocation);
+        Class<?> actionClass = proxyService.ultimateTargetClass(action);
+        Method method = resolveInvokedMethod(invocation, actionClass);
         if (method != null) {
-            AnnotatedElement methodElement = findNearestAnnotatedOverride(action.getClass(), method);
+            AnnotatedElement methodElement = findNearestAnnotatedOverride(actionClass, method);
             if (methodElement != null) {
                 LOG.debug("Action's method: {} annotated with: {}, checking if request: {} meets allowed methods!",
                     invocation.getProxy().getMethod(), AllowedHttpMethod.class.getSimpleName(), request.getMethod());
                 return doIntercept(invocation, methodElement);
             }
         }
-        AnnotatedElement classElement = findNearestAnnotatedType(action.getClass());
+        AnnotatedElement classElement = findNearestAnnotatedType(actionClass);
         if (classElement != null) {
             LOG.debug("Action: {} annotated with: {}, checking if request: {} meets allowed methods!",
                 action, AllowedHttpMethod.class.getSimpleName(), request.getMethod());
@@ -146,13 +156,13 @@ public class HttpMethodInterceptor extends AbstractInterceptor {
         return checkAllowedMethods(invocation, allowedMethods);
     }
 
-    private Method resolveInvokedMethod(ActionInvocation invocation) throws NoSuchMethodException {
+    private Method resolveInvokedMethod(ActionInvocation invocation, Class<?> actionClass) throws NoSuchMethodException {
         String methodName = invocation.getProxy().getMethod();
         if (methodName == null || methodName.isEmpty()) {
             return null;
         }
         try {
-            return invocation.getAction().getClass().getMethod(methodName);
+            return actionClass.getMethod(methodName);
         } catch (NoSuchMethodException e) {
             if (invocation.getProxy().isMethodSpecified()) {
                 throw e;

@@ -122,15 +122,15 @@
     }
 
     <@s.iterator value="attributes.list">
-        <#if attributes.listKey??>
+        <#if attributes.listKey?? && attributes.listKey != 'top'>
             <#assign itemKey = stack.findValue(attributes.listKey)/>
             <#else>
-                <#assign itemKey = stack.findValue('top')/>
+                <#assign itemKey = stack.peek()/>
         </#if>
-        <#if attributes.listValue??>
+        <#if attributes.listValue?? && attributes.listValue != 'top'>
             <#assign itemValue = stack.findString(attributes.listValue)/>
             <#else>
-                <#assign itemValue = stack.findString('top')/>
+                <#assign itemValue = stack.peekString()/>
         </#if>
         <#assign doubleItemCount = 0/>
         <#if attributes.doubleHeaderKey?? && attributes.doubleHeaderValue??>
@@ -142,16 +142,16 @@
             <#assign doubleItemCount = doubleItemCount + 1/>
         </#if>
     <@s.iterator value="${attributes.doubleList}">
-        <#if attributes.doubleListKey??>
+        <#if attributes.doubleListKey?? && attributes.doubleListKey != 'top'>
             <#assign doubleItemKey = stack.findValue(attributes.doubleListKey)/>
             <#else>
-                <#assign doubleItemKey = stack.findValue('top')/>
+                <#assign doubleItemKey = stack.peek()/>
         </#if>
         <#assign doubleItemKeyStr = doubleItemKey.toString() />
-        <#if attributes.doubleListValue??>
+        <#if attributes.doubleListValue?? && attributes.doubleListValue != 'top'>
             <#assign doubleItemValue = stack.findString(attributes.doubleListValue)/>
             <#else>
-                <#assign doubleItemValue = stack.findString('top')/>
+                <#assign doubleItemValue = stack.peekString()/>
         </#if>
         <#if attributes.doubleListCssClass??>
             <#if stack.findString(attributes.doubleListCssClass)??>
@@ -197,10 +197,10 @@
     <#assign itemCount = startCount/>
     <#assign redirectTo = 0/>
     <@s.iterator value="attributes.list">
-        <#if attributes.listKey??>
+        <#if attributes.listKey?? && attributes.listKey != 'top'>
             <#assign itemKey = stack.findValue(attributes.listKey)/>
             <#else>
-                <#assign itemKey = stack.findValue('top')/>
+                <#assign itemKey = stack.peek()/>
         </#if>
         <#if tag.contains(attributes.nameValue, itemKey)>
             <#assign redirectTo = itemCount/>

@@ -23,21 +23,21 @@
 <#if attributes.list??>
 <@s.iterator value="attributes.list"><#rt/>
 <#assign itemCount = itemCount + 1/><#rt/>
-<#if attributes.listKey??>
+<#if attributes.listKey?? && attributes.listKey != 'top'>
  <#assign itemKey = stack.findValue(attributes.listKey)/><#rt/>
  <#assign itemKeyStr = stack.findString(attributes.listKey)/><#rt/>
 <#else>
- <#assign itemKey = stack.findValue('top')/><#rt/>
- <#assign itemKeyStr = stack.findString('top')><#rt/>
+ <#assign itemKey = stack.peek()/><#rt/>
+ <#assign itemKeyStr = stack.peekString()><#rt/>
 </#if>
 <#if attributes.listLabelKey??>
 <#-- checks the valueStack for the 'valueKey.' The valueKey is then looked-up in the locale
  file for it's localized value.  This is then used as a label -->
  <#assign itemValue = struts.getText(stack.findString(attributes.listLabelKey))/><#rt/>
-<#elseif attributes.listValue??>
+<#elseif attributes.listValue?? && attributes.listValue != 'top'>
  <#assign itemValue = stack.findString(attributes.listValue)!""/><#rt/>
 <#else>
- <#assign itemValue = stack.findString('top')/><#rt/>
+ <#assign itemValue = stack.peekString()!""/><#rt/>
 </#if>
 <#if attributes.listCssClass??>
 <#if stack.findString(attributes.listCssClass)??>

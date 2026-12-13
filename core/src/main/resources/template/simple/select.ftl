@@ -55,7 +55,7 @@
     <option value=""></option>
 </#if>
 <@s.iterator value="attributes.list">
-        <#if attributes.listKey??>
+        <#if attributes.listKey?? && attributes.listKey != 'top'>
             <#if stack.findValue(attributes.listKey)??>
               <#assign itemKey = stack.findValue(attributes.listKey)/>
               <#assign itemKeyStr = stack.findString(attributes.listKey)/>
@@ -64,8 +64,8 @@
               <#assign itemKeyStr = ''/>
             </#if>
         <#else>
-            <#assign itemKey = stack.findValue('top')/>
-            <#assign itemKeyStr = stack.findString('top')>
+            <#assign itemKey = stack.peek()!''/>
+            <#assign itemKeyStr = stack.peekString()!''>
         </#if>
         <#if attributes.listValueKey??>
           <#-- checks the valueStack for the 'valueKey.' The valueKey is then looked-up in the locale file for it's
@@ -76,14 +76,14 @@
           <#else>
               <#assign itemValue = attributes.listValueKey />
           </#if>
-        <#elseif attributes.listValue??>
+        <#elseif attributes.listValue?? && attributes.listValue != 'top'>
             <#if stack.findString(attributes.listValue)??>
               <#assign itemValue = stack.findString(attributes.listValue)/>
             <#else>
               <#assign itemValue = ''/>
             </#if>
         <#else>
-            <#assign itemValue = stack.findString('top')/>
+            <#assign itemValue = stack.peekString()!''/>
         </#if>
         <#if attributes.listCssClass??>
             <#if stack.findString(attributes.listCssClass)??>

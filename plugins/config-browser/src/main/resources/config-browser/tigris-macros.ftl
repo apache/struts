@@ -91,7 +91,7 @@
 			${message}
             <#if errors?exists>
                 <@s.iterator var="e" value="errors">
-                    <#assign e = stack.findString('top') />
+                    <#assign e = stack.peekString() />
                     <#call error(e)>
                 </@s.iterator>
             </#if>

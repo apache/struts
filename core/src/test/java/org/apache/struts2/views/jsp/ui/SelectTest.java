@@ -20,8 +20,11 @@ package org.apache.struts2.views.jsp.ui;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 import org.apache.struts2.TestAction;
 import org.apache.struts2.views.jsp.AbstractUITagTest;
@@ -31,6 +34,57 @@ import org.apache.struts2.views.jsp.AbstractUITagTest;
  */
 public class SelectTest extends AbstractUITagTest {
 
+
+    public void testListElementsRenderWhenTopExpressionOverridden() throws Exception {
+        String output = renderSelectOverList("simple", List.of("a", "b"), true);
+
+        assertTrue(output, output.contains("<option value=\"a\">a</option>"));
+        assertTrue(output, output.contains("<option value=\"b\">b</option>"));
+        assertFalse(output, output.contains("overridden"));
+    }
+
+    public void testListElementsRenderWhenTopExpressionOverriddenHtml5() throws Exception {
+        String output = renderSelectOverList("html5", List.of("a", "b"), true);
+
+        assertTrue(output, output.contains("<option value=\"a\">a</option>"));
+        assertTrue(output, output.contains("<option value=\"b\">b</option>"));
+        assertFalse(output, output.contains("overridden"));
+    }
+
+    public void testNullListElementRendersEmptyOption() throws Exception {
+        String output = renderSelectOverList("simple", Arrays.asList("a", null), false);
+
+        assertTrue(output, output.contains("<option value=\"a\">a</option>"));
+        assertTrue(output, output.contains("<option value=\"\"></option>"));
+    }
+
+    public void testBigDecimalLabelsUseLocaleFormatting() throws Exception {
+        BigDecimal number = new BigDecimal("1234.5");
+        stack.getActionContext().withLocale(Locale.GERMANY);
+        stack.push(number);
+        String expected = stack.findString("top");
+        stack.pop();
+
+        String output = renderSelectOverList("simple", List.of(number), false);
+
+        assertTrue(output, output.contains("<option value=\"" + expected + "\">" + expected + "</option>"));
+    }
+
+    private String renderSelectOverList(String theme, List<?> list, boolean overrideTop) throws Exception {
+        stack.getContext().put("items", list);
+        if (overrideTop) {
+            stack.setExprOverrides(Map.of("top", "'overridden'"));
+        }
+        SelectTag tag = new SelectTag();
+        tag.setPageContext(pageContext);
+        tag.setTheme(theme);
+        tag.setName("item");
+        tag.setList("#items");
+
+        tag.doStartTag();
+        tag.doEndTag();
+        return writer.toString();
+    }
 
     public void testHeaderCanBePreselected() throws Exception {
         SelectTag tag = new SelectTag();

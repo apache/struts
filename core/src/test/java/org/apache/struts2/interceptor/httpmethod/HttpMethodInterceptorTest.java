@@ -344,7 +344,7 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
     }
 
     private void prepareActionInvocation(Object action, ActionConfig config) {
-        interceptor = new HttpMethodInterceptor();
+        interceptor = container.inject(HttpMethodInterceptor.class);
         invocation = new MockActionInvocation();
         invocation.setAction(action);
         actionProxy = new MockActionProxy();
@@ -431,7 +431,7 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
         assertEquals("execute", proxy.getMethod());
         assertTrue("Wildcard-resolved method must report isMethodSpecified()=true", proxy.isMethodSpecified());
 
-        HttpMethodInterceptor realInterceptor = new HttpMethodInterceptor();
+        HttpMethodInterceptor realInterceptor = container.inject(HttpMethodInterceptor.class);
         String result = realInterceptor.intercept(proxy.getInvocation());
 
         // class-level @AllowedHttpMethod(POST) must still be enforced even though the resolved
@@ -593,7 +593,7 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
         MockHttpServletResponse response = new MockHttpServletResponse();
         ActionProxy proxy = proxyFor("", "PostOnly", "GET", response);
 
-        String result = new HttpMethodInterceptor().intercept(proxy.getInvocation());
+        String result = container.inject(HttpMethodInterceptor.class).intercept(proxy.getInvocation());
 
         assertEquals(Action.NONE, result);
         assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, response.getStatus());
@@ -603,7 +603,7 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
     public void testHttpMethodAttributeAllowsListedMethod() throws Exception {
         ActionProxy proxy = proxyFor("", "PostOnly", "POST", new MockHttpServletResponse());
 
-        String result = new HttpMethodInterceptor().intercept(proxy.getInvocation());
+        String result = container.inject(HttpMethodInterceptor.class).intercept(proxy.getInvocation());
 
         assertEquals(Action.SUCCESS, result);
     }
@@ -612,7 +612,7 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
         MockHttpServletResponse response = new MockHttpServletResponse();
         ActionProxy proxy = proxyFor("", "GetOrPost", "PUT", response);
 
-        String result = new HttpMethodInterceptor().intercept(proxy.getInvocation());
+        String result = container.inject(HttpMethodInterceptor.class).intercept(proxy.getInvocation());
 
         assertEquals(Action.NONE, result);
         assertEquals("GET, POST", response.getHeader("Allow"));
@@ -622,7 +622,7 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
         MockHttpServletResponse response = new MockHttpServletResponse();
         ActionProxy proxy = proxyFor("", "PostOnlyWithResult", "GET", response);
 
-        String result = new HttpMethodInterceptor().intercept(proxy.getInvocation());
+        String result = container.inject(HttpMethodInterceptor.class).intercept(proxy.getInvocation());
 
         assertEquals("bad-request", result);
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
@@ -632,7 +632,7 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
         MockHttpServletResponse response = new MockHttpServletResponse();
         ActionProxy proxy = proxyFor("/global", "PostOnly", "GET", response);
 
-        String result = new HttpMethodInterceptor().intercept(proxy.getInvocation());
+        String result = container.inject(HttpMethodInterceptor.class).intercept(proxy.getInvocation());
 
         assertEquals("bad-request", result);
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
@@ -642,7 +642,7 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
         MockHttpServletResponse response = new MockHttpServletResponse();
         ActionProxy proxy = proxyFor("", "PostOnlyWithCatchAllResult", "GET", response);
 
-        String result = new HttpMethodInterceptor().intercept(proxy.getInvocation());
+        String result = container.inject(HttpMethodInterceptor.class).intercept(proxy.getInvocation());
 
         assertEquals("bad-request", result);
         assertEquals(HttpServletResponse.SC_OK, response.getStatus());
@@ -652,7 +652,7 @@ public class HttpMethodInterceptorTest extends StrutsInternalTestCase {
         MockHttpServletResponse response = new MockHttpServletResponse();
         ActionProxy proxy = proxyFor("", "PostWild-execute", "GET", response);
 
-        String result = new HttpMethodInterceptor().intercept(proxy.getInvocation());
+        String result = container.inject(HttpMethodInterceptor.class).intercept(proxy.getInvocation());
 
         assertEquals(Action.NONE, result);
         assertEquals(HttpServletResponse.SC_METHOD_NOT_ALLOWED, response.getStatus());

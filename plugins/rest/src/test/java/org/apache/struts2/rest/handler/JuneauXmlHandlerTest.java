@@ -29,6 +29,7 @@ import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.Writer;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.Locale;
 
@@ -143,7 +144,26 @@ public class JuneauXmlHandlerTest extends XWorkTestCase {
         assertThat(bean.getAmount()).isEqualTo(new BigDecimal("12.50"));
     }
 
+    public void testXmlToObjectRejectsOverLongBigInteger() {
+        assertThatThrownBy(() -> handler.toObject(ai, new StringReader(countXml("1".repeat(1001))), new AmountBean()))
+                .isInstanceOf(IOException.class)
+                .hasStackTraceContaining("Number too long: 1001 characters, the maximum is 1000");
+    }
+
+    public void testXmlToObjectAcceptsBigIntegerAtMaxLength() throws Exception {
+        String count = "1".repeat(1000);
+        AmountBean bean = new AmountBean();
+
+        handler.toObject(ai, new StringReader(countXml(count)), bean);
+
+        assertThat(bean.getCount()).isEqualTo(new BigInteger(count));
+    }
+
     private static String amountXml(String amount) {
         return "<object><amount>" + amount + "</amount></object>";
+    }
+
+    private static String countXml(String count) {
+        return "<object><count>" + count + "</count></object>";
     }
 }

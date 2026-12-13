@@ -21,10 +21,12 @@ package org.apache.struts2.util;
 import org.junit.Test;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 
 import static org.apache.struts2.util.BigDecimalBounds.exceedsMaxFractionDigits;
 import static org.apache.struts2.util.BigDecimalBounds.integerDigits;
 import static org.apache.struts2.util.BigDecimalBounds.parseBounded;
+import static org.apache.struts2.util.BigDecimalBounds.parseBoundedBigInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -106,6 +108,28 @@ public class BigDecimalBoundsTest {
         assertThatThrownBy(() -> parseBounded(overLong))
                 .isInstanceOf(NumberFormatException.class)
                 .hasMessage("Number too long: 1001 characters, the maximum is 1000");
+    }
+
+    @Test
+    public void parseBoundedBigIntegerAcceptsMaxLength() {
+        String maxLength = "1".repeat(1000);
+
+        assertThat(parseBoundedBigInteger(maxLength)).isEqualTo(new BigInteger(maxLength));
+    }
+
+    @Test
+    public void parseBoundedBigIntegerRejectsOverLongTextBeforeParsing() {
+        String overLong = "1".repeat(1001);
+
+        assertThatThrownBy(() -> parseBoundedBigInteger(overLong))
+                .isInstanceOf(NumberFormatException.class)
+                .hasMessage("Number too long: 1001 characters, the maximum is 1000");
+    }
+
+    @Test
+    public void parseBoundedBigIntegerRejectsMalformedText() {
+        assertThatThrownBy(() -> parseBoundedBigInteger("12.5"))
+                .isInstanceOf(NumberFormatException.class);
     }
 
     @Test

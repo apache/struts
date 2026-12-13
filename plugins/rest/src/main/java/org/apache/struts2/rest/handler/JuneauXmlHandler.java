@@ -29,6 +29,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizationContext;
 import org.apache.struts2.rest.handler.juneau.StrutsBoundedBigDecimalSwap;
+import org.apache.struts2.rest.handler.juneau.StrutsBoundedBigIntegerSwap;
 
 import java.beans.BeanInfo;
 import java.beans.IntrospectionException;
@@ -66,7 +67,9 @@ public class JuneauXmlHandler implements AuthorizationAwareContentTypeHandler {
 
     private static final String DEFAULT_CONTENT_TYPE = "application/xml";
 
-    private final XmlParser parser = XmlParser.create().swaps(StrutsBoundedBigDecimalSwap.class).build();
+    private final XmlParser parser = XmlParser.create()
+            .swaps(StrutsBoundedBigDecimalSwap.class, StrutsBoundedBigIntegerSwap.class)
+            .build();
     private final XmlSerializer serializer = XmlDocSerializer.DEFAULT;
 
     @Override

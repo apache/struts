@@ -19,6 +19,7 @@
 package org.apache.struts2.util;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
 
 /**
  * Bounds the size of a {@link BigDecimal}: the number of integer digits, so the length of formatted output follows
@@ -26,6 +27,7 @@ import java.math.BigDecimal;
  * value does too, and the length of the text a value is parsed from.
  * The integer-digit bound applies when a value is converted from text as well as when it is formatted, the other two
  * when it is converted from text.
+ * {@link #parseBoundedBigInteger(String)} applies the text-length bound to a {@link BigInteger}.
  *
  * @since 7.5.0
  */
@@ -103,6 +105,19 @@ public final class BigDecimalBounds {
             throw new NumberFormatException(tooManyFractionDigitsMessage(value));
         }
         return value;
+    }
+
+    /**
+     * Parses the text as {@link BigInteger#BigInteger(String)} does, within {@link #MAX_NUMBER_LENGTH}.
+     *
+     * @throws NumberFormatException when the text is malformed or longer than {@link #MAX_NUMBER_LENGTH}
+     * @since 7.6.0
+     */
+    public static BigInteger parseBoundedBigInteger(String text) {
+        if (text.length() > MAX_NUMBER_LENGTH) {
+            throw new NumberFormatException(tooLongMessage(text.length()));
+        }
+        return new BigInteger(text);
     }
 
     /**

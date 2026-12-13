@@ -31,7 +31,9 @@ import org.apache.struts2.TestBean;
 import org.apache.struts2.XWorkTestCase;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.config.DefaultPropertiesProvider;
+import org.apache.struts2.conversion.TypeConverterHolder;
 import org.apache.struts2.conversion.impl.ConversionData;
+import org.apache.struts2.conversion.impl.DefaultTypeConverter;
 import org.apache.struts2.conversion.impl.XWorkConverter;
 import org.apache.struts2.inject.ContainerBuilder;
 import org.apache.struts2.ognl.accessor.RootAccessor;
@@ -53,6 +55,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.lang.reflect.Member;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -151,6 +154,33 @@ public class OgnlValueStackTest extends XWorkTestCase {
                 vs.pop();
             }
         }
+    }
+
+    public void testPeekStringMatchesFindStringTopWithTargetAwareConverter() {
+        container.getInstance(TypeConverterHolder.class).addDefaultMapping(ConverterProbe.class.getName(), new DefaultTypeConverter() {
+            @Override
+            public Object convertValue(Map<String, Object> context, Object target, Member member, String propertyName, Object value, Class toType) {
+                return "target:" + (target == null ? null : target.getClass().getSimpleName());
+            }
+        });
+        vs.push(new ConverterProbe());
+
+        assertEquals(vs.findString("top"), vs.peekString());
+    }
+
+    public void testPeekStringMatchesFindStringTopWhenConverterFails() {
+        container.getInstance(TypeConverterHolder.class).addDefaultMapping(ConverterProbe.class.getName(), new DefaultTypeConverter() {
+            @Override
+            public Object convertValue(Map<String, Object> context, Object target, Member member, String propertyName, Object value, Class toType) {
+                throw new IllegalStateException("conversion failed");
+            }
+        });
+        vs.push(new ConverterProbe());
+
+        assertEquals(vs.findString("top"), vs.peekString());
+    }
+
+    public static class ConverterProbe {
     }
 
     public void testPeekStringIgnoresTopExpressionOverride() {

@@ -500,7 +500,7 @@ public class OgnlValueStack implements Serializable, ValueStack, ClearableValueS
         if (top == null) {
             return null;
         }
-        return (String) converter.convertValue(getContext(), top, String.class);
+        return (String) converter.convertValue(getContext(), root, null, null, top, String.class);
     }
 
     /**

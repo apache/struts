@@ -132,6 +132,16 @@ public interface ValueStack {
     Object peek();
 
     /**
+     * Get the object on the top of the stack <b>without</b> changing the stack, converted to a String the same way
+     * {@link #findString(String)} converts a value, but without evaluating an expression.
+     *
+     * @return the object on the top converted to a String, or {@code null}.
+     */
+    default String peekString() {
+        return findString("top");
+    }
+
+    /**
      * Get the object on the top of the stack and <b>remove</b> it from the stack.
      *
      * @return the object on the top of the stack

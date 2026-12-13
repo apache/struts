@@ -53,11 +53,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static org.apache.struts2.ognl.SecurityMemberAccessTest.reflectField;
@@ -123,6 +125,40 @@ public class OgnlValueStackTest extends XWorkTestCase {
         vs.setValue("#foo", "bar");
 
         assertEquals("bar", vs.getContext().get("foo"));
+    }
+
+    public void testPeekStringMatchesFindStringTop() {
+        vs.getActionContext().withLocale(Locale.GERMANY);
+        Object[] values = {
+                "abc",
+                1234.5d,
+                new BigDecimal("1234.50"),
+                Integer.valueOf(7),
+                new java.util.Date(0),
+                new java.sql.Date(0),
+                new java.sql.Timestamp(0),
+                new String[]{"a", "b"},
+                List.of(1, 2),
+                new Object(),
+                null
+        };
+
+        for (Object value : values) {
+            vs.push(value);
+            try {
+                assertEquals("value: " + value, vs.findString("top"), vs.peekString());
+            } finally {
+                vs.pop();
+            }
+        }
+    }
+
+    public void testPeekStringIgnoresTopExpressionOverride() {
+        vs.push("real");
+        vs.setExprOverrides(Map.of("top", "'overridden'"));
+
+        assertEquals("overridden", vs.findString("top"));
+        assertEquals("real", vs.peekString());
     }
 
     public void testExpOverridesCanStackExpUp() throws Exception {

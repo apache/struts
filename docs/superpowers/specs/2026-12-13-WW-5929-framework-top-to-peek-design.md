@@ -1,6 +1,6 @@
 # Framework code stops evaluating `top` — Design
 
-Date: 2026-12-13 · Status: draft for approval · Ticket: WW-5929 (to be filed) · Fix version: 7.7.0
+Date: 2026-12-13 · Status: approved · Ticket: WW-5929 · Fix version: 7.7.0
 
 ## Intent
 

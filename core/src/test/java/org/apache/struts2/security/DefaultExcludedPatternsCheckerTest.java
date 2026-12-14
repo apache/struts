@@ -30,6 +30,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
+import static org.junit.Assert.assertThrows;
+
 public class DefaultExcludedPatternsCheckerTest extends XWorkTestCase {
 
     public void testHardcodedPatterns() throws Exception {
@@ -356,12 +358,7 @@ public class DefaultExcludedPatternsCheckerTest extends XWorkTestCase {
         DefaultExcludedPatternsChecker checker = new DefaultExcludedPatternsChecker();
         Set<Pattern> original = new HashSet<>(checker.getExcludedPatterns());
 
-        try {
-            checker.setExcludedPatterns(Set.of("[invalid"));
-            fail("Expected PatternSyntaxException");
-        } catch (PatternSyntaxException expected) {
-            // expected
-        }
+        assertThrows(PatternSyntaxException.class, () -> checker.setExcludedPatterns(Set.of("[invalid")));
 
         assertEquals(original, checker.getExcludedPatterns());
         assertTrue(checker.isExcluded("%{#session['test']}").isExcluded());
@@ -371,12 +368,8 @@ public class DefaultExcludedPatternsCheckerTest extends XWorkTestCase {
         DefaultExcludedPatternsChecker checker = new DefaultExcludedPatternsChecker();
         Set<Pattern> original = new HashSet<>(checker.getExcludedPatterns());
 
-        try {
-            checker.setAdditionalExcludePatterns("a,b,c,d,e,f,g,h,[invalid");
-            fail("Expected PatternSyntaxException");
-        } catch (PatternSyntaxException expected) {
-            // expected
-        }
+        assertThrows(PatternSyntaxException.class,
+                () -> checker.setAdditionalExcludePatterns("a,b,c,d,e,f,g,h,[invalid"));
 
         assertEquals(original, checker.getExcludedPatterns());
         assertFalse(checker.isExcluded("a").isExcluded());

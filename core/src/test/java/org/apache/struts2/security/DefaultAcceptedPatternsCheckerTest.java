@@ -27,6 +27,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
+import static org.junit.Assert.assertThrows;
+
 public class DefaultAcceptedPatternsCheckerTest extends XWorkTestCase {
 
     private final List<String> params = new ArrayList<String>() {
@@ -240,12 +242,7 @@ public class DefaultAcceptedPatternsCheckerTest extends XWorkTestCase {
         DefaultAcceptedPatternsChecker checker = new DefaultAcceptedPatternsChecker();
         Set<Pattern> original = new HashSet<>(checker.getAcceptedPatterns());
 
-        try {
-            checker.setAcceptedPatterns(Set.of("[invalid"));
-            fail("Expected PatternSyntaxException");
-        } catch (PatternSyntaxException expected) {
-            // expected
-        }
+        assertThrows(PatternSyntaxException.class, () -> checker.setAcceptedPatterns(Set.of("[invalid")));
 
         assertEquals(original, checker.getAcceptedPatterns());
         assertTrue(checker.isAccepted("param_1").isAccepted());
@@ -255,15 +252,11 @@ public class DefaultAcceptedPatternsCheckerTest extends XWorkTestCase {
         DefaultAcceptedPatternsChecker checker = new DefaultAcceptedPatternsChecker();
         Set<Pattern> original = new HashSet<>(checker.getAcceptedPatterns());
 
-        try {
-            checker.setAdditionalAcceptedPatterns("a-extra,b-extra,c-extra,d-extra,e-extra,f-extra,g-extra,h-extra,[invalid");
-            fail("Expected PatternSyntaxException");
-        } catch (PatternSyntaxException expected) {
-            // expected
-        }
+        assertThrows(PatternSyntaxException.class,
+                () -> checker.setAdditionalAcceptedPatterns("a-extra,b-extra,c-extra,d-extra,e-extra,f-extra,g-extra,h-extra,[invalid"));
 
         assertEquals(original, checker.getAcceptedPatterns());
-        assertFalse(checker.isAccepted("a-extra").isAccepted());
+        assertFalse(checker.isAccepted("b-extra").isAccepted());
     }
 
 

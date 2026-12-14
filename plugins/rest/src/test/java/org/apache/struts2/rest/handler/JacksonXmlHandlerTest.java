@@ -24,27 +24,40 @@ import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlElementWrapper;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlProperty;
 import com.fasterxml.jackson.dataformat.xml.annotation.JacksonXmlText;
 import org.apache.struts2.ActionInvocation;
-import org.apache.struts2.XWorkTestCase;
+import org.apache.struts2.XWorkJUnit4TestCase;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizationContext;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizer;
 import org.apache.struts2.mock.MockActionInvocation;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
 
+import java.io.IOException;
 import java.io.Reader;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.Writer;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
-public class JacksonXmlHandlerTest extends XWorkTestCase {
+public class JacksonXmlHandlerTest extends XWorkJUnit4TestCase {
 
     private String xml, prefix, suffix, name, age, parents;
     private JacksonXmlHandler handler;
     private ActionInvocation ai;
 
+    @Before
+    @Override
     public void setUp() throws Exception {
         super.setUp();
         name = "<name>Jan</name>";
@@ -61,6 +74,7 @@ public class JacksonXmlHandlerTest extends XWorkTestCase {
         ai = new MockActionInvocation();
     }
 
+    @After
     @Override
     public void tearDown() throws Exception {
         ParameterAuthorizationContext.unbind();
@@ -76,6 +90,7 @@ public class JacksonXmlHandlerTest extends XWorkTestCase {
         return target;
     }
 
+    @Test
     public void testNullTargetWritesNothing() throws Exception {
         Writer stream = new StringWriter();
 
@@ -84,6 +99,7 @@ public class JacksonXmlHandlerTest extends XWorkTestCase {
         assertThat(stream.toString()).isEmpty();
     }
 
+    @Test
     public void testObjectToXml() throws Exception {
         // given
         SimpleBean obj = new SimpleBean();
@@ -106,6 +122,7 @@ public class JacksonXmlHandlerTest extends XWorkTestCase {
             actual.endsWith(suffix));
     }
 
+    @Test
     public void testXmlToObject() throws Exception {
         // given
         SimpleBean obj = new SimpleBean();
@@ -124,6 +141,7 @@ public class JacksonXmlHandlerTest extends XWorkTestCase {
                 .containsExactly("Adam", "Ewa");
     }
 
+    @Test
     public void testUnwrappedListWithoutContext() throws Exception {
         // Jackson XML's deserializer modifier must see Jackson's own bean deserializer, not the
         // authorization wrapper, to install its unwrapped-list handling.
@@ -133,6 +151,7 @@ public class JacksonXmlHandlerTest extends XWorkTestCase {
         assertEquals("n", bean.name);
     }
 
+    @Test
     public void testUnwrappedListAuthorized() throws Exception {
         Set<String> granted = Set.of("items", "items[0]", "name");
         bind((path, t, a) -> granted.contains(path), new UnwrappedListBean());
@@ -142,6 +161,7 @@ public class JacksonXmlHandlerTest extends XWorkTestCase {
         assertEquals("n", bean.name);
     }
 
+    @Test
     public void testUnwrappedListRejected() throws Exception {
         Set<String> granted = Set.of("name");
         bind((path, t, a) -> granted.contains(path), new UnwrappedListBean());
@@ -151,12 +171,14 @@ public class JacksonXmlHandlerTest extends XWorkTestCase {
         assertEquals("n", bean.name);
     }
 
+    @Test
     public void testXmlTextStillReads() throws Exception {
         TextBean bean = read("<bean><attr>x</attr>hello</bean>", new TextBean());
         assertEquals("hello", bean.text);
         assertEquals("x", bean.attr);
     }
 
+    @Test
     public void testSoleXmlTextWithAttributeReadsAndIsAuthorized() throws Exception {
         // A sole text property next to an attribute goes through Jackson XML's text deserializer,
         // which the reorder now installs; it must still write through the authorizing property.
@@ -171,6 +193,7 @@ public class JacksonXmlHandlerTest extends XWorkTestCase {
         assertEquals("x", rejected.attr);
     }
 
+    @Test
     public void testBeanTypedObjectIdDeclaredOnTheReferencingPropertyAuthorizedUnderTheIdPath() throws Exception {
         // The per-property reader is rebuilt in createContextual through the XML wrapper Jackson
         // keeps around a bean with an unwrapped list, inside the redaction wrapper.
@@ -220,37 +243,73 @@ public class JacksonXmlHandlerTest extends XWorkTestCase {
         public PlainKeyed child;
     }
 
+    @Test
     public void testToObjectRejectsBigDecimalOverMaxIntegerDigits() {
         try {
             read("<AmountBean><amount>1E100000</amount></AmountBean>", new AmountBean());
             fail("IOException expected");
         } catch (Exception e) {
-            assertThat(e).isInstanceOf(java.io.IOException.class).hasMessageContaining("Number has too many integer digits");
+            assertThat(e).isInstanceOf(IOException.class).hasMessageContaining("Number has too many integer digits");
         }
     }
 
+    @Test
     public void testToObjectRejectsBigDecimalOverMaxFractionDigits() {
         try {
             read("<AmountBean><amount>1E-100000</amount></AmountBean>", new AmountBean());
             fail("IOException expected");
         } catch (Exception e) {
-            assertThat(e).isInstanceOf(java.io.IOException.class).hasMessageContaining("Number has too many fraction digits");
+            assertThat(e).isInstanceOf(IOException.class).hasMessageContaining("Number has too many fraction digits");
         }
     }
 
+    @Test
     public void testToObjectRejectsBigDecimalOverMaxIntegerDigitsWhenAuthorized() {
         bind((path, t, a) -> true, new AmountBean());
         try {
             read("<AmountBean><amount>1E100000</amount></AmountBean>", new AmountBean());
             fail("IOException expected");
         } catch (Exception e) {
-            assertThat(e).isInstanceOf(java.io.IOException.class).hasMessageContaining("Number has too many integer digits");
+            assertThat(e).isInstanceOf(IOException.class).hasMessageContaining("Number has too many integer digits");
         }
     }
 
+    @Test
     public void testToObjectAcceptsBigDecimalWithinBound() throws Exception {
         AmountBean bean = read("<AmountBean><amount>12.50</amount></AmountBean>", new AmountBean());
 
-        assertEquals(new java.math.BigDecimal("12.50"), bean.getAmount());
+        assertEquals(new BigDecimal("12.50"), bean.getAmount());
+    }
+
+    @Test
+    public void testToObjectRejectsBigIntegerOverMaxLength() {
+        try {
+            read("<AmountBean><count>" + "1".repeat(1001) + "</count></AmountBean>", new AmountBean());
+            fail("IOException expected");
+        } catch (Exception e) {
+            assertThat(e).isInstanceOf(IOException.class)
+                    .hasStackTraceContaining("Number value length (1001) exceeds the maximum allowed (1000");
+        }
+    }
+
+    @Test
+    public void testToObjectRejectsBigIntegerOverMaxLengthWhenAuthorized() {
+        bind((path, t, a) -> true, new AmountBean());
+        try {
+            read("<AmountBean><count>" + "1".repeat(1001) + "</count></AmountBean>", new AmountBean());
+            fail("IOException expected");
+        } catch (Exception e) {
+            assertThat(e).isInstanceOf(IOException.class)
+                    .hasStackTraceContaining("Number value length (1001) exceeds the maximum allowed (1000");
+        }
+    }
+
+    @Test
+    public void testToObjectAcceptsBigIntegerAtMaxLength() throws Exception {
+        String count = "1".repeat(1000);
+
+        AmountBean bean = read("<AmountBean><count>" + count + "</count></AmountBean>", new AmountBean());
+
+        assertEquals(new BigInteger(count), bean.getCount());
     }
 }

@@ -19,18 +19,25 @@
 package org.apache.struts2.rest.handler;
 
 import org.apache.struts2.mock.MockActionInvocation;
-import junit.framework.TestCase;
+import org.junit.Test;
 
-import java.math.BigDecimal;
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-public class JacksonJsonHandlerTest extends TestCase {
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
+public class JacksonJsonHandlerTest {
+
+    @Test
     public void testFromObject() throws IOException {
         Contact contact = new Contact("bob", true, 44);
 
@@ -44,6 +51,7 @@ public class JacksonJsonHandlerTest extends TestCase {
         assertTrue(data.contains("\"name\":\"bob\""));
     }
 
+    @Test
     public void testFromObjectArray() throws IOException {
         Contact contact = new Contact("bob", true, 44);
 
@@ -58,6 +66,7 @@ public class JacksonJsonHandlerTest extends TestCase {
         assertTrue(data.contains("\"name\":\"bob\""));
     }
 
+    @Test
     public void testToObject() throws IOException {
         Contact contact = new Contact("bob", true, 44);
 
@@ -68,6 +77,7 @@ public class JacksonJsonHandlerTest extends TestCase {
         assertEquals(contact, target);
     }
 
+    @Test
     public void testToObjectList() throws IOException {
 
         List<Contact> source = new ArrayList<Contact>();
@@ -81,17 +91,20 @@ public class JacksonJsonHandlerTest extends TestCase {
         assertEquals(source.size(), target.size());
     }
 
+    @Test
     public void testContentType() throws IOException {
         JacksonJsonHandler handler = new JacksonJsonHandler();
-        assertEquals(handler.getContentType(), "application/json;charset=ISO-8859-1");
+        assertEquals("application/json;charset=ISO-8859-1", handler.getContentType());
     }
 
+    @Test
     public void testDefaultEncoding() throws IOException {
         JacksonJsonHandler handler = new JacksonJsonHandler();
         handler.setDefaultEncoding("UTF-8");
-        assertEquals(handler.getContentType(), "application/json;charset=UTF-8");
+        assertEquals("application/json;charset=UTF-8", handler.getContentType());
     }
 
+    @Test
     public void testToObjectRejectsBigDecimalOverMaxIntegerDigits() {
         JacksonJsonHandler handler = new JacksonJsonHandler();
         for (String body : new String[]{"{\"amount\":1E100000}", "{\"amount\":\"1E100000\"}", "{\"amount\":1e100000}"}) {
@@ -104,6 +117,7 @@ public class JacksonJsonHandlerTest extends TestCase {
         }
     }
 
+    @Test
     public void testToObjectAcceptsBigDecimalWithinBound() throws IOException {
         JacksonJsonHandler handler = new JacksonJsonHandler();
         AmountBean ordinary = new AmountBean();
@@ -116,6 +130,7 @@ public class JacksonJsonHandlerTest extends TestCase {
         assertEquals(new BigDecimal("4.9E-324"), smallMagnitude.getAmount());
     }
 
+    @Test
     public void testToObjectRejectsBigDecimalOverMaxFractionDigits() {
         JacksonJsonHandler handler = new JacksonJsonHandler();
         for (String body : new String[]{"{\"amount\":1E-100000}", "{\"amount\":\"1E-100000\"}", "{\"amount\":1e-100000}"}) {
@@ -128,6 +143,7 @@ public class JacksonJsonHandlerTest extends TestCase {
         }
     }
 
+    @Test
     public void testToObjectRejectsBigDecimalMapKeyOverMaxFractionDigits() {
         JacksonJsonHandler handler = new JacksonJsonHandler();
         try {
@@ -138,6 +154,7 @@ public class JacksonJsonHandlerTest extends TestCase {
         }
     }
 
+    @Test
     public void testToObjectRejectsBigDecimalMapKeyOverMaxIntegerDigits() {
         JacksonJsonHandler handler = new JacksonJsonHandler();
         try {
@@ -148,6 +165,7 @@ public class JacksonJsonHandlerTest extends TestCase {
         }
     }
 
+    @Test
     public void testToObjectAcceptsBigDecimalMapKeyWithinBound() throws IOException {
         JacksonJsonHandler handler = new JacksonJsonHandler();
         AmountBean bean = new AmountBean();
@@ -155,5 +173,33 @@ public class JacksonJsonHandlerTest extends TestCase {
         handler.toObject(new MockActionInvocation(), new StringReader("{\"keyed\":{\"12.50\":\"x\"}}"), bean);
 
         assertEquals("x", bean.getKeyed().get(new BigDecimal("12.50")));
+    }
+
+    @Test
+    public void testToObjectRejectsBigIntegerOverMaxLength() {
+        JacksonJsonHandler handler = new JacksonJsonHandler();
+        String count = "1".repeat(1001);
+        for (String body : new String[]{"{\"count\":" + count + "}", "{\"count\":\"" + count + "\"}"}) {
+            try {
+                handler.toObject(new MockActionInvocation(), new StringReader(body), new AmountBean());
+                fail("IOException expected for a " + count.length() + "-digit count");
+            } catch (IOException e) {
+                assertThat(e).hasStackTraceContaining("Number value length (1001) exceeds the maximum allowed (1000");
+            }
+        }
+    }
+
+    @Test
+    public void testToObjectAcceptsBigIntegerAtMaxLength() throws IOException {
+        JacksonJsonHandler handler = new JacksonJsonHandler();
+        String count = "1".repeat(1000);
+        AmountBean fromNumber = new AmountBean();
+        AmountBean fromString = new AmountBean();
+
+        handler.toObject(new MockActionInvocation(), new StringReader("{\"count\":" + count + "}"), fromNumber);
+        handler.toObject(new MockActionInvocation(), new StringReader("{\"count\":\"" + count + "\"}"), fromString);
+
+        assertEquals(new BigInteger(count), fromNumber.getCount());
+        assertEquals(new BigInteger(count), fromString.getCount());
     }
 }

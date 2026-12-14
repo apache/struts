@@ -40,6 +40,21 @@ public void testRejectsBlankName() { ... }   // runs
 @Test public void rejectsBlankName() { ... } // silently never runs
 ```
 
+### Expected value first in assertions
+**Rule:** Pass the expected value first and the actual value second to `assertEquals`, `assertSame` and `assertArrayEquals`; `assertNotEquals` and `assertNotSame` take the unexpected value first, in the same position.
+**Why:** JUnit prints the first argument of `assertEquals`, `assertSame` and `assertArrayEquals` as "expected", so a swapped call fails with a message that reads backwards. SonarCloud reports the swap as `java:S3415`; on `main` it flags `org.junit.Assert` calls and not the same swap in a JUnit 3 class calling the methods inherited from `TestCase`, so migrating a class to JUnit 4 makes Sonar report swaps on lines the diff never changed.
+**In this PR:** Put the expected value first in every assertion you add or change. When the PR migrates a test class to JUnit 4, check every assertion in that class, because the migration is what makes Sonar report the unchanged ones.
+**Follow-up:** Swapped assertions on lines the PR doesn't change, in a class it touches without migrating or in a class it doesn't touch.
+**Example:**
+```java
+// Before: on failure the real name is printed as "expected"
+assertEquals(bean.getName(), "Jan");
+// After
+assertEquals("Jan", bean.getName());
+// Or with AssertJ, which takes the actual value in assertThat
+assertThat(bean.getName()).isEqualTo("Jan");
+```
+
 ### No boolean flag arguments
 **Rule:** Don't add a `boolean` parameter that switches a method between two behaviours.
 **Why:** A flag makes a method do two things and makes every caller carry a decision it didn't make; on a protected hook it also changes every subclass's signature.

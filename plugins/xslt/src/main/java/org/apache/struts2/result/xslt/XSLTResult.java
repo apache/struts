@@ -36,6 +36,7 @@ import javax.xml.transform.OutputKeys;
 import javax.xml.transform.Source;
 import javax.xml.transform.Templates;
 import javax.xml.transform.Transformer;
+import javax.xml.transform.TransformerConfigurationException;
 import javax.xml.transform.TransformerException;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.URIResolver;
@@ -77,6 +78,8 @@ public class XSLTResult implements Result {
      */
     protected boolean noCache;
 
+    private boolean secureProcessing;
+
     /**
      * Indicates the location of the xsl template.
      */
@@ -108,6 +111,15 @@ public class XSLTResult implements Result {
     @Inject(XsltConstants.STRUTS_XSLT_NOCACHE)
     public void setNoCache(String xsltNoCache) {
         this.noCache = BooleanUtils.toBoolean(xsltNoCache);
+    }
+
+    /**
+     * @param secureProcessing "true" to process stylesheets with {@link XMLConstants#FEATURE_SECURE_PROCESSING}
+     * @since 7.6.0
+     */
+    @Inject(XsltConstants.STRUTS_XSLT_SECURE_PROCESSING)
+    public void setSecureProcessing(String secureProcessing) {
+        this.secureProcessing = BooleanUtils.toBoolean(secureProcessing);
     }
 
     public void setStylesheetLocation(String location) {
@@ -228,6 +240,13 @@ public class XSLTResult implements Result {
 
     protected TransformerFactory createTransformerFactory() {
         TransformerFactory factory = TransformerFactory.newInstance();
+        if (secureProcessing) {
+            try {
+                factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            } catch (TransformerConfigurationException e) {
+                throw new StrutsException("Unable to enable secure XSLT processing", e);
+            }
+        }
         LOG.debug("Disables parsing external entities");
         factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
         factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");

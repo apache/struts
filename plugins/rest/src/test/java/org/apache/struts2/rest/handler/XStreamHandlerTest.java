@@ -33,6 +33,7 @@ import org.apache.struts2.rest.handler.xstream.XStreamProvider;
 
 import java.io.Reader;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.Writer;
@@ -183,8 +184,44 @@ public class XStreamHandlerTest extends XWorkTestCase {
         }
     }
 
+    public void testXmlToObjectRejectsOverLongBigInteger() {
+        ai.setAction(new SimpleAction());
+
+        try {
+            handler.toObject(ai, new StringReader(countXml("1".repeat(1001))), new AmountBean());
+            fail("ConversionException expected");
+        } catch (ConversionException e) {
+            assertThat(e).hasMessageContaining("Number too long: 1001 characters, the maximum is 1000");
+        }
+    }
+
+    public void testXmlToObjectAcceptsBigIntegerAtMaxLength() {
+        ai.setAction(new SimpleAction());
+        String count = "1".repeat(1000);
+        AmountBean bean = new AmountBean();
+
+        handler.toObject(ai, new StringReader(countXml(count)), bean);
+
+        assertEquals(new BigInteger(count), bean.getCount());
+    }
+
+    public void testProviderBuiltXStreamBoundsBigInteger() {
+        ai.setAction(new AmountProviderAction());
+
+        try {
+            handler.toObject(ai, new StringReader("<amount-bean><count>" + "1".repeat(1001) + "</count></amount-bean>"), new AmountBean());
+            fail("ConversionException expected");
+        } catch (ConversionException e) {
+            assertThat(e).hasMessageContaining("Number too long: 1001 characters, the maximum is 1000");
+        }
+    }
+
     private static String amountXml(String amount) {
         return "<org.apache.struts2.rest.handler.AmountBean><amount>" + amount + "</amount></org.apache.struts2.rest.handler.AmountBean>";
+    }
+
+    private static String countXml(String count) {
+        return "<org.apache.struts2.rest.handler.AmountBean><count>" + count + "</count></org.apache.struts2.rest.handler.AmountBean>";
     }
 
     private static class SimpleAction implements XStreamAllowedClasses, XStreamAllowedClassNames, XStreamPermissionProvider {

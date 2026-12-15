@@ -159,6 +159,35 @@ public class ProxyUtil {
     }
 
     /**
+     * Check whether the given method belongs to the proxy wrapped around the given object and not to the class behind
+     * the proxy: it is a {@link #isProxyMember proxy member}, or the class behind the proxy has no public method of
+     * the same name and parameter types.
+     *
+     * @param method the method to check, taken from the runtime class of the object
+     * @param object the object to check
+     * @return {@code true} if the object is a proxy and only the proxy declares the method
+     * @since 6.14.0
+     */
+    public static boolean isDeclaredOnlyByProxy(Method method, Object object) {
+        if (!isProxy(object)) {
+            return false;
+        }
+        if (isProxyMember(method, object)) {
+            return true;
+        }
+        Class<?> targetClass = ultimateTargetClass(object);
+        if (targetClass == object.getClass()) {
+            return false;
+        }
+        try {
+            targetClass.getMethod(method.getName(), method.getParameterTypes());
+            return false;
+        } catch (NoSuchMethodException e) {
+            return true;
+        }
+    }
+
+    /**
      * Check whether the given object is a Hibernate proxy.
      *
      * @param object the object to check

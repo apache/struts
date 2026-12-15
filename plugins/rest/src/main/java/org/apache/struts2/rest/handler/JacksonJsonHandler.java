@@ -24,6 +24,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.opensymphony.xwork2.ActionInvocation;
 import com.opensymphony.xwork2.inject.Inject;
 import org.apache.struts2.StrutsConstants;
+import org.apache.struts2.rest.handler.jackson.ProxyPropertyModule;
 import org.apache.struts2.rest.handler.jackson.StrutsBoundedBigDecimalDeserializer;
 
 import java.io.IOException;
@@ -37,7 +38,9 @@ public class JacksonJsonHandler extends AbstractContentTypeHandler {
 
     private static final String DEFAULT_CONTENT_TYPE = "application/json";
     private String defaultEncoding = "ISO-8859-1";
-    private ObjectMapper mapper = new ObjectMapper().registerModule(StrutsBoundedBigDecimalDeserializer.module());
+    private ObjectMapper mapper = new ObjectMapper()
+            .registerModule(StrutsBoundedBigDecimalDeserializer.module())
+            .registerModule(ProxyPropertyModule.module());
 
     public void toObject(ActionInvocation invocation, Reader in, Object target) throws IOException {
         mapper.configure(SerializationFeature.WRITE_NULL_MAP_VALUES, false);

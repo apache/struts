@@ -93,6 +93,24 @@ public class SpringProxyUtilTest extends XWorkTestCase {
         assertEquals(TestAspect.class, testAspectUltimateTargetClass);
     }
 
+    public void testIsDeclaredOnlyByProxy() throws Exception {
+        Object simpleAction = appContext.getBean("simple-action");
+        assertFalse(ProxyUtil.isDeclaredOnlyByProxy(
+            simpleAction.getClass().getMethod("setName", String.class), simpleAction));
+
+        Object proxiedAction = appContext.getBean("proxied-action");
+        assertTrue(ProxyUtil.isDeclaredOnlyByProxy(
+            proxiedAction.getClass().getMethod("setExposeProxy", boolean.class), proxiedAction));
+        assertFalse(ProxyUtil.isDeclaredOnlyByProxy(
+            proxiedAction.getClass().getMethod("setName", String.class), proxiedAction));
+
+        Object pointcuttedTestBean = appContext.getBean("pointcutted-test-bean");
+        assertTrue(ProxyUtil.isDeclaredOnlyByProxy(
+            pointcuttedTestBean.getClass().getMethod("getTargetSource"), pointcuttedTestBean));
+        assertFalse(ProxyUtil.isDeclaredOnlyByProxy(
+            pointcuttedTestBean.getClass().getMethod("getName"), pointcuttedTestBean));
+    }
+
     public void testIsProxyMember() throws Exception {
         assertFalse(ProxyUtil.isProxyMember(SimpleAction.class.getField("COMMAND_RETURN_CODE"), null));
 

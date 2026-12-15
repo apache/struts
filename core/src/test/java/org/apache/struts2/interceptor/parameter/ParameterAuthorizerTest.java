@@ -518,6 +518,16 @@ public class ParameterAuthorizerTest {
     }
 
     @Test
+    public void modelDriven_proxiedModelOfGenericInterface_modelProperty_authorized() {
+        @SuppressWarnings("unchecked")
+        Holder<String> jdkProxy = (Holder<String>) new ProxyFactory(new StringHolder()).getProxy();
+        assertThat(authorizer.isAuthorized("value", jdkProxy, new SuppliedModelAction<>(jdkProxy))).isTrue();
+
+        StringHolder cglibProxy = cglibProxyOf(new StringHolder());
+        assertThat(authorizer.isAuthorized("value", cglibProxy, new SuppliedModelAction<>(cglibProxy))).isTrue();
+    }
+
+    @Test
     public void modelDriven_proxiedModel_nameNoClassDeclares_stillAuthorized() {
         var action = new SuppliedModelAction<>(cglibProxyOf(new Pojo()));
         assertThat(authorizer.isAuthorized("anyProperty", action.getModel(), action)).isTrue();
@@ -996,6 +1006,19 @@ public class ParameterAuthorizerTest {
 
     public static class PojoWithTwoArgumentPreFilteredSetter extends Pojo {
         public void setPreFiltered(int first, int second) { }
+    }
+
+    public interface Holder<T> {
+        T getValue();
+        void setValue(T value);
+    }
+
+    public static class StringHolder implements Holder<String> {
+        private String value;
+        @Override
+        public String getValue() { return value; }
+        @Override
+        public void setValue(String value) { this.value = value; }
     }
 
     public interface Named {

@@ -84,6 +84,33 @@ public class FormTest extends AbstractUITagTest {
 		}
 	}
 
+    public void testFormUrlFallbackIgnoresPathParametersInRawUri() {
+        // no ActionInvocation: renderFormUrl derives the fallback action from the request path
+        ActionContext.getContext().withActionInvocation(null);
+        request.setServletPath("/foo/bar");
+        // an action configuration the derived name can match, so the outcome is observable
+        configuration.getRuntimeConfiguration().getActionConfigs().get("").put("bar",
+                new ActionConfig.Builder("", "bar", "").build());
+
+        request.setRequestURI("/foo/bar");
+        Form withoutPathParameter = formWithoutActionAttribute();
+
+        request.setRequestURI("/foo/bar;v=1");
+        Form withPathParameter = formWithoutActionAttribute();
+
+        assertNotNull(withoutPathParameter.getAttributes().get("action"));
+        assertEquals(withoutPathParameter.getAttributes().get("action"),
+                withPathParameter.getAttributes().get("action"));
+    }
+
+    private Form formWithoutActionAttribute() {
+        Form form = new Form(stack, request, response);
+        container.inject(form);
+        form.namespace = "";
+        form.populateComponentHtmlId(form);
+        return form;
+    }
+
     @Override
     protected void setUp() throws Exception {
         super.setUp();

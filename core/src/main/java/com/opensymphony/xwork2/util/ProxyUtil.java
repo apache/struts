@@ -159,31 +159,38 @@ public class ProxyUtil {
     }
 
     /**
-     * Check whether the given method belongs to the proxy wrapped around the given object and not to the class behind
-     * the proxy: it is a {@link #isProxyMember proxy member}, or the class behind the proxy has no public method of
-     * the same name and parameter types.
+     * Check whether the given method or field belongs to the proxy wrapped around the given object and not to the
+     * class behind the proxy: it is a {@link #isProxyMember proxy member}, or the class behind the proxy has no
+     * public method of the same name and parameter types, or does not hold the field.
      *
-     * @param method the method to check, taken from the runtime class of the object
+     * @param member the method or field to check, taken from the runtime class of the object
      * @param object the object to check
-     * @return {@code true} if the object is a proxy and only the proxy declares the method
+     * @return {@code true} if the object is a proxy and only the proxy declares the member
      * @since 6.14.0
      */
-    public static boolean isDeclaredOnlyByProxy(Method method, Object object) {
+    public static boolean isDeclaredOnlyByProxy(Member member, Object object) {
         if (!isProxy(object)) {
             return false;
         }
-        if (isProxyMember(method, object)) {
+        if (isProxyMember(member, object)) {
             return true;
         }
         Class<?> targetClass = ultimateTargetClass(object);
         if (targetClass == object.getClass()) {
             return false;
         }
+        if (member instanceof Method) {
+            return !hasPublicMethod(targetClass, (Method) member);
+        }
+        return member instanceof Field && !member.getDeclaringClass().isAssignableFrom(targetClass);
+    }
+
+    private static boolean hasPublicMethod(Class<?> clazz, Method method) {
         try {
-            targetClass.getMethod(method.getName(), method.getParameterTypes());
-            return false;
-        } catch (NoSuchMethodException e) {
+            clazz.getMethod(method.getName(), method.getParameterTypes());
             return true;
+        } catch (NoSuchMethodException e) {
+            return false;
         }
     }
 

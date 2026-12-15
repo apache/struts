@@ -32,8 +32,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.IOException;
-import java.lang.reflect.Member;
-import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -117,10 +115,21 @@ public final class ProxyPropertyModule {
             return delegate.deserializeSetAndReturn(parser, context, instance);
         }
 
+        @Override
+        public void set(Object instance, Object value) throws IOException {
+            if (!belongsToProxy(instance)) {
+                delegate.set(instance, value);
+            }
+        }
+
+        @Override
+        public Object setAndReturn(Object instance, Object value) throws IOException {
+            return belongsToProxy(instance) ? instance : delegate.setAndReturn(instance, value);
+        }
+
         private boolean belongsToProxy(Object instance) {
             AnnotatedMember annotated = delegate.getMember();
-            Member member = annotated == null ? null : annotated.getMember();
-            if (member instanceof Method && ProxyUtil.isDeclaredOnlyByProxy((Method) member, instance)) {
+            if (annotated != null && ProxyUtil.isDeclaredOnlyByProxy(annotated.getMember(), instance)) {
                 LOG.debug("Ignoring body property [{}], it belongs to the proxy around [{}]", getName(),
                         ProxyUtil.ultimateTargetClass(instance).getName());
                 return true;

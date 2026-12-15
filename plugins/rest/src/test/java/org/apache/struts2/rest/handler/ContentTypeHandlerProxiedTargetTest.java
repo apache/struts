@@ -18,14 +18,17 @@
  */
 package org.apache.struts2.rest.handler;
 
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.opensymphony.xwork2.ActionInvocation;
 import org.junit.Test;
+import org.springframework.aop.MethodBeforeAdvice;
 import org.springframework.aop.framework.Advised;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.aop.target.SingletonTargetSource;
 
 import java.io.StringReader;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -125,6 +128,22 @@ public class ContentTypeHandlerProxiedTargetTest {
     }
 
     @Test
+    public void jacksonJsonLeavesTheFieldsOfAClassProxyAlone() throws Exception {
+        AtomicInteger adviceCalls = new AtomicInteger();
+        ProxyFactory factory = new ProxyFactory(new FieldBoundCart());
+        factory.setProxyTargetClass(true);
+        factory.addAdvice((MethodBeforeAdvice) (method, args, advised) -> adviceCalls.incrementAndGet());
+        FieldBoundCart target = (FieldBoundCart) factory.getProxy();
+
+        bind(new JacksonJsonHandler(), target,
+                "{\"item\":\"fromBody\",\"CGLIB$BOUND\":true,\"CGLIB$CALLBACK_0\":null}");
+
+        adviceCalls.set(0);
+        assertThat(target.getItem()).isEqualTo("fromBody");
+        assertThat(adviceCalls.get()).isEqualTo(1);
+    }
+
+    @Test
     public void juneauXmlBindsThePlainTargetsOwnProperty() throws Exception {
         Cart target = new Cart();
 
@@ -172,6 +191,19 @@ public class ContentTypeHandlerProxiedTargetTest {
 
     private static Item interfaceProxy() {
         return (Item) new ProxyFactory(new Cart()).getProxy();
+    }
+
+    @JsonAutoDetect(fieldVisibility = JsonAutoDetect.Visibility.ANY)
+    public static class FieldBoundCart {
+        private String item;
+
+        public String getItem() {
+            return item;
+        }
+
+        public void setItem(String item) {
+            this.item = item;
+        }
     }
 
     public interface Item {

@@ -18,9 +18,9 @@
  */
 package org.apache.tiles.web.util;
 
-import jakarta.servlet.RequestDispatcher;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.apache.struts2.RequestUtils;
 import org.apache.tiles.api.AttributeContext;
 import org.apache.tiles.api.TilesContainer;
 import org.apache.tiles.api.access.TilesAccess;
@@ -114,10 +114,7 @@ public class TilesDispatchServlet extends HttpServlet {
      * @return The definition name to render.
      */
     protected String getDefinitionName(HttpServletRequest request) {
-        String path = (String) request.getAttribute(RequestDispatcher.INCLUDE_SERVLET_PATH);
-        if (path == null) {
-            path = request.getServletPath();
-        }
+        String path = RequestUtils.getUri(request);
 
         int start = path.startsWith("/") ? 1 : 0;
         int end = path.endsWith(".tiles") ? path.indexOf(".tiles") : path.length();

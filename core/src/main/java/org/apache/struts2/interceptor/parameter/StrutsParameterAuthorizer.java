@@ -44,6 +44,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static java.lang.String.format;
 import static java.util.Comparator.comparingInt;
@@ -208,6 +211,8 @@ public class StrutsParameterAuthorizer implements ParameterAuthorizer {
      * When no object in the root takes the parameter it is allowed: typically it is bound by a custom OGNL property
      * accessor on the model that introspection here cannot see. That fallback guarantees only that the name reaches
      * no object this code can model, which is no more permissive than the blanket exemption this scoping replaces.
+     * The fallback does not extend to a property that only the proxy around the model declares, see
+     * {@link #isDeclaredOnlyByProxy}.
      * <p>
      * {@code class} is rejected up front, before the model is even consulted: it is invisible to introspection here
      * rather than absent, so it would otherwise slip through either the custom-accessor fallback or a Map-backed
@@ -236,9 +241,46 @@ public class StrutsParameterAuthorizer implements ParameterAuthorizer {
                     rootProperty, taker.getClass().getName());
             return hasValidAnnotatedMember(rootProperty, taker, paramDepth);
         }
+        if (isDeclaredOnlyByProxy(model, rootProperty)) {
+            LOG.debug("Property [{}] belongs to the proxy around the ModelDriven model and not to the model class; rejecting",
+                    rootProperty);
+            return false;
+        }
         LOG.debug("Property [{}] is taken by no object in the value stack root, exempting from @StrutsParameter annotation requirement",
                 rootProperty);
         return true;
+    }
+
+    /**
+     * Whether {@code property} is a property of the proxy wrapped around {@code model} and of nothing else: the
+     * proxy's own class has an accessor for it and the class behind the proxy has none. Every other check here looks
+     * at the class behind the proxy, which is what the developer wrote and returned from {@code getModel()}; a
+     * binder working on the object itself sees the proxy's class.
+     */
+    protected boolean isDeclaredOnlyByProxy(Object model, String property) {
+        if (!proxyService.isProxy(model)) {
+            return false;
+        }
+        Set<String> accessorNames = accessorNames(property);
+        try {
+            return declaresAnyMethod(model.getClass(), accessorNames)
+                    && !declaresAnyMethod(ultimateClass(model), accessorNames);
+        } catch (IntrospectionException e) {
+            LOG.warn("Error introspecting proxied model {} for parameter authorization, rejecting [{}]",
+                    model.getClass(), property, e);
+            return true;
+        }
+    }
+
+    private static Set<String> accessorNames(String property) {
+        return accessorBaseNames(property).stream()
+                .flatMap(baseName -> Stream.of("set" + baseName, "get" + baseName, "is" + baseName))
+                .collect(Collectors.toSet());
+    }
+
+    private boolean declaresAnyMethod(Class<?> type, Set<String> methodNames) throws IntrospectionException {
+        return Arrays.stream(ognlUtil.getBeanInfo(type).getMethodDescriptors())
+                .anyMatch(descriptor -> methodNames.contains(descriptor.getName()));
     }
 
     /**

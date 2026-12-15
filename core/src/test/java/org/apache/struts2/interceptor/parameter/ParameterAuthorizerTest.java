@@ -28,9 +28,12 @@ import org.apache.struts2.ognl.StrutsOgnlGuard;
 import org.apache.struts2.ognl.StrutsProxyCacheFactory;
 import org.apache.struts2.text.DefaultTextProvider;
 import org.apache.struts2.util.StrutsProxyService;
+import org.hibernate.proxy.HibernateProxy;
+import org.hibernate.proxy.LazyInitializer;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+import org.springframework.aop.framework.ProxyFactory;
 
 import java.util.HashMap;
 import java.util.List;
@@ -38,6 +41,8 @@ import java.util.Map;
 
 import static org.apache.struts2.ognl.OgnlCacheFactory.CacheType.LRU;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Tests for {@link StrutsParameterAuthorizer} — verifies that the extracted authorization logic works correctly
@@ -406,6 +411,73 @@ public class ParameterAuthorizerTest {
         ActionContext.of().withValueStack(valueStack).bind();
 
         assertThat(authorizer.resolveTarget(action)).isSameAs(action);
+    }
+
+    // --- ModelDriven model behind a proxy ---
+
+    private static final List<String> SPRING_PROXY_ONLY_NAMES = List.of(
+            "targetSource", "exposeProxy", "preFiltered", "frozen", "targetSource.target", "advisors[0].order",
+            "targetClass.name");
+
+    private static <T> T cglibProxyOf(T target) {
+        var factory = new ProxyFactory(target);
+        factory.setProxyTargetClass(true);
+        @SuppressWarnings("unchecked")
+        T proxy = (T) factory.getProxy();
+        return proxy;
+    }
+
+    @Test
+    public void modelDriven_cglibProxiedModel_modelProperty_authorized() {
+        var action = new SuppliedModelAction<>(cglibProxyOf(new Pojo()));
+        assertThat(authorizer.isAuthorized("name", action.getModel(), action)).isTrue();
+    }
+
+    @Test
+    public void modelDriven_cglibProxiedModel_proxyOnlyProperty_rejected() {
+        var action = new SuppliedModelAction<>(cglibProxyOf(new Pojo()));
+        assertThat(SPRING_PROXY_ONLY_NAMES)
+                .allSatisfy(name -> assertThat(authorizer.isAuthorized(name, action.getModel(), action))
+                        .as(name).isFalse());
+        assertThat(authorizer.isAuthorized("callbacks", action.getModel(), action)).isFalse();
+    }
+
+    @Test
+    public void modelDriven_jdkProxiedModel_modelProperty_authorized() {
+        Named model = (Named) new ProxyFactory(new NamedPojo()).getProxy();
+        var action = new SuppliedModelAction<>(model);
+        assertThat(authorizer.isAuthorized("name", model, action)).isTrue();
+    }
+
+    @Test
+    public void modelDriven_jdkProxiedModel_proxyOnlyProperty_rejected() {
+        Named model = (Named) new ProxyFactory(new NamedPojo()).getProxy();
+        var action = new SuppliedModelAction<>(model);
+        assertThat(SPRING_PROXY_ONLY_NAMES)
+                .allSatisfy(name -> assertThat(authorizer.isAuthorized(name, model, action)).as(name).isFalse());
+    }
+
+    @Test
+    public void modelDriven_hibernateProxiedModel_proxyOnlyProperty_rejected() {
+        var model = new HibernateProxiedPojo(new Pojo());
+        var action = new SuppliedModelAction<Pojo>(model);
+        assertThat(authorizer.isAuthorized("name", model, action)).isTrue();
+        assertThat(authorizer.isAuthorized("hibernateLazyInitializer.session", model, action)).isFalse();
+    }
+
+    @Test
+    public void modelDriven_proxiedModel_nameNoClassDeclares_stillAuthorized() {
+        var action = new SuppliedModelAction<>(cglibProxyOf(new Pojo()));
+        assertThat(authorizer.isAuthorized("anyProperty", action.getModel(), action)).isTrue();
+        assertThat(authorizer.isAuthorized("nested.deep", action.getModel(), action)).isTrue();
+    }
+
+    @Test
+    public void modelDriven_plainModel_namesOfProxyProperties_stillAuthorized() {
+        var action = new SuppliedModelAction<>(new Pojo());
+        assertThat(SPRING_PROXY_ONLY_NAMES)
+                .allSatisfy(name -> assertThat(authorizer.isAuthorized(name, action.getModel(), action))
+                        .as(name).isTrue());
     }
 
     // --- ModelDriven fallback and objects further down the value stack (WW-5820) ---
@@ -855,6 +927,42 @@ public class ParameterAuthorizerTest {
         // NO @StrutsParameter - convenience overload
         public void setAge(int age) { this.age = String.valueOf(age); }
         public String getAge() { return age; }
+    }
+
+    public static class SuppliedModelAction<T> implements ModelDriven<T> {
+        private final T model;
+
+        public SuppliedModelAction(T model) { this.model = model; }
+
+        @Override
+        public T getModel() { return model; }
+    }
+
+    public interface Named {
+        String getName();
+        void setName(String name);
+    }
+
+    public static class NamedPojo implements Named {
+        private String name;
+        @Override
+        public String getName() { return name; }
+        @Override
+        public void setName(String name) { this.name = name; }
+    }
+
+    public static class HibernateProxiedPojo extends Pojo implements HibernateProxy {
+        private final transient LazyInitializer lazyInitializer = mock(LazyInitializer.class);
+
+        public HibernateProxiedPojo(Pojo target) {
+            when(lazyInitializer.getImplementation()).thenReturn(target);
+        }
+
+        @Override
+        public Object writeReplace() { return this; }
+
+        @Override
+        public LazyInitializer getHibernateLazyInitializer() { return lazyInitializer; }
     }
 
     public static class Pojo {

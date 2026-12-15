@@ -144,6 +144,12 @@ public class StrutsParameterAuthorizer implements ParameterAuthorizer {
         long paramDepth = path.getDepth();
         String normalisedRootProperty = Introspector.decapitalize(path.getRootProperty());
 
+        if (isDeclaredOnlyByProxy(target, normalisedRootProperty)) {
+            LOG.debug("Parameter [{}] names a property of the proxy around [{}] and not of the class behind it; rejecting",
+                    parameterName, ultimateClass(target).getName());
+            return false;
+        }
+
         // Transition mode: depth-0 (non-nested) parameters are exempt. Checked before the ModelDriven
         // exemption so that it also covers a ModelDriven action's own members, which would otherwise
         // have no migration path once the exemption is scoped to the model.
@@ -211,8 +217,6 @@ public class StrutsParameterAuthorizer implements ParameterAuthorizer {
      * When no object in the root takes the parameter it is allowed: typically it is bound by a custom OGNL property
      * accessor on the model that introspection here cannot see. That fallback guarantees only that the name reaches
      * no object this code can model, which is no more permissive than the blanket exemption this scoping replaces.
-     * The fallback does not extend to a property that only the proxy around the model declares, see
-     * {@link #isDeclaredOnlyByProxy}.
      * <p>
      * {@code class} is rejected up front, before the model is even consulted: it is invisible to introspection here
      * rather than absent, so it would otherwise slip through either the custom-accessor fallback or a Map-backed
@@ -241,33 +245,31 @@ public class StrutsParameterAuthorizer implements ParameterAuthorizer {
                     rootProperty, taker.getClass().getName());
             return hasValidAnnotatedMember(rootProperty, taker, paramDepth);
         }
-        if (isDeclaredOnlyByProxy(model, rootProperty)) {
-            LOG.debug("Property [{}] belongs to the proxy around the ModelDriven model and not to the model class; rejecting",
-                    rootProperty);
-            return false;
-        }
         LOG.debug("Property [{}] is taken by no object in the value stack root, exempting from @StrutsParameter annotation requirement",
                 rootProperty);
         return true;
     }
 
     /**
-     * Whether {@code property} is a property of the proxy wrapped around {@code model} and of nothing else: the
-     * proxy's own class has an accessor for it and the class behind the proxy has none. Every other check here looks
-     * at the class behind the proxy, which is what the developer wrote and returned from {@code getModel()}; a
-     * binder working on the object itself sees the proxy's class.
+     * Whether {@code property} is a property of the proxy wrapped around {@code target} and not of the class behind
+     * it: the proxy's class has a setter or getter for it that the class behind the proxy does not have, or that is
+     * a {@link ProxyService#isProxyMember proxy member}. Every other check here looks at the class behind the proxy,
+     * which is what the developer wrote; a binder working on the object itself sees the proxy's class, so such a
+     * name is rejected before any exemption is considered.
      */
-    protected boolean isDeclaredOnlyByProxy(Object model, String property) {
-        if (!proxyService.isProxy(model)) {
+    protected boolean isDeclaredOnlyByProxy(Object target, String property) {
+        if (!proxyService.isProxy(target)) {
             return false;
         }
         Set<String> accessorNames = accessorNames(property);
         try {
-            return declaresAnyMethod(model.getClass(), accessorNames)
-                    && !declaresAnyMethod(ultimateClass(model), accessorNames);
+            List<Method> accessorsBehindProxy = findAccessors(ultimateClass(target), accessorNames);
+            return findAccessors(target.getClass(), accessorNames).stream()
+                    .anyMatch(accessor -> proxyService.isProxyMember(accessor, target)
+                            || accessorsBehindProxy.stream().noneMatch(behind -> haveSameSignature(accessor, behind)));
         } catch (IntrospectionException e) {
-            LOG.warn("Error introspecting proxied model {} for parameter authorization, rejecting [{}]",
-                    model.getClass(), property, e);
+            LOG.warn("Error introspecting proxy {} for parameter authorization, rejecting [{}]",
+                    target.getClass(), property, e);
             return true;
         }
     }
@@ -278,9 +280,18 @@ public class StrutsParameterAuthorizer implements ParameterAuthorizer {
                 .collect(Collectors.toSet());
     }
 
-    private boolean declaresAnyMethod(Class<?> type, Set<String> methodNames) throws IntrospectionException {
+    private List<Method> findAccessors(Class<?> type, Set<String> accessorNames) throws IntrospectionException {
         return Arrays.stream(ognlUtil.getBeanInfo(type).getMethodDescriptors())
-                .anyMatch(descriptor -> methodNames.contains(descriptor.getName()));
+                .map(MethodDescriptor::getMethod)
+                .filter(method -> accessorNames.contains(method.getName())
+                        && method.getParameterCount() == (method.getName().startsWith("set") ? 1 : 0)
+                        && !Modifier.isStatic(method.getModifiers()))
+                .toList();
+    }
+
+    private static boolean haveSameSignature(Method first, Method second) {
+        return first.getName().equals(second.getName())
+                && Arrays.equals(first.getParameterTypes(), second.getParameterTypes());
     }
 
     /**

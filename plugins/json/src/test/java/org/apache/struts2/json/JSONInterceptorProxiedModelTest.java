@@ -61,6 +61,10 @@ public class JSONInterceptorProxiedModelTest extends StrutsJUnit4TestCase<Object
 
         intercept(model, BODY);
 
+        assertProxySettingsUnchanged(model);
+    }
+
+    private static void assertProxySettingsUnchanged(Cart model) {
         var proxy = (Advised) model;
         assertThat(proxy.isExposeProxy()).isFalse();
         assertThat(proxy.isPreFiltered()).isFalse();

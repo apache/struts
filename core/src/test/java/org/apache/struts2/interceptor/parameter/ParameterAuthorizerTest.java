@@ -439,6 +439,11 @@ public class ParameterAuthorizerTest {
         assertThat(SPRING_PROXY_ONLY_NAMES)
                 .allSatisfy(name -> assertThat(authorizer.isAuthorized(name, action.getModel(), action))
                         .as(name).isFalse());
+    }
+
+    @Test
+    public void modelDriven_cglibProxiedModel_cglibOnlyProperty_rejected() {
+        var action = new SuppliedModelAction<>(cglibProxyOf(new Pojo()));
         assertThat(authorizer.isAuthorized("callbacks", action.getModel(), action)).isFalse();
     }
 
@@ -463,6 +468,53 @@ public class ParameterAuthorizerTest {
         var action = new SuppliedModelAction<Pojo>(model);
         assertThat(authorizer.isAuthorized("name", model, action)).isTrue();
         assertThat(authorizer.isAuthorized("hibernateLazyInitializer.session", model, action)).isFalse();
+    }
+
+    @Test
+    public void modelDriven_proxiedModelWithGetterOfTheSameName_proxyOnlySetter_rejected() {
+        var action = new SuppliedModelAction<>(cglibProxyOf(new PojoReadingExposeProxy()));
+        assertThat(authorizer.isAuthorized("exposeProxy", action.getModel(), action)).isFalse();
+    }
+
+    @Test
+    public void modelDriven_proxiedModelWithSetterOfAnotherSignature_proxyOnlySetter_rejected() {
+        var action = new SuppliedModelAction<>(cglibProxyOf(new PojoWithTwoArgumentPreFilteredSetter()));
+        assertThat(authorizer.isAuthorized("preFiltered", action.getModel(), action)).isFalse();
+    }
+
+    @Test
+    public void modelDriven_proxiedMapModel_proxyOnlyProperty_rejected() {
+        @SuppressWarnings("unchecked")
+        Map<String, Object> model = (Map<String, Object>) new ProxyFactory(new HashMap<String, Object>()).getProxy();
+        var action = new SuppliedModelAction<>(model);
+        assertThat(authorizer.isAuthorized("exposeProxy", model, action)).isFalse();
+        assertThat(authorizer.isAuthorized("anyKey", model, action)).isTrue();
+    }
+
+    @Test
+    public void modelDriven_jdkProxyWithoutTarget_proxyOnlyProperty_rejected() {
+        var factory = new ProxyFactory();
+        factory.addInterface(Named.class);
+        Named model = (Named) factory.getProxy();
+        var action = new SuppliedModelAction<>(model);
+        assertThat(authorizer.isAuthorized("exposeProxy", model, action)).isFalse();
+        assertThat(authorizer.isAuthorized("name", model, action)).isTrue();
+    }
+
+    @Test
+    public void transitionMode_proxiedModel_proxyOnlyProperty_rejected() {
+        authorizer.setRequireAnnotationsTransitionMode(Boolean.TRUE.toString());
+        var action = new SuppliedModelAction<>(cglibProxyOf(new Pojo()));
+        assertThat(authorizer.isAuthorized("exposeProxy", action.getModel(), action)).isFalse();
+        assertThat(authorizer.isAuthorized("name", action.getModel(), action)).isTrue();
+    }
+
+    @Test
+    public void transitionMode_proxiedAction_proxyOnlyProperty_rejected() {
+        authorizer.setRequireAnnotationsTransitionMode(Boolean.TRUE.toString());
+        var action = cglibProxyOf(new SecureAction());
+        assertThat(authorizer.isAuthorized("exposeProxy", action, action)).isFalse();
+        assertThat(authorizer.isAuthorized("role", action, action)).isTrue();
     }
 
     @Test
@@ -936,6 +988,14 @@ public class ParameterAuthorizerTest {
 
         @Override
         public T getModel() { return model; }
+    }
+
+    public static class PojoReadingExposeProxy extends Pojo {
+        public boolean isExposeProxy() { return false; }
+    }
+
+    public static class PojoWithTwoArgumentPreFilteredSetter extends Pojo {
+        public void setPreFiltered(int first, int second) { }
     }
 
     public interface Named {

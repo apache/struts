@@ -23,6 +23,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsConstants;
 
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -44,14 +45,14 @@ public enum CspNonceSource {
     @SuppressWarnings("removal")
     public static CspNonceSource resolve(String canonical, String legacy) {
         if (StringUtils.isNotBlank(canonical)) {
-            return valueOf(canonical.trim().toUpperCase());
+            return valueOf(canonical.trim().toUpperCase(Locale.ROOT));
         }
         if (StringUtils.isNotBlank(legacy)) {
             if (LEGACY_WARNED.compareAndSet(false, true)) {
                 LOG.warn("Constant '{}' is deprecated, use '{}' instead",
                         StrutsConstants.STRUTS_CSP_NONCE_SOURCE_LEGACY, StrutsConstants.STRUTS_CSP_NONCE_SOURCE);
             }
-            return valueOf(legacy.trim().toUpperCase());
+            return valueOf(legacy.trim().toUpperCase(Locale.ROOT));
         }
         return SESSION;
     }

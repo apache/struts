@@ -48,6 +48,7 @@ import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Stack;
 import java.util.concurrent.ConcurrentHashMap;
@@ -111,7 +112,7 @@ public class Component {
         String name = c.getName();
         int dot = name.lastIndexOf('.');
 
-        return name.substring(dot + 1).toLowerCase();
+        return name.substring(dot + 1).toLowerCase(Locale.ROOT);
     }
 
     @Inject(value = StrutsConstants.STRUTS_DEVMODE, required = false)

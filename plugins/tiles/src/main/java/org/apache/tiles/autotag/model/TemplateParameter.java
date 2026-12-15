@@ -20,6 +20,8 @@ package org.apache.tiles.autotag.model;
 
 import org.apache.tiles.autotag.core.runtime.ModelBody;
 
+import java.util.Locale;
+
 /**
  * It represents a parameter in a method in a parsed template class.
  */
@@ -169,7 +171,7 @@ public class TemplateParameter {
      * @return The getter and setter suffix.
      */
     public String getGetterSetterSuffix() {
-        return exportedName.substring(0, 1).toUpperCase() + exportedName.substring(1);
+        return exportedName.substring(0, 1).toUpperCase(Locale.ROOT) + exportedName.substring(1);
     }
 
     @Override

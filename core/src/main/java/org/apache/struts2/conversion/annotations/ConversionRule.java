@@ -20,6 +20,8 @@ package org.apache.struts2.conversion.annotations;
 
 import org.apache.struts2.conversion.impl.DefaultObjectTypeDeterminer;
 
+import java.util.Locale;
+
 /**
  * <code>ConversionRule</code>
  *
@@ -69,7 +71,7 @@ public enum ConversionRule {
 
     @Override
     public String toString() {
-        return super.toString().toUpperCase();
+        return super.toString().toUpperCase(Locale.ROOT);
     }
 }
 

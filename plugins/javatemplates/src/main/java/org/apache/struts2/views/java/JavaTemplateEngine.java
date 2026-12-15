@@ -33,6 +33,7 @@ import org.apache.struts2.components.template.TemplateRenderingContext;
 import org.apache.struts2.views.java.simple.SimpleTheme;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.StringTokenizer;
 
 /**
@@ -139,7 +140,7 @@ public class JavaTemplateEngine extends BaseTemplateEngine {
     public void setDefaultTemplateType(String defaultTemplateTheme) {
         // Make sure we don't set ourself as default for race condition
         if (defaultTemplateTheme != null && !defaultTemplateTheme.equalsIgnoreCase(getSuffix())) {
-            this.defaultTemplateType = defaultTemplateTheme.toLowerCase();
+            this.defaultTemplateType = defaultTemplateTheme.toLowerCase(Locale.ROOT);
         } else {
             LOG.error("Invalid struts.javatemplates.defaultTemplateType value. Cannot be [{}]!", getSuffix());
         }

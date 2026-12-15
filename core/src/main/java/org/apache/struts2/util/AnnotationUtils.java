@@ -28,6 +28,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -121,13 +122,13 @@ public class AnnotationUtils {
         Matcher matcher = SETTER_PATTERN.matcher(method.getName());
         if (matcher.matches() && method.getParameterTypes().length == 1) {
             String raw = matcher.group(1);
-            return raw.substring(0, 1).toLowerCase() + raw.substring(1);
+            return raw.substring(0, 1).toLowerCase(Locale.ROOT) + raw.substring(1);
         }
 
         matcher = GETTER_PATTERN.matcher(method.getName());
         if (matcher.matches() && method.getParameterTypes().length == 0) {
             String raw = matcher.group(2);
-            return raw.substring(0, 1).toLowerCase() + raw.substring(1);
+            return raw.substring(0, 1).toLowerCase(Locale.ROOT) + raw.substring(1);
         }
 
         return null;

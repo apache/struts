@@ -32,6 +32,7 @@ import org.apache.struts2.dispatcher.mapper.DefaultActionMapper;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.HashMap;
+import java.util.Locale;
 
 /**
  * <!-- START SNIPPET: description -->
@@ -446,7 +447,7 @@ public class RestActionMapper extends DefaultActionMapper {
 
     protected boolean isExpectContinue(HttpServletRequest request) {
     	String expect = request.getHeader("Expect");
-    	return (expect != null && expect.toLowerCase().contains("100-continue"));
+    	return (expect != null && expect.toLowerCase(Locale.ROOT).contains("100-continue"));
     }
 
 }

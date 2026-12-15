@@ -36,6 +36,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -396,9 +397,9 @@ public class ScopeInterceptor extends AbstractInterceptor implements PreResultLi
      * @param type Either "start" or "end"
      */
     public void setType(String type) {
-        type = type.toLowerCase();
-        if ("start".equals(type) || "end".equals(type)) {
-            this.type = type;
+        String normalizedType = type.toLowerCase(Locale.ROOT);
+        if ("start".equals(normalizedType) || "end".equals(normalizedType)) {
+            this.type = normalizedType;
         } else {
             throw new IllegalArgumentException("Only start or end are allowed arguments for type");
         }

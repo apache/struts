@@ -32,7 +32,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.IOException;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -64,7 +63,7 @@ public final class ProxyPropertyModule {
         @Override
         public BeanDeserializerBuilder updateBuilder(DeserializationConfig config, BeanDescription beanDesc,
                                                      BeanDeserializerBuilder builder) {
-            if (!isProxyClass(beanDesc.getBeanClass())) {
+            if (!ProxyUtil.isProxyClass(beanDesc.getBeanClass())) {
                 return builder;
             }
             List<SettableBeanProperty> properties = new ArrayList<>();
@@ -75,10 +74,6 @@ public final class ProxyPropertyModule {
                 builder.addOrReplaceProperty(new ProxyCheckedProperty(property), true);
             }
             return builder;
-        }
-
-        private static boolean isProxyClass(Class<?> type) {
-            return Proxy.isProxyClass(type) || type.getName().contains("$$");
         }
     }
 

@@ -159,6 +159,17 @@ public class ProxyUtil {
     }
 
     /**
+     * Check whether the given class can be the class of a proxy: a JDK dynamic proxy class or a CGLIB-generated
+     * class. This is a cheap test on the class alone; {@link #isProxy(Object)} decides for an object.
+     *
+     * @param clazz the class to check
+     * @since 6.14.0
+     */
+    public static boolean isProxyClass(Class<?> clazz) {
+        return clazz != null && (Proxy.isProxyClass(clazz) || isCglibProxyClass(clazz));
+    }
+
+    /**
      * Check whether the given method or field belongs to the proxy wrapped around the given object and not to the
      * class behind the proxy: it is a {@link #isProxyMember proxy member}, or the class behind the proxy has no
      * public method of the same name and parameter types, or does not hold the field.

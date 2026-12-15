@@ -23,6 +23,7 @@ import com.fasterxml.jackson.dataformat.xml.XmlMapper;
 import com.opensymphony.xwork2.ActionInvocation;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.apache.struts2.rest.handler.jackson.ProxyPropertyModule;
 import org.apache.struts2.rest.handler.jackson.StrutsBoundedBigDecimalDeserializer;
 
 import java.io.IOException;
@@ -41,6 +42,7 @@ public class JacksonXmlHandler extends AbstractContentTypeHandler {
 
     public JacksonXmlHandler() {
         mapper.registerModule(StrutsBoundedBigDecimalDeserializer.module());
+        mapper.registerModule(ProxyPropertyModule.module());
     }
 
     public void toObject(ActionInvocation invocation, Reader in, Object target) throws IOException {

@@ -19,6 +19,7 @@
 package org.apache.struts2.rest.handler;
 
 import com.opensymphony.xwork2.ActionInvocation;
+import com.opensymphony.xwork2.util.ProxyUtil;
 import org.apache.commons.beanutils.BeanUtils;
 import org.apache.juneau.parser.ParseException;
 import org.apache.juneau.serializer.SerializeException;
@@ -50,7 +51,7 @@ public class JuneauXmlHandler extends AbstractContentTypeHandler {
     public void toObject(ActionInvocation invocation, Reader in, Object target) throws IOException {
         LOG.debug("Converting input into an object of: {}", target.getClass().getName());
         try {
-            Object result = parser.parse(in, target.getClass());
+            Object result = parser.parse(in, ProxyUtil.ultimateTargetClass(target));
             BeanUtils.copyProperties(target, result);
         } catch (ParseException | IllegalAccessException | InvocationTargetException e) {
             throw new IOException(e);

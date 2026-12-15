@@ -436,9 +436,9 @@ public class ParameterAuthorizerTest {
     @Test
     public void modelDriven_cglibProxiedModel_proxyOnlyProperty_rejected() {
         var action = new SuppliedModelAction<>(cglibProxyOf(new Pojo()));
-        assertThat(SPRING_PROXY_ONLY_NAMES)
-                .allSatisfy(name -> assertThat(authorizer.isAuthorized(name, action.getModel(), action))
-                        .as(name).isFalse());
+        for (String name : SPRING_PROXY_ONLY_NAMES) {
+            assertThat(authorizer.isAuthorized(name, action.getModel(), action)).as(name).isFalse();
+        }
     }
 
     @Test
@@ -458,8 +458,9 @@ public class ParameterAuthorizerTest {
     public void modelDriven_jdkProxiedModel_proxyOnlyProperty_rejected() {
         Named model = (Named) new ProxyFactory(new NamedPojo()).getProxy();
         var action = new SuppliedModelAction<>(model);
-        assertThat(SPRING_PROXY_ONLY_NAMES)
-                .allSatisfy(name -> assertThat(authorizer.isAuthorized(name, model, action)).as(name).isFalse());
+        for (String name : SPRING_PROXY_ONLY_NAMES) {
+            assertThat(authorizer.isAuthorized(name, model, action)).as(name).isFalse();
+        }
     }
 
     @Test
@@ -537,9 +538,9 @@ public class ParameterAuthorizerTest {
     @Test
     public void modelDriven_plainModel_namesOfProxyProperties_stillAuthorized() {
         var action = new SuppliedModelAction<>(new Pojo());
-        assertThat(SPRING_PROXY_ONLY_NAMES)
-                .allSatisfy(name -> assertThat(authorizer.isAuthorized(name, action.getModel(), action))
-                        .as(name).isTrue());
+        for (String name : SPRING_PROXY_ONLY_NAMES) {
+            assertThat(authorizer.isAuthorized(name, action.getModel(), action)).as(name).isTrue();
+        }
     }
 
     // --- ModelDriven fallback and objects further down the value stack (WW-5820) ---
@@ -1005,7 +1006,9 @@ public class ParameterAuthorizerTest {
     }
 
     public static class PojoWithTwoArgumentPreFilteredSetter extends Pojo {
-        public void setPreFiltered(int first, int second) { }
+        public void setPreFiltered(int first, int second) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     public interface Holder<T> {

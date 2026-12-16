@@ -37,6 +37,7 @@ import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.ognl.OgnlGuard;
 import org.apache.struts2.ognl.StrutsOgnlGuard;
+import org.apache.struts2.ognl.ThreadAllowlist;
 
 import java.beans.BeanInfo;
 import java.beans.IntrospectionException;
@@ -77,6 +78,7 @@ public class OgnlUtil {
     private boolean enableEvalExpression;
 
     private Container container;
+    private ThreadAllowlist threadAllowlist;
 
     /**
      * Construct a new OgnlUtil instance for use with the framework
@@ -105,6 +107,15 @@ public class OgnlUtil {
         this.expressionCache =  requireNonNull(ognlExpressionCacheFactory).buildOgnlCache();
         this.beanInfoCache =  requireNonNull(ognlBeanInfoCacheFactory).buildOgnlCache();
         this.ognlGuard = requireNonNull(ognlGuard);
+    }
+
+    /**
+     * @param threadAllowlist the allowlist that stays unchanged while an expression is evaluated
+     * @since 6.14.0
+     */
+    @Inject
+    protected void setThreadAllowlist(ThreadAllowlist threadAllowlist) {
+        this.threadAllowlist = threadAllowlist;
     }
 
     @Inject
@@ -569,7 +580,8 @@ public class OgnlUtil {
     }
 
     public Object callMethod(final String name, final Map<String, Object> context, final Object root) throws OgnlException {
-        return ognlGet(name, context, root, null, context, this::checkSimpleMethod);
+        Object tree = toValidatedTree(name, context, this::checkSimpleMethod);
+        return Ognl.getValue(tree, context, root, null);
     }
 
     public Object getValue(final String name, final Map<String, Object> context, final Object root, final Class<?> resultType) throws OgnlException {
@@ -581,19 +593,31 @@ public class OgnlUtil {
     }
 
     private void ognlSet(String expr, Map<String, Object> context, Object root, Object value, Map<String, Object> checkContext, TreeValidator... treeValidators) throws OgnlException {
-        Object tree = toTree(expr);
-        for (TreeValidator validator : treeValidators) {
-            validator.validate(tree, checkContext);
+        Object tree = toValidatedTree(expr, checkContext, treeValidators);
+        threadAllowlist.beginEvaluation();
+        try {
+            Ognl.setValue(tree, context, root, value);
+        } finally {
+            threadAllowlist.endEvaluation();
         }
-        Ognl.setValue(tree, context, root, value);
     }
 
     private <T> T ognlGet(String expr, Map<String, Object> context, Object root, Class<T> resultType, Map<String, Object> checkContext, TreeValidator... treeValidators) throws OgnlException {
+        Object tree = toValidatedTree(expr, checkContext, treeValidators);
+        threadAllowlist.beginEvaluation();
+        try {
+            return (T) Ognl.getValue(tree, context, root, resultType);
+        } finally {
+            threadAllowlist.endEvaluation();
+        }
+    }
+
+    private Object toValidatedTree(String expr, Map<String, Object> checkContext, TreeValidator... treeValidators) throws OgnlException {
         Object tree = toTree(expr);
         for (TreeValidator validator : treeValidators) {
             validator.validate(tree, checkContext);
         }
-        return (T) Ognl.getValue(tree, context, root, resultType);
+        return tree;
     }
 
     private Object toTree(String expr) throws OgnlException {

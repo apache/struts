@@ -18,6 +18,9 @@
  */
 package org.apache.struts2.ognl;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 import java.util.HashSet;
 import java.util.Set;
 
@@ -32,13 +35,49 @@ import static java.util.Collections.unmodifiableSet;
  */
 public class ThreadAllowlist {
 
+    private static final Logger LOG = LogManager.getLogger(ThreadAllowlist.class);
+
     private final ThreadLocal<Set<Class<?>>> allowlist = new ThreadLocal<>();
+    private final ThreadLocal<Integer> evaluationDepth = new ThreadLocal<>();
 
     public void allowClass(Class<?> clazz) {
+        if (isEvaluating()) {
+            LOG.warn("Class [{}] not added to the allowlist while an expression is being evaluated", clazz);
+            return;
+        }
         if (allowlist.get() == null) {
             allowlist.set(new HashSet<>());
         }
         allowlist.get().add(clazz);
+    }
+
+    /**
+     * Marks the start of an expression evaluation by the framework on the current thread. Until the matching
+     * {@link #endEvaluation()}, {@link #allowClass(Class)} leaves the allowlist unchanged. Evaluations may nest.
+     *
+     * @since 6.14.0
+     */
+    public void beginEvaluation() {
+        Integer depth = evaluationDepth.get();
+        evaluationDepth.set(depth == null ? 1 : depth + 1);
+    }
+
+    /**
+     * Marks the end of an expression evaluation started with {@link #beginEvaluation()}.
+     *
+     * @since 6.14.0
+     */
+    public void endEvaluation() {
+        Integer depth = evaluationDepth.get();
+        if (depth == null || depth <= 1) {
+            evaluationDepth.remove();
+        } else {
+            evaluationDepth.set(depth - 1);
+        }
+    }
+
+    private boolean isEvaluating() {
+        return evaluationDepth.get() != null;
     }
 
     public void clearAllowlist() {

@@ -22,6 +22,7 @@ import com.opensymphony.xwork2.ActionContext;
 import com.opensymphony.xwork2.config.ConfigurationException;
 import com.opensymphony.xwork2.util.ValueStack;
 import org.apache.struts2.StrutsConstants;
+import org.apache.struts2.StrutsException;
 import org.apache.struts2.StrutsInternalTestCase;
 import org.apache.struts2.components.template.Template;
 import org.apache.struts2.components.template.TemplateEngine;
@@ -34,9 +35,11 @@ import org.springframework.mock.web.MockHttpSession;
 
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static com.opensymphony.xwork2.security.DefaultNotExcludedAcceptedPatternsCheckerTest.NO_EXCLUSION_ACCEPT_ALL_PATTERNS_CHECKER;
+import static org.junit.Assert.assertThrows;
 
 public class UIBeanTest extends StrutsInternalTestCase {
 
@@ -488,6 +491,90 @@ public class UIBeanTest extends StrutsInternalTestCase {
         bean.setName("${someVar}");
 
         assertNull(bean.name);
+    }
+
+    public void testExpressionReadsButDoesNotChangeTheListOfATag() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        ActionContext.getContext().withServletRequest(req);
+        Select select = new Select(stack, req, new MockHttpServletResponse());
+        container.inject(select);
+        select.setList("{'one','two'}");
+        select.evaluateParams();
+        stack.push(select);
+        try {
+            assertEquals("one", stack.findValue("attributes.list[0]"));
+
+            assertThrows(StrutsException.class, () -> stack.setValue("attributes.list[0]", "x", true));
+
+            assertEquals("one", ((List<?>) select.getAttributes().get("list")).get(0));
+        } finally {
+            stack.pop();
+        }
+    }
+
+    public void testExpressionReadsButDoesNotChangeTheDoubleListOfATag() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        ActionContext.getContext().withServletRequest(req);
+        container.inject(new Form(stack, req, new MockHttpServletResponse()));
+        OptionTransferSelect select = new OptionTransferSelect(stack, req, new MockHttpServletResponse());
+        container.inject(select);
+        select.setList("{'one','two'}");
+        select.setDoubleList("{'three','four'}");
+        select.evaluateParams();
+        stack.push(select);
+        try {
+            assertEquals("three", stack.findValue("attributes.doubleList[0]"));
+
+            assertThrows(StrutsException.class, () -> stack.setValue("attributes.doubleList[0]", "x", true));
+
+            assertEquals("three", ((List<?>) select.getAttributes().get("doubleList")).get(0));
+        } finally {
+            stack.pop();
+        }
+    }
+
+    public void testExpressionReadsButDoesNotChangeTheListOfAComboBox() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        ActionContext.getContext().withServletRequest(req);
+        ComboBox comboBox = new ComboBox(stack, req, new MockHttpServletResponse());
+        container.inject(comboBox);
+        comboBox.setList("{'one','two'}");
+        comboBox.evaluateParams();
+        stack.push(comboBox);
+        try {
+            assertEquals("one", stack.findValue("attributes.list[0]"));
+
+            assertThrows(StrutsException.class, () -> stack.setValue("attributes.list[0]", "x", true));
+
+            assertEquals("one", ((List<?>) comboBox.getAttributes().get("list")).get(0));
+        } finally {
+            stack.pop();
+        }
+    }
+
+    public void testExpressionReadsButDoesNotChangeTheDoubleListMapOfATag() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        ActionContext.getContext().withServletRequest(req);
+        container.inject(new Form(stack, req, new MockHttpServletResponse()));
+        OptionTransferSelect select = new OptionTransferSelect(stack, req, new MockHttpServletResponse());
+        container.inject(select);
+        select.setList("{'one','two'}");
+        select.setDoubleList("#{'key':'three'}");
+        select.evaluateParams();
+        stack.push(select);
+        try {
+            assertEquals("three", stack.findValue("attributes.doubleList['key']"));
+
+            assertThrows(StrutsException.class, () -> stack.setValue("attributes.doubleList['key']", "x", true));
+
+            assertEquals("three", ((Map<?, ?>) select.getAttributes().get("doubleList")).get("key"));
+        } finally {
+            stack.pop();
+        }
     }
 
 }

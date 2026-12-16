@@ -946,6 +946,21 @@ public abstract class UIBean extends Component {
         }
     }
 
+    /**
+     * @param value a value about to be stored as a tag attribute
+     * @return an unmodifiable view of a {@link List} or {@link Map}, any other value unchanged
+     * @since 6.14.0
+     */
+    protected static Object readOnlyView(Object value) {
+        if (value instanceof List) {
+            return Collections.unmodifiableList((List<?>) value);
+        }
+        if (value instanceof Map) {
+            return Collections.unmodifiableMap((Map<?, ?>) value);
+        }
+        return value;
+    }
+
     protected String escape(String name) {
         // escape any possible values that can make the ID painful to work with in JavaScript
         if (name != null) {

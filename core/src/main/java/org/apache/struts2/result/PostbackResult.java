@@ -27,7 +27,9 @@ import org.apache.commons.text.StringEscapeUtils;
 import org.apache.struts2.dispatcher.mapper.ActionExtensionResolver;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
+import org.apache.struts2.interceptor.csp.CspNonceReader;
 import org.apache.struts2.url.ContextPathProvider;
+import org.apache.struts2.util.ValueStack;
 
 import java.io.PrintWriter;
 import java.io.Serial;
@@ -81,6 +83,8 @@ public class PostbackResult extends StrutsResultSupport {
     @Serial
     private static final long serialVersionUID = -2283504349296877429L;
 
+    private static final String PROLOGUE_SCRIPT = "setTimeout(function(){document.forms[0].submit();},0);";
+
     private String actionName;
     private String namespace;
     private String method;
@@ -90,6 +94,7 @@ public class PostbackResult extends StrutsResultSupport {
     protected ActionMapper actionMapper;
     private transient ContextPathProvider contextPathProvider;
     private transient ActionExtensionResolver actionExtensionResolver;
+    private transient CspNonceReader cspNonceReader;
 
     @Override
     protected void doExecute(String finalLocation, ActionInvocation invocation) throws Exception {
@@ -111,7 +116,7 @@ public class PostbackResult extends StrutsResultSupport {
         PrintWriter pw = new PrintWriter(response.getOutputStream());
         pw.write("<!DOCTYPE html><html><body><form action=\"" + StringEscapeUtils.escapeHtml4(finalLocation) + "\" method=\"POST\">");
         writeFormElements(request, pw);
-        writePrologueScript(pw);
+        writePrologueScript(pw, readCspNonce(ctx.getValueStack()));
         pw.write("</html>");
         pw.flush();
     }
@@ -192,6 +197,15 @@ public class PostbackResult extends StrutsResultSupport {
     }
 
     /**
+     * @param cspNonceReader reads the active CSP nonce for the postback auto-submit script
+     * @since 7.6.0
+     */
+    @Inject
+    public void setCspNonceReader(CspNonceReader cspNonceReader) {
+        this.cspNonceReader = cspNonceReader;
+    }
+
+    /**
      * Sets the name of the destination action.
      *
      * @param actionName the action name
@@ -251,6 +265,11 @@ public class PostbackResult extends StrutsResultSupport {
         }
     }
 
+    private String readCspNonce(ValueStack stack) {
+        CspNonceReader.NonceValue nonceValue = cspNonceReader.readNonceValue(stack);
+        return nonceValue != null && nonceValue.isNonceValueSet() ? nonceValue.getNonceValue() : null;
+    }
+
     /**
      * Outputs the script after the form has been emitted. The default script
      * is to submit the form using a JavaScript time out that immediately expires.
@@ -259,7 +278,26 @@ public class PostbackResult extends StrutsResultSupport {
      */
     protected void writePrologueScript(PrintWriter pw) {
         pw.write("<script>");
-        pw.write("setTimeout(function(){document.forms[0].submit();},0);");
+        pw.write(PROLOGUE_SCRIPT);
+        pw.write("</script>");
+    }
+
+    /**
+     * Outputs the script after the form has been emitted, adding a CSP {@code nonce} attribute
+     * when a non-blank nonce is active. Delegates to {@link #writePrologueScript(PrintWriter)}
+     * when no nonce is present so existing single-argument overrides continue to run unchanged.
+     *
+     * @param pw    the print writer
+     * @param nonce the active CSP nonce, or {@code null} if none is set
+     * @since 7.6.0
+     */
+    protected void writePrologueScript(PrintWriter pw, String nonce) {
+        if (nonce == null || nonce.isBlank()) {
+            writePrologueScript(pw);
+            return;
+        }
+        pw.write("<script nonce=\"" + StringEscapeUtils.escapeHtml4(nonce) + "\">");
+        pw.write(PROLOGUE_SCRIPT);
         pw.write("</script>");
     }
 

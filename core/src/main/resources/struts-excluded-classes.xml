@@ -30,6 +30,8 @@
               value="
                 com.opensymphony.xwork2.ActionContext,
                 org.apache.struts2.ActionContext,
+                freemarker.ext.beans.BeanModel,
+                freemarker.ext.beans.BeansWrapper,
                 java.lang.Class,
                 java.lang.ClassLoader,
                 java.lang.InheritableThreadLocal,
@@ -49,6 +51,8 @@
 
     <constant name="struts.devMode.excludedClasses"
               value="
+                freemarker.ext.beans.BeanModel,
+                freemarker.ext.beans.BeansWrapper,
                 java.lang.Class,
                 java.lang.ClassLoader,
                 java.lang.InheritableThreadLocal,
@@ -98,10 +102,11 @@
                 javassist,
                 javax,
                 ognl,
-                org.apache.catalina.core,
+                org.apache.catalina,
                 org.apache.commons.beanutils,
                 org.apache.commons.collections,
                 org.apache.jasper,
+                org.apache.struts2.components.template,
                 org.apache.struts2.ognl,
                 org.apache.tomcat,
                 org.apache.velocity,
@@ -139,10 +144,11 @@
                 javassist,
                 javax,
                 ognl,
-                org.apache.catalina.core,
+                org.apache.catalina,
                 org.apache.commons.beanutils,
                 org.apache.commons.collections,
                 org.apache.jasper,
+                org.apache.struts2.components.template,
                 org.apache.struts2.ognl,
                 org.apache.tomcat,
                 org.apache.velocity,

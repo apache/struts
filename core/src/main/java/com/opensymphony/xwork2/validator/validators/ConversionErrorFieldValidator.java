@@ -74,8 +74,11 @@ public class ConversionErrorFieldValidator extends RepopulateConversionErrorFiel
         Map<String, ConversionData> conversionErrors = context.getConversionErrors();
         
         if (conversionErrors.containsKey(fullFieldName)) {
-            if (StringUtils.isBlank(defaultMessage)) {
-                defaultMessage = XWorkConverter.getConversionErrorMessage(fullFieldName, conversionErrors.get(fullFieldName).getToClass(), context.getValueStack());
+            if (StringUtils.isBlank(defaultMessage) && getMessageKey() == null) {
+                Class<?> toClass = conversionErrors.get(fullFieldName).getToClass();
+                String conversionMessage = XWorkConverter.getConversionErrorMessage(fullFieldName, toClass, context.getValueStack());
+                getValidatorContext().addFieldError(fieldName, conversionMessage);
+                return;
             }
             
             addFieldError(fieldName, object);

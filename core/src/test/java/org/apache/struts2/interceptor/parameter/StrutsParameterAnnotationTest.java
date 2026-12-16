@@ -26,10 +26,6 @@ import org.apache.struts2.ModelDriven;
 import org.apache.struts2.StubValueStack;
 import org.apache.struts2.dispatcher.HttpParameters;
 import org.apache.struts2.dispatcher.Parameter;
-import org.apache.struts2.ognl.DefaultOgnlBeanInfoCacheFactory;
-import org.apache.struts2.ognl.DefaultOgnlExpressionCacheFactory;
-import org.apache.struts2.ognl.OgnlUtil;
-import org.apache.struts2.ognl.StrutsOgnlGuard;
 import org.apache.struts2.ognl.StrutsProxyCacheFactory;
 import org.apache.struts2.ognl.ThreadAllowlist;
 import org.apache.struts2.util.StrutsProxyService;
@@ -48,7 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static org.apache.struts2.ognl.OgnlCacheFactory.CacheType.LRU;
+import static org.apache.struts2.ognl.OgnlUtilTest.createOgnlUtil;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -69,10 +65,7 @@ public class StrutsParameterAnnotationTest {
         threadAllowlist = new ThreadAllowlist();
         parametersInterceptor.setThreadAllowlist(threadAllowlist);
 
-        var ognlUtil = new OgnlUtil(
-                new DefaultOgnlExpressionCacheFactory<>(String.valueOf(1000), LRU.toString()),
-                new DefaultOgnlBeanInfoCacheFactory<>(String.valueOf(1000), LRU.toString()),
-                new StrutsOgnlGuard());
+        var ognlUtil = createOgnlUtil();
         parametersInterceptor.setOgnlUtil(ognlUtil);
 
         var proxyService = new StrutsProxyService(new StrutsProxyCacheFactory<>("1000", "basic"));

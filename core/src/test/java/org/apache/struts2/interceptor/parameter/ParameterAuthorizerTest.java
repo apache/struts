@@ -21,10 +21,7 @@ package org.apache.struts2.interceptor.parameter;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.ModelDriven;
 import org.apache.struts2.StubValueStack;
-import org.apache.struts2.ognl.DefaultOgnlBeanInfoCacheFactory;
-import org.apache.struts2.ognl.DefaultOgnlExpressionCacheFactory;
 import org.apache.struts2.ognl.OgnlUtil;
-import org.apache.struts2.ognl.StrutsOgnlGuard;
 import org.apache.struts2.ognl.StrutsProxyCacheFactory;
 import org.apache.struts2.text.DefaultTextProvider;
 import org.apache.struts2.util.StrutsProxyService;
@@ -39,7 +36,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.apache.struts2.ognl.OgnlCacheFactory.CacheType.LRU;
+import static org.apache.struts2.ognl.OgnlUtilTest.createOgnlUtil;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -58,10 +55,7 @@ public class ParameterAuthorizerTest {
         authorizer = new StrutsParameterAuthorizer();
         authorizer.setRequireAnnotations(Boolean.TRUE.toString());
 
-        ognlUtil = new OgnlUtil(
-                new DefaultOgnlExpressionCacheFactory<>(String.valueOf(1000), LRU.toString()),
-                new DefaultOgnlBeanInfoCacheFactory<>(String.valueOf(1000), LRU.toString()),
-                new StrutsOgnlGuard());
+        ognlUtil = createOgnlUtil();
         authorizer.setOgnlUtil(ognlUtil);
 
         var proxyService = new StrutsProxyService(new StrutsProxyCacheFactory<>("1000", "basic"));

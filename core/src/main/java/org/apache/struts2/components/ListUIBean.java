@@ -89,7 +89,7 @@ public abstract class ListUIBean extends UIBean {
         }
 
         if (value == null || value instanceof Iterable) {
-            addParameter("list", value);
+            addParameter("list", readOnlyView(value));
         } else if (MakeIterator.isIterable(value)) {
             addParameter("list", MakeIterator.convert(value));
         } else {

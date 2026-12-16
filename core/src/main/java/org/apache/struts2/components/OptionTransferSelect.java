@@ -142,7 +142,7 @@ public class OptionTransferSelect extends DoubleListUIBean {
         // override DoubleListUIBean's
         if (doubleList != null) {
             doubleValue = findValue(doubleList);
-            addParameter("doubleList", doubleValue);
+            addParameter("doubleList", readOnlyView(doubleValue));
         }
         if (StringUtils.isBlank(size)) {
             addParameter("size", "15");

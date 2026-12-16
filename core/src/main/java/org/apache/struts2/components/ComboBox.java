@@ -128,7 +128,7 @@ public class ComboBox extends TextField {
         if (value != null) {
             if (value instanceof Collection) {
                 Collection tmp = (Collection) value;
-                addParameter("list", tmp);
+                addParameter("list", readOnlyView(tmp));
                 if (listKey != null) {
                     addParameter("listKey", listKey);
                 }

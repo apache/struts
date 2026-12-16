@@ -18,11 +18,15 @@
  */
 package org.apache.struts2.ognl;
 
+import freemarker.ext.beans.BeanModel;
+import freemarker.ext.beans.BeansWrapper;
+import freemarker.ext.jakarta.servlet.HttpRequestHashModel;
 import ognl.Ognl;
 import ognl.OgnlContext;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.XWorkTestCase;
+import org.apache.struts2.components.template.Template;
 import org.apache.struts2.config.DefaultPropertiesProvider;
 import org.apache.struts2.config.StrutsXmlConfigurationProvider;
 import org.apache.struts2.config.providers.StrutsDefaultConfigurationProvider;
@@ -40,6 +44,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -119,6 +124,61 @@ public class StrutsExcludedClassesTest extends XWorkTestCase {
         assertThat(accessible(Method.class, "invoke", Object.class, Object[].class)).isFalse();
         assertThat(accessible(MethodHandle.class, "invokeWithArguments", Object[].class)).isFalse();
         assertThat(accessible(String.class, "length")).isTrue();
+    }
+
+    public void testFreemarkerBeansWrapperClassesAreExcluded() throws Exception {
+        loadShippedExclusions(Map.of());
+
+        assertThat(accessible(BeanModel.class, "get", String.class)).isFalse();
+        assertThat(accessible(BeansWrapper.class, "wrap", Object.class)).isFalse();
+    }
+
+    public void testDevModeListExcludesFreemarkerBeansWrapperClasses() throws Exception {
+        loadShippedExclusions(Map.of(
+                StrutsConstants.STRUTS_DEVMODE, "true",
+                StrutsConstants.STRUTS_EXCLUDED_CLASSES, "java.lang.Object"));
+
+        assertThat(accessible(BeanModel.class, "get", String.class)).isFalse();
+        assertThat(accessible(BeansWrapper.class, "wrap", Object.class)).isFalse();
+    }
+
+    public void testFreemarkerJakartaAndTemplatePackagesAreExcluded() throws Exception {
+        loadShippedExclusions(Map.of());
+
+        assertThat(accessible(HttpRequestHashModel.class, "get", String.class)).isFalse();
+        assertThat(accessible(Template.class, "getName")).isFalse();
+    }
+
+    public void testDevModeListExcludesFreemarkerJakartaAndTemplatePackages() throws Exception {
+        loadShippedExclusions(Map.of(
+                StrutsConstants.STRUTS_DEVMODE, "true",
+                StrutsConstants.STRUTS_EXCLUDED_PACKAGE_NAMES, "antlr.build"));
+
+        assertThat(accessible(HttpRequestHashModel.class, "get", String.class)).isFalse();
+        assertThat(accessible(Template.class, "getName")).isFalse();
+    }
+
+    /**
+     * No Catalina class is on core's test classpath, so the package is pinned in the resolved configuration.
+     */
+    public void testCatalinaPackageIsExcludedWithItsSubPackages() {
+        loadShippedExclusions(Map.of());
+
+        assertCatalinaExcluded(container.getInstance(SecurityMemberAccessConfig.class).getExcludedPackageNames());
+    }
+
+    public void testDevModeListExcludesCatalinaPackageWithItsSubPackages() {
+        loadShippedExclusions(Map.of(
+                StrutsConstants.STRUTS_DEVMODE, "true",
+                StrutsConstants.STRUTS_EXCLUDED_PACKAGE_NAMES, "antlr.build"));
+
+        assertCatalinaExcluded(container.getInstance(SecurityMemberAccessConfig.class).getExcludedPackageNames());
+    }
+
+    private void assertCatalinaExcluded(Set<String> excludedPackageNames) {
+        assertThat(excludedPackageNames).contains("org.apache.catalina");
+        assertThat(SecurityMemberAccess.isPackageBelongsToPackages("org.apache.catalina.core", excludedPackageNames)).isTrue();
+        assertThat(SecurityMemberAccess.isPackageBelongsToPackages("org.apache.catalina.startup", excludedPackageNames)).isTrue();
     }
 
     public void testExpressionConstructedInOgnlIsRejected() throws Exception {

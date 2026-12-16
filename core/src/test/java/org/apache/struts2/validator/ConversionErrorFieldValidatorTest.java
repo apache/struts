@@ -86,4 +86,53 @@ public class ConversionErrorFieldValidatorTest extends XWorkTestCase {
         assertEquals(defaultFooMessage, fieldErrors.get("foo").get(0));
     }
 
+    public void testConversionMessageIsAddedAsBuilt() throws ValidationException {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        FixedConversionTextContext validatorContext = new FixedConversionTextContext(validationAware, container.getInstance(TextProviderFactory.class));
+        stack.push(validatorContext);
+        validator.setValidatorContext(validatorContext);
+
+        validator.validate(validationAware);
+
+        assertEquals("Not a number: ${fieldName}", validationAware.getFieldErrors().get("foo").get(0));
+    }
+
+    public void testProvidedMessageResolvesValidatorProperties() throws ValidationException {
+        validator.setDefaultMessage("Bad value for ${fieldName}");
+
+        validator.validate(validationAware);
+
+        assertEquals("Bad value for foo", validationAware.getFieldErrors().get("foo").get(0));
+    }
+
+    public void testKeyedConversionMessageUsesTheKey() throws ValidationException {
+        validator.setMessageKey("conversion.absent");
+
+        validator.validate(validationAware);
+
+        assertEquals("conversion.absent", validationAware.getFieldErrors().get("foo").get(0));
+    }
+
+    public void testDefaultMessageFieldIsLeftUnset() throws ValidationException {
+        validator.validate(validationAware);
+
+        assertEquals(defaultFooMessage, validationAware.getFieldErrors().get("foo").get(0));
+        assertTrue(validator.getDefaultMessage().isBlank());
+    }
+
+    public static class FixedConversionTextContext extends DelegatingValidatorContext {
+
+        public FixedConversionTextContext(Object object, TextProviderFactory textProviderFactory) {
+            super(object, textProviderFactory);
+        }
+
+        @Override
+        public String getText(String aTextName) {
+            if ("invalid.fieldvalue.foo".equals(aTextName)) {
+                return "Not a number: $'{'fieldName'}'";
+            }
+            return super.getText(aTextName);
+        }
+    }
+
 }

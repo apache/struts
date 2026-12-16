@@ -73,6 +73,7 @@ public class OgnlUtil {
     private boolean enableEvalExpression;
 
     private Container container;
+    private ThreadAllowlist threadAllowlist;
 
     /**
      * Construct a new OgnlUtil instance for use with the framework, with optional cache factories for OGNL Expression
@@ -124,6 +125,11 @@ public class OgnlUtil {
     @Inject
     protected void setContainer(Container container) {
         this.container = container;
+    }
+
+    @Inject
+    protected void setThreadAllowlist(ThreadAllowlist threadAllowlist) {
+        this.threadAllowlist = threadAllowlist;
     }
 
     /**
@@ -434,7 +440,9 @@ public class OgnlUtil {
     }
 
     public Object callMethod(final String name, final Map<String, Object> context, final Object root) throws OgnlException {
-        return ognlGet(name, context, root, null, context, this::checkSimpleMethod);
+        Object tree = toValidatedTree(name, context, this::checkSimpleMethod);
+        OgnlContext ognlContext = (OgnlContext) context;
+        return withRootUnmarked(ognlContext, root, () -> Ognl.getValue(tree, ognlContext, root, null));
     }
 
     public Object getValue(final String name, final Map<String, Object> context, final Object root, final Class<?> resultType) throws OgnlException {
@@ -446,22 +454,24 @@ public class OgnlUtil {
     }
 
     private void ognlSet(String expr, Map<String, Object> context, Object root, Object value, Map<String, Object> checkContext, TreeValidator... treeValidators) throws OgnlException {
-        Object tree = toTree(expr);
-        for (TreeValidator validator : treeValidators) {
-            validator.validate(tree, checkContext);
-        }
+        Object tree = toValidatedTree(expr, checkContext, treeValidators);
         OgnlContext ognlContext = (OgnlContext) context;
         withRoot(ognlContext, root, () -> Ognl.setValue(tree, ognlContext, root, value));
     }
 
     @SuppressWarnings("unchecked")
     private <T> T ognlGet(String expr, Map<String, Object> context, Object root, Class<T> resultType, Map<String, Object> checkContext, TreeValidator... treeValidators) throws OgnlException {
+        Object tree = toValidatedTree(expr, checkContext, treeValidators);
+        OgnlContext ognlContext = (OgnlContext) context;
+        return withRoot(ognlContext, root, () -> (T) Ognl.getValue(tree, ognlContext, root, resultType));
+    }
+
+    private Object toValidatedTree(String expr, Map<String, Object> checkContext, TreeValidator... treeValidators) throws OgnlException {
         Object tree = toTree(expr);
         for (TreeValidator validator : treeValidators) {
             validator.validate(tree, checkContext);
         }
-        OgnlContext ognlContext = (OgnlContext) context;
-        return withRoot(ognlContext, root, () -> (T) Ognl.getValue(tree, ognlContext, root, resultType));
+        return tree;
     }
 
     private Object toTree(String expr) throws OgnlException {
@@ -795,7 +805,7 @@ public class OgnlUtil {
 
     /**
      * Executes the given action with the specified root set on the OGNL context,
-     * restoring the original root afterwards.
+     * restoring the original root afterwards. The {@link ThreadAllowlist} stays unchanged while the action runs.
      *
      * @param context the OGNL context
      * @param root    the root object to set during execution
@@ -803,18 +813,15 @@ public class OgnlUtil {
      * @throws OgnlException if the action throws an OgnlException
      */
     private void withRoot(OgnlContext context, Object root, OgnlAction action) throws OgnlException {
-        Object oldRoot = Ognl.getRoot(context);
-        try {
-            Ognl.setRoot(context, root);
+        withRoot(context, root, () -> {
             action.run();
-        } finally {
-            Ognl.setRoot(context, oldRoot);
-        }
+            return null;
+        });
     }
 
     /**
      * Executes the given supplier with the specified root set on the OGNL context,
-     * restoring the original root afterwards.
+     * restoring the original root afterwards. The {@link ThreadAllowlist} stays unchanged while the supplier runs.
      *
      * @param context  the OGNL context
      * @param root     the root object to set during execution
@@ -824,6 +831,19 @@ public class OgnlUtil {
      * @throws OgnlException if the supplier throws an OgnlException
      */
     private <T> T withRoot(OgnlContext context, Object root, OgnlSupplier<T> supplier) throws OgnlException {
+        threadAllowlist.beginEvaluation();
+        try {
+            return withRootUnmarked(context, root, supplier);
+        } finally {
+            threadAllowlist.endEvaluation();
+        }
+    }
+
+    /**
+     * Executes the given supplier with the specified root set on the OGNL context, restoring the original root
+     * afterwards, without marking an evaluation on the {@link ThreadAllowlist}.
+     */
+    private <T> T withRootUnmarked(OgnlContext context, Object root, OgnlSupplier<T> supplier) throws OgnlException {
         Object oldRoot = Ognl.getRoot(context);
         try {
             Ognl.setRoot(context, root);

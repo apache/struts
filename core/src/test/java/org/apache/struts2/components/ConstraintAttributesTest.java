@@ -490,6 +490,20 @@ public class ConstraintAttributesTest extends AbstractUITagTest {
         assertNull(propertyTypeHandedToTheProvider());
     }
 
+    public void testExpressionReadsButDoesNotChangeDerivedConstraints() throws Exception {
+        initDispatcherWith("true");
+        TextFieldTag field = startField(null);
+        UIBean component = (UIBean) field.getComponent();
+        finishField(field);
+        stack.push(component);
+
+        assertEquals("3", stack.findValue("attributes.constraints['minlength']"));
+
+        stack.setValue("attributes.constraints['minlength']", "99");
+
+        assertEquals("3", ((Map<?, ?>) component.getAttributes().get("constraints")).get("minlength"));
+    }
+
     private Class<?> propertyTypeHandedToTheProvider() throws Exception {
         List<Class<?>> received = new ArrayList<>();
         TextFieldTag field = startField(null);

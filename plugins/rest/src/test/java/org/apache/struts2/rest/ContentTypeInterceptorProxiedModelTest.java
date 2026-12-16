@@ -26,7 +26,6 @@ import org.apache.struts2.dispatcher.mapper.ActionMapping;
 import org.apache.struts2.interceptor.parameter.StrutsParameterAuthorizer;
 import org.apache.struts2.ognl.DefaultOgnlBeanInfoCacheFactory;
 import org.apache.struts2.ognl.DefaultOgnlExpressionCacheFactory;
-import org.apache.struts2.ognl.OgnlUtil;
 import org.apache.struts2.ognl.StrutsOgnlGuard;
 import org.apache.struts2.ognl.StrutsProxyCacheFactory;
 import org.apache.struts2.rest.handler.ContentTypeHandler;
@@ -126,7 +125,7 @@ public class ContentTypeInterceptorProxiedModelTest {
     private static void intercept(ContentTypeHandler handler, Cart model, String body, String contentType)
             throws Exception {
         var action = new CartAction(model);
-        var ognlUtil = new OgnlUtil(
+        var ognlUtil = new StandaloneOgnlUtil(
                 new DefaultOgnlExpressionCacheFactory<>("1000", LRU.toString()),
                 new DefaultOgnlBeanInfoCacheFactory<>("1000", LRU.toString()),
                 new StrutsOgnlGuard());

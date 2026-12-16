@@ -28,15 +28,12 @@ import org.apache.struts2.config.entities.InterceptorMapping;
 import org.apache.struts2.config.entities.ResultConfig;
 import org.apache.struts2.mock.MockActionProxy;
 import org.apache.struts2.mock.MockInterceptor;
-import org.apache.struts2.ognl.DefaultOgnlBeanInfoCacheFactory;
-import org.apache.struts2.ognl.DefaultOgnlExpressionCacheFactory;
 import org.apache.struts2.ognl.OgnlUtil;
 import org.apache.struts2.util.XWorkTestCaseHelper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.Before;
 import org.junit.Test;
 import org.apache.struts2.ServletActionContext;
-import org.apache.struts2.ognl.StrutsOgnlGuard;
 import org.apache.struts2.result.HttpHeaderResult;
 import org.apache.struts2.rest.handler.JacksonJsonHandler;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -47,7 +44,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.apache.struts2.ognl.OgnlCacheFactory.CacheType.BASIC;
 import static jakarta.servlet.http.HttpServletResponse.SC_FORBIDDEN;
 import static jakarta.servlet.http.HttpServletResponse.SC_NOT_MODIFIED;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -320,11 +316,7 @@ public class RestActionInvocationTest {
 
         request.setMethod("GET");
 
-        restActionInvocation.setOgnlUtil(new OgnlUtil(
-                new DefaultOgnlExpressionCacheFactory<>(String.valueOf(10_000), BASIC.toString()),
-                new DefaultOgnlBeanInfoCacheFactory<>(String.valueOf(10_000), BASIC.toString()),
-                new StrutsOgnlGuard()
-        ));
+        restActionInvocation.setOgnlUtil(ActionContext.getContext().getContainer().getInstance(OgnlUtil.class));
         restActionInvocation.invoke();
 
         assertEquals(123, response.getStatus());

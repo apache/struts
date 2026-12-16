@@ -1066,10 +1066,11 @@ public class SecurityMemberAccessTest {
 
     @Test
     public void componentFieldIsRefused() throws Exception {
-        TextField textField = new TextField(mockComponentStack(), null, null);
-        Member field = UIBean.class.getDeclaredField("template");
+        Member beanField = BeanWithPublicField.class.getField("label");
+        Member tagField = TagWithPublicField.class.getField("label");
 
-        assertFalse(sma.isAccessible(context, textField, field, "template"));
+        assertTrue(sma.isAccessible(context, new BeanWithPublicField(), beanField, "label"));
+        assertFalse(sma.isAccessible(context, new TagWithPublicField(mockComponentStack()), tagField, "label"));
     }
 
     @Test
@@ -1095,6 +1096,18 @@ public class SecurityMemberAccessTest {
         ValueStack stack = mock(ValueStack.class);
         when(stack.getContext()).thenReturn(new HashMap<>());
         return stack;
+    }
+
+    public static class BeanWithPublicField {
+        public String label;
+    }
+
+    public static class TagWithPublicField extends Component {
+        public String label;
+
+        public TagWithPublicField(ValueStack stack) {
+            super(stack);
+        }
     }
 
     private static String formGetterName(String propertyName) {

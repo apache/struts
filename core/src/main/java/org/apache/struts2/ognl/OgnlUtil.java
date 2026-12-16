@@ -127,6 +127,10 @@ public class OgnlUtil {
         this.container = container;
     }
 
+    /**
+     * @param threadAllowlist the allowlist that stays unchanged while an expression is evaluated
+     * @since 7.6.0
+     */
     @Inject
     protected void setThreadAllowlist(ThreadAllowlist threadAllowlist) {
         this.threadAllowlist = threadAllowlist;
@@ -839,10 +843,6 @@ public class OgnlUtil {
         }
     }
 
-    /**
-     * Executes the given supplier with the specified root set on the OGNL context, restoring the original root
-     * afterwards, without marking an evaluation on the {@link ThreadAllowlist}.
-     */
     private <T> T withRootUnmarked(OgnlContext context, Object root, OgnlSupplier<T> supplier) throws OgnlException {
         Object oldRoot = Ognl.getRoot(context);
         try {

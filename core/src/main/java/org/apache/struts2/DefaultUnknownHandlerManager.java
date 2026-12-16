@@ -103,20 +103,41 @@ public class DefaultUnknownHandlerManager implements UnknownHandlerManager {
     }
 
     /**
-     * Iterate over UnknownHandlers and return the first result dedicated to the given result code
+     * Returns the dedicated result of the first handler that offers any result for the code (the handler
+     * {@link #handleUnknownResult} takes its result from), or {@code null} when that handler has none.
      *
      * @param actionContext the action context
      * @param actionName the action name
      * @param actionConfig  the action config
      * @param resultCode the result code
-     * @return the first result dedicated to {@code resultCode}, or {@code null} when no handler has one
+     * @return the dedicated result, or {@code null}
      * @since 7.6.0
      */
     public Result handleDedicatedResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {
+        if (!anyHandlerHasADedicatedResult(actionContext, actionName, actionConfig, resultCode)) {
+            return null;
+        }
+
+        UnknownHandler resolvingHandler = firstHandlerOfferingAResult(actionContext, actionName, actionConfig, resultCode);
+        return resolvingHandler != null
+            ? resolvingHandler.handleDedicatedResult(actionContext, actionName, actionConfig, resultCode)
+            : null;
+    }
+
+    private boolean anyHandlerHasADedicatedResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {
         for (UnknownHandler unknownHandler : unknownHandlers) {
-            Result result = unknownHandler.handleDedicatedResult(actionContext, actionName, actionConfig, resultCode);
-            if (result != null) {
-                return result;
+            if (unknownHandler.handleDedicatedResult(actionContext, actionName, actionConfig, resultCode) != null) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private UnknownHandler firstHandlerOfferingAResult(ActionContext actionContext, String actionName, ActionConfig actionConfig, String resultCode) {
+        for (UnknownHandler unknownHandler : unknownHandlers) {
+            if (unknownHandler.handleUnknownResult(actionContext, actionName, actionConfig, resultCode) != null) {
+                return unknownHandler;
             }
         }
 

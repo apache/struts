@@ -42,6 +42,7 @@ import org.apache.struts2.views.util.ContextUtil;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.Writer;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -672,7 +673,7 @@ public abstract class UIBean extends Component {
         addParameter(TEMPLATE_DIR, getTemplateDir());
         addParameter(THEME, gotTheme);
         addParameter("template", template != null ? findString(template) : getDefaultTemplate());
-        addParameter("dynamicAttributes", dynamicAttributes);
+        addParameter("dynamicAttributes", Collections.unmodifiableMap(dynamicAttributes));
         addParameter("lazyEvaluation", lazyEvaluation());
         addParameter("themeExpansionToken", uiThemeExpansionToken);
         addParameter("expandTheme", uiThemeExpansionToken + gotTheme);
@@ -827,7 +828,7 @@ public abstract class UIBean extends Component {
         populateComponentHtmlId(form);
 
         if (form != null ) {
-            addParameter("form", form.getAttributes());
+            addParameter("form", Collections.unmodifiableMap(form.getAttributes()));
 
             if ( translatedName != null ) {
                 // list should have been created by the form component

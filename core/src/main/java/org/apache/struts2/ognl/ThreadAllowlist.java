@@ -19,6 +19,8 @@
 package org.apache.struts2.ognl;
 
 import org.apache.commons.lang3.ClassUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -34,22 +36,53 @@ import static java.util.Collections.unmodifiableSet;
  */
 public class ThreadAllowlist {
 
+    private static final Logger LOG = LogManager.getLogger(ThreadAllowlist.class);
+
     private final ThreadLocal<Set<Class<?>>> allowlist = new ThreadLocal<>();
+    private final ThreadLocal<Integer> evaluationDepth = new ThreadLocal<>();
 
     /**
      * @since 7.1.0
      */
     public void allowClassHierarchy(Class<?> clazz) {
+        if (isIgnoredDuringEvaluation(clazz)) {
+            return;
+        }
         allowClass(clazz);
         ClassUtils.getAllSuperclasses(clazz).forEach(this::allowClass);
         ClassUtils.getAllInterfaces(clazz).forEach(this::allowClass);
     }
 
     public void allowClass(Class<?> clazz) {
+        if (isIgnoredDuringEvaluation(clazz)) {
+            return;
+        }
         if (allowlist.get() == null) {
             allowlist.set(new HashSet<>());
         }
         allowlist.get().add(clazz);
+    }
+
+    void beginEvaluation() {
+        Integer depth = evaluationDepth.get();
+        evaluationDepth.set(depth == null ? 1 : depth + 1);
+    }
+
+    void endEvaluation() {
+        Integer depth = evaluationDepth.get();
+        if (depth == null || depth <= 1) {
+            evaluationDepth.remove();
+        } else {
+            evaluationDepth.set(depth - 1);
+        }
+    }
+
+    private boolean isIgnoredDuringEvaluation(Class<?> clazz) {
+        if (evaluationDepth.get() == null) {
+            return false;
+        }
+        LOG.warn("Class [{}] not added to the allowlist while an expression is being evaluated", clazz);
+        return true;
     }
 
     public void clearAllowlist() {

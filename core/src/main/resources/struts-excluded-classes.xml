@@ -28,6 +28,8 @@
 
     <constant name="struts.excludedClasses"
               value="
+                freemarker.ext.beans.BeanModel,
+                freemarker.ext.beans.BeansWrapper,
                 java.lang.Class,
                 java.lang.ClassLoader,
                 java.lang.InheritableThreadLocal,
@@ -48,6 +50,8 @@
 
     <constant name="struts.devMode.excludedClasses"
               value="
+                freemarker.ext.beans.BeanModel,
+                freemarker.ext.beans.BeansWrapper,
                 java.lang.Class,
                 java.lang.ClassLoader,
                 java.lang.InheritableThreadLocal,
@@ -75,6 +79,7 @@
               value="
                 antlr.build,
                 freemarker.core,
+                freemarker.ext.jakarta,
                 freemarker.ext.jsp,
                 freemarker.ext.rhino,
                 freemarker.template,
@@ -88,10 +93,11 @@
                 javassist,
                 javax,
                 ognl,
-                org.apache.catalina.core,
+                org.apache.catalina,
                 org.apache.commons.beanutils,
                 org.apache.commons.collections,
                 org.apache.jasper,
+                org.apache.struts2.components.template,
                 org.apache.struts2.config,
                 org.apache.struts2.inject,
                 org.apache.struts2.ognl,
@@ -111,6 +117,7 @@
               value="
                 antlr.build,
                 freemarker.core,
+                freemarker.ext.jakarta,
                 freemarker.ext.jsp,
                 freemarker.ext.rhino,
                 freemarker.template,
@@ -124,10 +131,11 @@
                 javassist,
                 javax,
                 ognl,
-                org.apache.catalina.core,
+                org.apache.catalina,
                 org.apache.commons.beanutils,
                 org.apache.commons.collections,
                 org.apache.jasper,
+                org.apache.struts2.components.template,
                 org.apache.struts2.config,
                 org.apache.struts2.inject,
                 org.apache.struts2.ognl,

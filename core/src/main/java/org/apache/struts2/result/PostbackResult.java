@@ -27,6 +27,7 @@ import org.apache.commons.text.StringEscapeUtils;
 import org.apache.struts2.dispatcher.mapper.ActionExtensionResolver;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
+import org.apache.struts2.interceptor.csp.CspNonceReader;
 
 import java.io.PrintWriter;
 import java.io.Serial;
@@ -88,6 +89,7 @@ public class PostbackResult extends StrutsResultSupport {
 
     protected ActionMapper actionMapper;
     private transient ActionExtensionResolver actionExtensionResolver;
+    private transient CspNonceReader cspNonceReader;
 
     @Override
     protected void doExecute(String finalLocation, ActionInvocation invocation) throws Exception {
@@ -187,6 +189,15 @@ public class PostbackResult extends StrutsResultSupport {
     }
 
     /**
+     * @param cspNonceReader reads the nonce written into the script that submits the form
+     * @since 7.6.0
+     */
+    @Inject
+    public void setCspNonceReader(CspNonceReader cspNonceReader) {
+        this.cspNonceReader = cspNonceReader;
+    }
+
+    /**
      * Sets the name of the destination action.
      *
      * @param actionName the action name
@@ -248,14 +259,20 @@ public class PostbackResult extends StrutsResultSupport {
 
     /**
      * Outputs the script after the form has been emitted. The default script
-     * is to submit the form using a JavaScript time out that immediately expires.
+     * is to submit the form using a JavaScript time out that immediately expires,
+     * and carries the CSP nonce when there is one.
      *
      * @param pw the print writer
      */
     protected void writePrologueScript(PrintWriter pw) {
-        pw.write("<script>");
+        pw.write("<script" + nonceAttribute() + ">");
         pw.write("setTimeout(function(){document.forms[0].submit();},0);");
         pw.write("</script>");
+    }
+
+    private String nonceAttribute() {
+        CspNonceReader.NonceValue nonce = cspNonceReader.readNonceValue(ActionContext.getContext().getValueStack());
+        return nonce.isNonceValueSet() ? " nonce=\"" + StringEscapeUtils.escapeHtml4(nonce.getNonceValue()) + "\"" : "";
     }
 
 }

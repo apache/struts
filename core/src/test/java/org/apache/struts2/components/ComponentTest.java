@@ -542,6 +542,25 @@ public class ComponentTest extends AbstractTagTest {
         }
     }
 
+    public void testExpressionCannotCallTagMethodsExplicitly() {
+        TextField textField = new TextField(stack, request, response);
+        textField.setId("field");
+        stack.push(textField);
+        try {
+            assertNotNull(stack.findValue("attributes"));
+            assertEquals("field", stack.findValue("id"));
+            assertNull(stack.findValue("getAttributes()"));
+            assertNull(stack.findValue("getId()"));
+
+            stack.findValue("addParameter('k', 'v')");
+
+            assertFalse(textField.getAttributes().containsKey("k"));
+        } finally {
+            stack.pop();
+            textField.getComponentStack().pop();
+        }
+    }
+
     public void testCopyAttributesSetsPropertiesAndKeepsOtherKeysAsAttributes() {
         TextField textField = new TextField(stack, request, response);
         try {

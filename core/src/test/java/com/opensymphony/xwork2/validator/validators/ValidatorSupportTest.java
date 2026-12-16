@@ -19,12 +19,39 @@
 package com.opensymphony.xwork2.validator.validators;
 
 import com.opensymphony.xwork2.ActionContext;
+import com.opensymphony.xwork2.LocalizedTextProvider;
+import com.opensymphony.xwork2.TextProviderFactory;
+import com.opensymphony.xwork2.ValidationAwareSupport;
 import com.opensymphony.xwork2.XWorkTestCase;
 import com.opensymphony.xwork2.ognl.OgnlValueStack;
+import com.opensymphony.xwork2.util.ValueStack;
 import com.opensymphony.xwork2.util.ValueStackFactory;
+import com.opensymphony.xwork2.validator.DelegatingValidatorContext;
 import com.opensymphony.xwork2.validator.ValidationException;
 
+import java.util.Collections;
+
 public class ValidatorSupportTest extends XWorkTestCase {
+
+    private EmailAction action;
+    private ValueStack actionStack;
+
+    @Override
+    protected void setUp() throws Exception {
+        super.setUp();
+        container.getInstance(LocalizedTextProvider.class)
+                .addDefaultResourceBundle("com/opensymphony/xwork2/validator/validators/ValidatorSupportTest");
+        action = new EmailAction();
+        actionStack = container.getInstance(ValueStackFactory.class).createValueStack();
+        actionStack.push(action);
+        ActionContext.of(actionStack.getContext()).withContainer(container).bind();
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        ActionContext.clear();
+        super.tearDown();
+    }
 
     public void testConditionalParseExpression() {
         OgnlValueStack stack = (OgnlValueStack) container.getInstance(ValueStackFactory.class).createValueStack();
@@ -40,7 +67,116 @@ public class ValidatorSupportTest extends XWorkTestCase {
 
         String result1 = validator.parse("${#something}", String.class).toString();
 
-        assertEquals(result1, "somevalue");
+        assertEquals("somevalue", result1);
     }
 
+    public void testKeyedMessageShowsParameterValueAsText() throws Exception {
+        action.setEmail("${fieldName}");
+        EmailValidator validator = emailValidator();
+        validator.setMessageKey("message.param");
+        validator.setMessageParameters(new String[]{"email"});
+
+        validator.validate(action);
+
+        assertEquals(Collections.singletonList("${fieldName} is not a valid address"), action.getFieldErrors().get("email"));
+    }
+
+    public void testKeyedMessageShowsPercentFormParameterValueAsText() throws Exception {
+        action.setEmail("%{fieldName}");
+        EmailValidator validator = emailValidator();
+        validator.setMessageKey("message.param");
+        validator.setMessageParameters(new String[]{"email"});
+
+        validator.validate(action);
+
+        assertEquals(Collections.singletonList("%{fieldName} is not a valid address"), action.getFieldErrors().get("email"));
+    }
+
+    public void testKeyedMessageShowsFieldValueAsText() throws Exception {
+        action.setEmail("'${fieldName}'");
+        EmailValidator validator = emailValidator();
+        validator.setMessageKey("message.field");
+
+        validator.validate(action);
+
+        assertEquals(Collections.singletonList("${fieldName} is not a valid address"), action.getFieldErrors().get("email"));
+    }
+
+    public void testKeyedMessageShowsCurrentValueAsText() throws Exception {
+        action.setEmail("'${fieldName}'");
+        EmailValidator validator = emailValidator();
+        validator.setMessageKey("message.current");
+
+        validator.validate(action);
+
+        assertEquals(Collections.singletonList("Wrong value ${fieldName}"), action.getFieldErrors().get("email"));
+    }
+
+    public void testKeyedMessageResolvesValidatorProperties() throws Exception {
+        action.setEmail("toolongvalue");
+        StringLengthFieldValidator validator = prepare(new StringLengthFieldValidator());
+        validator.setMinLength(2);
+        validator.setMaxLength(5);
+        validator.setMessageKey("message.length");
+
+        validator.validate(action);
+
+        assertEquals(Collections.singletonList("Between 2 and 5 characters for email"), action.getFieldErrors().get("email"));
+    }
+
+    public void testMessageWithoutKeyShowsFieldValueAsText() throws Exception {
+        action.setEmail("${fieldName}");
+        EmailValidator validator = emailValidator();
+        validator.setDefaultMessage("${email} is not valid");
+
+        validator.validate(action);
+
+        assertEquals(Collections.singletonList("${fieldName} is not valid"), action.getFieldErrors().get("email"));
+    }
+
+    public void testMissingKeyFallsBackToDefaultMessage() throws Exception {
+        action.setEmail("x");
+        EmailValidator validator = emailValidator();
+        validator.setMessageKey("message.absent");
+        validator.setDefaultMessage("Fallback for ${fieldName}");
+
+        validator.validate(action);
+
+        assertEquals(Collections.singletonList("Fallback for email"), action.getFieldErrors().get("email"));
+    }
+
+    public void testMissingKeyWithoutDefaultMessageShowsKey() throws Exception {
+        action.setEmail("x");
+        EmailValidator validator = emailValidator();
+        validator.setMessageKey("message.absent");
+
+        validator.validate(action);
+
+        assertEquals(Collections.singletonList("message.absent"), action.getFieldErrors().get("email"));
+    }
+
+    private EmailValidator emailValidator() {
+        return prepare(new EmailValidator());
+    }
+
+    private <T extends FieldValidatorSupport> T prepare(T validator) {
+        container.inject(validator);
+        validator.setFieldName("email");
+        validator.setValueStack(actionStack);
+        validator.setValidatorContext(new DelegatingValidatorContext(action, container.getInstance(TextProviderFactory.class)));
+        return validator;
+    }
+
+    public static class EmailAction extends ValidationAwareSupport {
+
+        private String email;
+
+        public String getEmail() {
+            return email;
+        }
+
+        public void setEmail(String email) {
+            this.email = email;
+        }
+    }
 }

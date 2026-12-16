@@ -29,6 +29,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.lang.reflect.Array;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -88,7 +89,9 @@ public abstract class ListUIBean extends UIBean {
             value = list;
         }
 
-        if (value == null || value instanceof Iterable) {
+        if (value instanceof List<?> elements) {
+            addParameter("list", Collections.unmodifiableList(elements));
+        } else if (value == null || value instanceof Iterable) {
             addParameter("list", value);
         } else if (MakeIterator.isIterable(value)) {
             addParameter("list", MakeIterator.convert(value));

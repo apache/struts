@@ -27,7 +27,9 @@ import org.apache.logging.log4j.Logger;
 import org.apache.struts2.views.annotations.StrutsTag;
 import org.apache.struts2.views.annotations.StrutsTagAttribute;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -142,7 +144,13 @@ public class OptionTransferSelect extends DoubleListUIBean {
         // override DoubleListUIBean's
         if (doubleList != null) {
             doubleValue = findValue(doubleList);
-            addParameter("doubleList", doubleValue);
+            if (doubleValue instanceof List<?> elements) {
+                addParameter("doubleList", Collections.unmodifiableList(elements));
+            } else if (doubleValue instanceof Map<?, ?> entries) {
+                addParameter("doubleList", Collections.unmodifiableMap(entries));
+            } else {
+                addParameter("doubleList", doubleValue);
+            }
         }
         if (StringUtils.isBlank(size)) {
             addParameter("size", "15");

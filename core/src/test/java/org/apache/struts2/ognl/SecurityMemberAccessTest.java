@@ -22,16 +22,22 @@ import ognl.MemberAccess;
 import ognl.OgnlContext;
 import org.apache.commons.lang3.reflect.FieldUtils;
 import org.apache.struts2.TestBean;
+import org.apache.struts2.components.Component;
+import org.apache.struts2.components.Date;
+import org.apache.struts2.components.TextField;
+import org.apache.struts2.components.UIBean;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.test.TestBean2;
 import org.apache.struts2.util.StrutsProxyService;
 import org.apache.struts2.util.Foo;
 import org.apache.struts2.util.ProxyService;
+import org.apache.struts2.util.ValueStack;
 import org.hibernate.proxy.HibernateProxy;
 import org.hibernate.proxy.LazyInitializer;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.io.Writer;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Member;
@@ -39,6 +45,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -51,6 +58,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 public class SecurityMemberAccessTest {
@@ -1011,6 +1019,82 @@ public class SecurityMemberAccessTest {
         Method method = TestBean2.class.getMethod("getName");
 
         assertTrue(sma.checkAllowlist(bean, method));
+    }
+
+    @Test
+    public void componentPropertyReadThroughGetterIsAccessible() throws Exception {
+        TextField textField = new TextField(mockComponentStack(), null, null);
+        Member getter = Component.class.getMethod("getAttributes");
+
+        assertTrue(sma.isAccessible(context, textField, getter, "attributes"));
+    }
+
+    @Test
+    public void componentBooleanPropertyReadThroughGetterIsAccessible() throws Exception {
+        Date date = new Date(mockComponentStack());
+        Member getter = Date.class.getMethod("isNice");
+
+        assertTrue(sma.isAccessible(context, date, getter, "nice"));
+    }
+
+    @Test
+    public void componentGetterCalledExplicitlyIsRefused() throws Exception {
+        TextField textField = new TextField(mockComponentStack(), null, null);
+        Member getter = Component.class.getMethod("getAttributes");
+
+        assertFalse(sma.isAccessible(context, textField, getter, null));
+    }
+
+    @Test
+    public void componentSetterIsRefused() throws Exception {
+        TextField textField = new TextField(mockComponentStack(), null, null);
+        Member setter = UIBean.class.getMethod("setLabel", String.class);
+
+        assertFalse(sma.isAccessible(context, textField, setter, "label"));
+    }
+
+    @Test
+    public void componentMethodsWithParametersAreRefused() throws Exception {
+        TextField textField = new TextField(mockComponentStack(), null, null);
+
+        assertFalse(sma.isAccessible(context, textField,
+                Component.class.getMethod("addParameter", String.class, Object.class), null));
+        assertFalse(sma.isAccessible(context, textField, Component.class.getMethod("start", Writer.class), null));
+        assertFalse(sma.isAccessible(context, textField,
+                UIBean.class.getMethod("end", Writer.class, String.class), null));
+    }
+
+    @Test
+    public void componentFieldIsRefused() throws Exception {
+        TextField textField = new TextField(mockComponentStack(), null, null);
+        Member field = UIBean.class.getDeclaredField("template");
+
+        assertFalse(sma.isAccessible(context, textField, field, "template"));
+    }
+
+    @Test
+    public void componentSetterIsAccessibleWhileCopyingAttributes() throws Exception {
+        TextField textField = spy(new TextField(mockComponentStack(), null, null));
+        when(textField.isCopyingAttributes()).thenReturn(true);
+        Member setter = UIBean.class.getMethod("setLabel", String.class);
+
+        assertTrue(sma.isAccessible(context, textField, setter, "label"));
+    }
+
+    @Test
+    public void nonComponentMembersKeepTheirAccess() throws Exception {
+        Member getter = FooBar.class.getMethod("getStringField");
+        Member setter = FooBar.class.getMethod("setStringField", String.class);
+
+        assertTrue(sma.isAccessible(context, target, getter, "stringField"));
+        assertTrue(sma.isAccessible(context, target, getter, null));
+        assertTrue(sma.isAccessible(context, target, setter, "stringField"));
+    }
+
+    private static ValueStack mockComponentStack() {
+        ValueStack stack = mock(ValueStack.class);
+        when(stack.getContext()).thenReturn(new HashMap<>());
+        return stack;
     }
 
     private static String formGetterName(String propertyName) {

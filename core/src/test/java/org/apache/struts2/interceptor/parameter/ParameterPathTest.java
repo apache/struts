@@ -18,14 +18,11 @@
  */
 package org.apache.struts2.interceptor.parameter;
 
-import org.apache.struts2.ognl.DefaultOgnlBeanInfoCacheFactory;
-import org.apache.struts2.ognl.DefaultOgnlExpressionCacheFactory;
 import org.apache.struts2.ognl.OgnlUtil;
-import org.apache.struts2.ognl.StrutsOgnlGuard;
 import org.junit.Before;
 import org.junit.Test;
 
-import static org.apache.struts2.ognl.OgnlCacheFactory.CacheType.LRU;
+import static org.apache.struts2.ognl.OgnlUtilTest.createOgnlUtil;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -37,10 +34,7 @@ public class ParameterPathTest {
 
     @Before
     public void setUp() {
-        ognlUtil = new OgnlUtil(
-                new DefaultOgnlExpressionCacheFactory<>(String.valueOf(1000), LRU.toString()),
-                new DefaultOgnlBeanInfoCacheFactory<>(String.valueOf(1000), LRU.toString()),
-                new StrutsOgnlGuard());
+        ognlUtil = createOgnlUtil();
     }
 
     @Test

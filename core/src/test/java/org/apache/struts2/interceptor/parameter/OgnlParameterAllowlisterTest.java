@@ -18,10 +18,6 @@
  */
 package org.apache.struts2.interceptor.parameter;
 
-import org.apache.struts2.ognl.DefaultOgnlBeanInfoCacheFactory;
-import org.apache.struts2.ognl.DefaultOgnlExpressionCacheFactory;
-import org.apache.struts2.ognl.OgnlUtil;
-import org.apache.struts2.ognl.StrutsOgnlGuard;
 import org.apache.struts2.ognl.StrutsProxyCacheFactory;
 import org.apache.struts2.ognl.ThreadAllowlist;
 import org.apache.struts2.util.StrutsProxyService;
@@ -33,7 +29,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import static org.apache.struts2.ognl.OgnlCacheFactory.CacheType.LRU;
+import static org.apache.struts2.ognl.OgnlUtilTest.createOgnlUtil;
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class OgnlParameterAllowlisterTest {
@@ -45,10 +41,7 @@ public class OgnlParameterAllowlisterTest {
     public void setUp() {
         threadAllowlist = new RecordingThreadAllowlist();
         allowlister = new OgnlParameterAllowlister();
-        var ognlUtil = new OgnlUtil(
-                new DefaultOgnlExpressionCacheFactory<>(String.valueOf(1000), LRU.toString()),
-                new DefaultOgnlBeanInfoCacheFactory<>(String.valueOf(1000), LRU.toString()),
-                new StrutsOgnlGuard());
+        var ognlUtil = createOgnlUtil();
         allowlister.setOgnlUtil(ognlUtil);
         allowlister.setProxyService(new StrutsProxyService(new StrutsProxyCacheFactory<>("1000", "basic")));
         allowlister.setThreadAllowlist(threadAllowlist);

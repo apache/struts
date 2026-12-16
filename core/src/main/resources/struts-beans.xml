@@ -195,6 +195,8 @@
 
     <bean type="ognl.PropertyAccessor" name="java.lang.Object"
           class="com.opensymphony.xwork2.ognl.accessor.ObjectAccessor"/>
+    <bean type="ognl.PropertyAccessor" name="org.apache.struts2.components.Component"
+          class="com.opensymphony.xwork2.ognl.accessor.ComponentPropertyAccessor"/>
     <bean type="ognl.PropertyAccessor" name="java.util.Iterator"
           class="com.opensymphony.xwork2.ognl.accessor.XWorkIteratorPropertyAccessor"/>
     <bean type="ognl.PropertyAccessor" name="java.util.Enumeration"

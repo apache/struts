@@ -49,6 +49,7 @@ import ognl.SimpleNode;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsException;
 import org.apache.struts2.ognl.StrutsOgnlGuard;
+import org.apache.struts2.ognl.ThreadAllowlist;
 
 import java.beans.BeanInfo;
 import java.beans.IntrospectionException;
@@ -73,11 +74,20 @@ public class OgnlUtilTest extends XWorkTestCase {
     public static String STATIC_PUBLIC_ATTRIBUTE = "Static_Public_Attribute";
 
     private OgnlUtil ognlUtil;
+    private ThreadAllowlist threadAllowlist;
 
     @Override
     public void setUp() throws Exception {
         super.setUp();
         ognlUtil = container.getInstance(OgnlUtil.class);
+        threadAllowlist = container.getInstance(ThreadAllowlist.class);
+        threadAllowlist.clearAllowlist();
+    }
+
+    @Override
+    protected void tearDown() throws Exception {
+        threadAllowlist.clearAllowlist();
+        super.tearDown();
     }
 
     private void resetOgnlUtil(Map<String, ?> properties) {
@@ -1661,6 +1671,56 @@ public class OgnlUtilTest extends XWorkTestCase {
         assertSame(e, e2); // Exception is cached
     }
 
+    public void testGetValueKeepsThreadAllowlistUnchanged() throws OgnlException {
+        GrantingBean bean = new GrantingBean(ognlUtil, threadAllowlist);
+
+        ognlUtil.getValue("grant()", ognlUtil.createDefaultContext(bean), bean);
+
+        assertThat(threadAllowlist.getAllowlist()).doesNotContain(Granted.class);
+    }
+
+    public void testSetValueKeepsThreadAllowlistUnchanged() throws OgnlException {
+        GrantingBean bean = new GrantingBean(ognlUtil, threadAllowlist);
+
+        ognlUtil.setValue("granting", ognlUtil.createDefaultContext(bean), bean, "value");
+
+        assertThat(threadAllowlist.getAllowlist()).doesNotContain(Granted.class);
+    }
+
+    public void testSetPropertyKeepsThreadAllowlistUnchanged() {
+        GrantingBean bean = new GrantingBean(ognlUtil, threadAllowlist);
+
+        ognlUtil.setProperty("granting", "value", bean, ognlUtil.createDefaultContext(bean));
+
+        assertThat(threadAllowlist.getAllowlist()).doesNotContain(Granted.class);
+    }
+
+    public void testCallMethodKeepsClassesAllowedByTheCalledMethod() throws OgnlException {
+        GrantingBean bean = new GrantingBean(ognlUtil, threadAllowlist);
+
+        ognlUtil.callMethod("grant()", ognlUtil.createDefaultContext(bean), bean);
+
+        assertThat(threadAllowlist.getAllowlist()).contains(Granted.class);
+    }
+
+    public void testCallMethodWithinGetValueKeepsThreadAllowlistUnchanged() throws OgnlException {
+        GrantingBean bean = new GrantingBean(ognlUtil, threadAllowlist);
+
+        ognlUtil.getValue("grantedByCall", ognlUtil.createDefaultContext(bean), bean);
+
+        assertThat(threadAllowlist.getAllowlist()).doesNotContain(Granted.class);
+    }
+
+    public void testThreadAllowlistAcceptsClassesAfterAFailedEvaluation() {
+        GrantingBean bean = new GrantingBean(ognlUtil, threadAllowlist);
+
+        assertThrows(OgnlException.class,
+                () -> ognlUtil.getValue("grantAndFail()", ognlUtil.createDefaultContext(bean), bean));
+        threadAllowlist.allowClass(Granted.class);
+
+        assertThat(threadAllowlist.getAllowlist()).contains(Granted.class);
+    }
+
     /**
      * Generate a new OgnlUtil instance (not configured by the {@link ContainerBuilder}) that can be used for
      * basic tests, with its Expression and BeanInfo factories set to LRU mode.
@@ -1676,6 +1736,21 @@ public class OgnlUtilTest extends XWorkTestCase {
         beanInfoFactory.setUseLRUCache("true");
         beanInfoFactory.setCacheMaxSize("25");
         result = new OgnlUtil(expressionFactory, beanInfoFactory, new StrutsOgnlGuard());
+        result.setThreadAllowlist(new ThreadAllowlist());
+        return result;
+    }
+
+    /**
+     * @return an OgnlUtil instance built outside a container, with default cache factories and its own
+     * {@link ThreadAllowlist}
+     */
+    public static OgnlUtil createOgnlUtil() {
+        OgnlUtil result = new OgnlUtil(
+                new DefaultOgnlExpressionCacheFactory<>(),
+                new DefaultOgnlBeanInfoCacheFactory<>(),
+                new StrutsOgnlGuard()
+        );
+        result.setThreadAllowlist(new ThreadAllowlist());
         return result;
     }
 
@@ -1700,6 +1775,36 @@ public class OgnlUtilTest extends XWorkTestCase {
             }
         });
         ognlUtil = container.getInstance(OgnlUtil.class);
+    }
+
+    public static class Granted {
+    }
+
+    public static class GrantingBean {
+        private final OgnlUtil ognlUtil;
+        private final ThreadAllowlist threadAllowlist;
+
+        GrantingBean(OgnlUtil ognlUtil, ThreadAllowlist threadAllowlist) {
+            this.ognlUtil = ognlUtil;
+            this.threadAllowlist = threadAllowlist;
+        }
+
+        public void grant() {
+            threadAllowlist.allowClass(Granted.class);
+        }
+
+        public void grantAndFail() {
+            grant();
+            throw new IllegalStateException("grantAndFail");
+        }
+
+        public void setGranting(String value) {
+            grant();
+        }
+
+        public Object getGrantedByCall() throws OgnlException {
+            return ognlUtil.callMethod("grant()", ognlUtil.createDefaultContext(this), this);
+        }
     }
 
     public static class Email {

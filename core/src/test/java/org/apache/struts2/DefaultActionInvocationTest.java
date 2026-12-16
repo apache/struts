@@ -18,18 +18,21 @@
  */
 package org.apache.struts2;
 
+import org.apache.struts2.action.Action;
 import org.apache.struts2.config.StrutsXmlConfigurationProvider;
 import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.entities.InterceptorMapping;
 import org.apache.struts2.config.entities.ResultConfig;
 import org.apache.struts2.config.providers.XmlConfigurationProvider;
 import org.apache.struts2.dispatcher.HttpParameters;
+import org.apache.struts2.inject.Inject;
 import org.apache.struts2.interceptor.ConditionalInterceptor;
 import org.apache.struts2.interceptor.Interceptor;
 import org.apache.struts2.interceptor.WithLazyParams;
 import org.apache.struts2.mock.MockActionProxy;
 import org.apache.struts2.mock.MockInterceptor;
 import org.apache.struts2.mock.MockResult;
+import org.apache.struts2.ognl.ThreadAllowlist;
 import org.apache.struts2.result.ActionChainResult;
 import org.apache.struts2.result.Result;
 import org.apache.struts2.util.ValueStack;
@@ -219,6 +222,31 @@ public class DefaultActionInvocationTest extends XWorkTestCase {
 
         // then
         assertEquals("success", result);
+    }
+
+    public void testActionMethodKeepsClassesItAddsToTheThreadAllowlist() throws Exception {
+        // given
+        DefaultActionInvocation dai = new DefaultActionInvocation(ActionContext.getContext().getContextMap(), false);
+        container.inject(dai);
+        ThreadAllowlist threadAllowlist = container.getInstance(ThreadAllowlist.class);
+        AllowlistingAction action = new AllowlistingAction();
+        container.inject(action);
+        MockActionProxy proxy = new MockActionProxy();
+        proxy.setMethod("execute");
+        dai.stack = container.getInstance(ValueStackFactory.class).createValueStack();
+        dai.proxy = proxy;
+        try {
+            assertThat(threadAllowlist.getAllowlist()).doesNotContain(Semaphore.class);
+
+            // when
+            String result = dai.invokeAction(action, null);
+
+            // then
+            assertEquals(Action.SUCCESS, result);
+            assertThat(threadAllowlist.getAllowlist()).contains(Semaphore.class);
+        } finally {
+            threadAllowlist.clearAllowlist();
+        }
     }
 
     public void testInvokingMissingMethod() {
@@ -675,6 +703,22 @@ public class DefaultActionInvocationTest extends XWorkTestCase {
         XmlConfigurationProvider configurationProvider = new StrutsXmlConfigurationProvider("xwork-sample.xml");
         container.inject(configurationProvider);
         loadConfigurationProviders(configurationProvider);
+    }
+
+    public static class AllowlistingAction implements Action {
+
+        private ThreadAllowlist threadAllowlist;
+
+        @Inject
+        public void setThreadAllowlist(ThreadAllowlist threadAllowlist) {
+            this.threadAllowlist = threadAllowlist;
+        }
+
+        @Override
+        public String execute() {
+            threadAllowlist.allowClass(Semaphore.class);
+            return SUCCESS;
+        }
     }
 
     private static class SimpleActionEventListener implements ActionEventListener {

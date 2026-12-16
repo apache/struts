@@ -756,7 +756,7 @@ public abstract class UIBean extends Component {
         addParameter(TEMPLATE_DIR, getTemplateDir());
         addParameter(THEME, gotTheme);
         addParameter("template", template != null ? findString(template) : getDefaultTemplate());
-        addParameter("dynamicAttributes", dynamicAttributes);
+        addParameter("dynamicAttributes", Collections.unmodifiableMap(dynamicAttributes));
         addParameter("lazyEvaluation", lazyEvaluation());
         addParameter("themeExpansionToken", uiThemeExpansionToken);
         addParameter("expandTheme", uiThemeExpansionToken + gotTheme);
@@ -1048,7 +1048,7 @@ public abstract class UIBean extends Component {
                 constraints.remove("min");
             }
             if (!constraints.isEmpty()) {
-                addParameter("constraints", constraints);
+                addParameter("constraints", Collections.unmodifiableMap(constraints));
             }
         } catch (Exception e) {
             LOG.warn("Failed to derive HTML5 constraint attributes for field [{}], skipping", fieldName, e);

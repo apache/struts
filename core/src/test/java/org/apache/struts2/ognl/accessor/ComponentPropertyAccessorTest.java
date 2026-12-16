@@ -30,6 +30,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.util.ArrayList;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -76,6 +77,22 @@ public class ComponentPropertyAccessorTest extends StrutsJUnit4InternalTestCase 
         stack.findValue("attributes.put('list','x')");
 
         assertThat(textField.getAttributes()).doesNotContainKey("list");
+    }
+
+    @Test
+    public void expressionReadsButDoesNotAddDynamicAttributes() {
+        TextField textField = new TextField(stack, request, response);
+        container.inject(textField);
+        textField.setDynamicAttributes(Map.of("data-role", "x"));
+        textField.evaluateParams();
+        stack.push(textField);
+
+        assertThat(stack.findValue("attributes.dynamicAttributes['data-role']")).isEqualTo("x");
+
+        stack.setValue("attributes.dynamicAttributes['onclick']", "x");
+
+        assertThat((Map<String, Object>) textField.getAttributes().get("dynamicAttributes"))
+                .containsOnlyKeys("data-role");
     }
 
     @Test

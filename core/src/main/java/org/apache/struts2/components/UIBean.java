@@ -52,6 +52,7 @@ import org.apache.struts2.views.annotations.StrutsTagAttribute;
 import org.apache.struts2.views.util.ContextUtil;
 
 import java.io.Writer;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -910,7 +911,7 @@ public abstract class UIBean extends Component {
         populateComponentHtmlId(form);
 
         if (form != null ) {
-            addParameter("form", form.getAttributes());
+            addParameter("form", Collections.unmodifiableMap(form.getAttributes()));
 
             if ( translatedName != null ) {
                 // list should have been created by the form component

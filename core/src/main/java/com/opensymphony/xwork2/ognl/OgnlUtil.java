@@ -78,7 +78,7 @@ public class OgnlUtil {
     private boolean enableEvalExpression;
 
     private Container container;
-    private ThreadAllowlist threadAllowlist;
+    private ThreadAllowlist threadAllowlist = new ThreadAllowlist();
 
     /**
      * Construct a new OgnlUtil instance for use with the framework

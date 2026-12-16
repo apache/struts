@@ -87,6 +87,7 @@ public class Component {
     protected boolean throwExceptionOnELFailure;
     protected boolean performClearTagStateForTagPoolingServers = false;
     private UrlHelper urlHelper;
+    private boolean copyingAttributes;
 
     private NotExcludedAcceptedPatternsChecker notExcludedAcceptedPatterns;
 
@@ -470,6 +471,7 @@ public class Component {
     public void copyParams(Map<String, Object> params) {
         stack.push(getAttributes());
         stack.push(this);
+        copyingAttributes = true;
         try {
             for (Map.Entry<String, Object> entry : params.entrySet()) {
                 String key = entry.getKey();
@@ -484,9 +486,18 @@ public class Component {
                 }
             }
         } finally {
+            copyingAttributes = false;
             stack.pop();
             stack.pop();
         }
+    }
+
+    /**
+     * @return {@code true} while {@link #copyParams(Map)} of this component is setting its properties
+     * @since 6.14.0
+     */
+    public final boolean isCopyingAttributes() {
+        return copyingAttributes;
     }
 
     /**

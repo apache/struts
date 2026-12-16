@@ -269,7 +269,7 @@ public class RestActionInvocationTest extends TestCase {
 
         request.setMethod("GET");
 
-        restActionInvocation.setOgnlUtil(new OgnlUtil());
+        restActionInvocation.setOgnlUtil(ActionContext.getContext().getContainer().getInstance(OgnlUtil.class));
         restActionInvocation.invoke();
 
         assertEquals(123, response.getStatus());

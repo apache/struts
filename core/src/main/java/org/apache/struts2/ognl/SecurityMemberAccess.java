@@ -199,13 +199,13 @@ public class SecurityMemberAccess implements MemberAccess {
             return false;
         }
 
-        if (!checkComponentAccess(target, member, propertyName)) {
-            LOG.warn("Member [{}] of tag [{}] can only be read by an expression", member, target);
+        if (!checkPublicMemberAccess(member)) {
+            LOG.warn("Access to non-public [{}] is blocked!", member);
             return false;
         }
 
-        if (!checkPublicMemberAccess(member)) {
-            LOG.warn("Access to non-public [{}] is blocked!", member);
+        if (!checkComponentAccess(target, member, propertyName)) {
+            LOG.warn("Member [{}] of tag [{}] can only be read by an expression", member, target);
             return false;
         }
 

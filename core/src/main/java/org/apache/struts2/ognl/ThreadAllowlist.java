@@ -45,7 +45,8 @@ public class ThreadAllowlist {
      * @since 7.1.0
      */
     public void allowClassHierarchy(Class<?> clazz) {
-        if (isIgnoredDuringEvaluation(clazz)) {
+        if (isEvaluating()) {
+            logNotAdded(clazz);
             return;
         }
         allowClass(clazz);
@@ -54,7 +55,8 @@ public class ThreadAllowlist {
     }
 
     public void allowClass(Class<?> clazz) {
-        if (isIgnoredDuringEvaluation(clazz)) {
+        if (isEvaluating()) {
+            logNotAdded(clazz);
             return;
         }
         if (allowlist.get() == null) {
@@ -77,12 +79,12 @@ public class ThreadAllowlist {
         }
     }
 
-    private boolean isIgnoredDuringEvaluation(Class<?> clazz) {
-        if (evaluationDepth.get() == null) {
-            return false;
-        }
+    private boolean isEvaluating() {
+        return evaluationDepth.get() != null;
+    }
+
+    private static void logNotAdded(Class<?> clazz) {
         LOG.warn("Class [{}] not added to the allowlist while an expression is being evaluated", clazz);
-        return true;
     }
 
     public void clearAllowlist() {

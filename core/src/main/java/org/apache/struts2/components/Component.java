@@ -517,8 +517,9 @@ public class Component {
 
     /**
      * @return {@code true} while {@link #copyAttributes(Map)} of this component is setting its properties
+     * @since 7.6.0
      */
-    public boolean isCopyingAttributes() {
+    public final boolean isCopyingAttributes() {
         return copyingAttributes;
     }
 

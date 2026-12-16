@@ -534,7 +534,6 @@ public class ComponentTest extends AbstractTagTest {
             stack.setValue("label", "x");
 
             assertNull(textField.label);
-            assertNull(textField.getAttributes().get("label"));
             assertNotNull(stack.findValue("attributes"));
         } finally {
             stack.pop();

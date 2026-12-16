@@ -1194,6 +1194,21 @@ public abstract class UIBean extends Component {
         return converter.convertValue(actionContext.getContextMap(), providedValue, String.class);
     }
 
+    /**
+     * @param value a value about to be stored as a tag attribute
+     * @return an unmodifiable view of a {@link List} or {@link Map}, any other value unchanged
+     * @since 7.6.0
+     */
+    protected static Object readOnlyView(Object value) {
+        if (value instanceof List<?> elements) {
+            return Collections.unmodifiableList(elements);
+        }
+        if (value instanceof Map<?, ?> entries) {
+            return Collections.unmodifiableMap(entries);
+        }
+        return value;
+    }
+
     protected String escape(String name) {
         // escape any possible values that can make the ID painful to work with in JavaScript
         if (name != null) {

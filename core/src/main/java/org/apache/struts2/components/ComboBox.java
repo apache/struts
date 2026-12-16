@@ -26,7 +26,9 @@ import org.apache.struts2.views.annotations.StrutsTag;
 import org.apache.struts2.views.annotations.StrutsTagAttribute;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -127,7 +129,7 @@ public class ComboBox extends TextField {
 
         if (value != null) {
             if (value instanceof Collection tmp) {
-                addParameter("list", tmp);
+                addParameter("list", tmp instanceof List<?> elements ? Collections.unmodifiableList(elements) : tmp);
                 if (listKey != null) {
                     addParameter("listKey", listKey);
                 }

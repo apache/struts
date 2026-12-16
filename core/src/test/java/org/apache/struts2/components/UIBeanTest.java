@@ -537,4 +537,24 @@ public class UIBeanTest extends StrutsInternalTestCase {
         }
     }
 
+    public void testExpressionReadsButDoesNotChangeTheListOfAComboBox() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        ActionContext.getContext().withServletRequest(req);
+        ComboBox comboBox = new ComboBox(stack, req, new MockHttpServletResponse());
+        container.inject(comboBox);
+        comboBox.setList("{'one','two'}");
+        comboBox.evaluateParams();
+        stack.push(comboBox);
+        try {
+            assertEquals("one", stack.findValue("attributes.list[0]"));
+
+            assertThrows(StrutsException.class, () -> stack.setValue("attributes.list[0]", "x", true));
+
+            assertEquals("one", ((List<?>) comboBox.getAttributes().get("list")).get(0));
+        } finally {
+            stack.pop();
+        }
+    }
+
 }

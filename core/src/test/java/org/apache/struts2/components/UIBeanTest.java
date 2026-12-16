@@ -557,4 +557,26 @@ public class UIBeanTest extends StrutsInternalTestCase {
         }
     }
 
+    public void testExpressionReadsButDoesNotChangeTheDoubleListMapOfATag() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        ActionContext.getContext().withServletRequest(req);
+        container.inject(new Form(stack, req, new MockHttpServletResponse()));
+        OptionTransferSelect select = new OptionTransferSelect(stack, req, new MockHttpServletResponse());
+        container.inject(select);
+        select.setList("{'one','two'}");
+        select.setDoubleList("#{'key':'three'}");
+        select.evaluateParams();
+        stack.push(select);
+        try {
+            assertEquals("three", stack.findValue("attributes.doubleList['key']"));
+
+            assertThrows(StrutsException.class, () -> stack.setValue("attributes.doubleList['key']", "x", true));
+
+            assertEquals("three", ((Map<?, ?>) select.getAttributes().get("doubleList")).get("key"));
+        } finally {
+            stack.pop();
+        }
+    }
+
 }

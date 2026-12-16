@@ -1703,6 +1703,14 @@ public class OgnlUtilTest extends XWorkTestCase {
         assertThat(threadAllowlist.getAllowlist()).contains(Granted.class);
     }
 
+    public void testOgnlUtilBuiltWithoutAThreadAllowlistEvaluatesExpressions() throws OgnlException {
+        Foo foo = new Foo();
+        foo.setTitle("standalone");
+        OgnlUtil standalone = new OgnlUtil();
+
+        assertEquals("standalone", standalone.getValue("title", ognlUtil.createDefaultContext(foo), foo));
+    }
+
     public void testCallMethodWithinGetValueKeepsThreadAllowlistUnchanged() throws OgnlException {
         GrantingBean bean = new GrantingBean(ognlUtil, threadAllowlist);
 

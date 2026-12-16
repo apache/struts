@@ -40,10 +40,21 @@ import org.apache.struts2.views.jsp.ui.TextFieldTag;
 import org.apache.struts2.views.jsp.ui.UpDownSelectTag;
 
 import jakarta.servlet.jsp.tagext.TagSupport;
+import org.apache.struts2.util.ValueStack;
+
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Stack;
+
+import static org.junit.Assert.assertThrows;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Test case for method findAncestor(Class) in Component and some commons
@@ -514,6 +525,59 @@ public class ComponentTest extends AbstractTagTest {
         assertFalse("Submit htmlEscapeBody not false after set false ?", submit.escapeHtmlBody());
         submit.setEscapeHtmlBody(true);
         assertTrue("Submit htmlEscapeBody not true after set true ?", submit.escapeHtmlBody());
+    }
+
+    public void testExpressionReadsTagPropertiesButDoesNotSetThem() {
+        TextField textField = new TextField(stack, request, response);
+        stack.push(textField);
+        try {
+            stack.setValue("label", "x");
+
+            assertNull(textField.label);
+            assertNull(textField.getAttributes().get("label"));
+            assertNotNull(stack.findValue("attributes"));
+        } finally {
+            stack.pop();
+            textField.getComponentStack().pop();
+        }
+    }
+
+    public void testCopyAttributesSetsPropertiesAndKeepsOtherKeysAsAttributes() {
+        TextField textField = new TextField(stack, request, response);
+        try {
+            textField.copyAttributes(Map.of("label", "x", "data-role", "y", "unknownKey", "z"));
+
+            assertEquals("x", textField.label);
+            assertEquals("y", textField.getAttributes().get("data-role"));
+            assertEquals("z", textField.getAttributes().get("unknownKey"));
+            assertFalse(textField.isCopyingAttributes());
+        } finally {
+            textField.getComponentStack().pop();
+        }
+    }
+
+    public void testCopyAttributesMarksTheComponentOnlyWhileCopying() {
+        ValueStack mockedStack = mock(ValueStack.class);
+        when(mockedStack.getContext()).thenReturn(new HashMap<>());
+        Component component = new Component(mockedStack);
+        List<Boolean> copyingDuringSetValue = new ArrayList<>();
+        doAnswer(invocation -> copyingDuringSetValue.add(component.isCopyingAttributes()))
+                .when(mockedStack).setValue("label", "x");
+
+        component.copyAttributes(Map.of("label", "x"));
+
+        assertEquals(List.of(true), copyingDuringSetValue);
+        assertFalse(component.isCopyingAttributes());
+    }
+
+    public void testCopyAttributesClearsTheMarkWhenSettingAValueFails() {
+        ValueStack mockedStack = mock(ValueStack.class);
+        when(mockedStack.getContext()).thenReturn(new HashMap<>());
+        Component component = new Component(mockedStack);
+        doThrow(new StrutsException("Cannot convert value")).when(mockedStack).setValue("label", "x");
+
+        assertThrows(StrutsException.class, () -> component.copyAttributes(Map.of("label", "x")));
+        assertFalse(component.isCopyingAttributes());
     }
 
     /**

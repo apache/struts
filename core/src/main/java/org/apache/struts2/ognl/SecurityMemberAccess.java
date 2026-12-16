@@ -24,6 +24,7 @@ import org.apache.commons.lang3.BooleanUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsConstants;
+import org.apache.struts2.components.Component;
 import org.apache.struts2.inject.Inject;
 import org.apache.struts2.util.ProxyService;
 
@@ -31,6 +32,7 @@ import java.lang.reflect.AccessibleObject;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Member;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -197,6 +199,11 @@ public class SecurityMemberAccess implements MemberAccess {
             return false;
         }
 
+        if (!checkComponentAccess(target, member, propertyName)) {
+            LOG.warn("Member [{}] of tag [{}] can only be read by an expression", member, target);
+            return false;
+        }
+
         if (!checkPublicMemberAccess(member)) {
             LOG.warn("Access to non-public [{}] is blocked!", member);
             return false;
@@ -359,6 +366,26 @@ public class SecurityMemberAccess implements MemberAccess {
      */
     protected boolean checkProxyMemberAccess(Object target, Member member) {
         return !(disallowProxyMemberAccess && proxyService.isProxyMember(member, target));
+    }
+
+    /**
+     * A tag gets its properties from the page that declares it, so an expression may only read them through a
+     * getter. The tag's own {@link Component#copyAttributes(java.util.Map)} is the exception.
+     *
+     * @return {@code true} if member access is allowed
+     */
+    private static boolean checkComponentAccess(Object target, Member member, String propertyName) {
+        if (!(target instanceof Component component) || component.isCopyingAttributes()) {
+            return true;
+        }
+        return propertyName != null && isGetter(member);
+    }
+
+    private static boolean isGetter(Member member) {
+        return member instanceof Method method
+                && Modifier.isPublic(method.getModifiers())
+                && method.getParameterCount() == 0
+                && method.getReturnType() != void.class;
     }
 
     /**

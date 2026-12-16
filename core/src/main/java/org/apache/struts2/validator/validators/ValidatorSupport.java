@@ -113,12 +113,11 @@ public abstract class ValidatorSupport implements Validator, ShortCircuitableVal
             }
 
             message = validatorContext.getText(messageKey, defaultMessage, parsedMessageParameters);
+        } else if (StringUtils.isNotBlank(defaultMessage)) {
+            message = TextParseUtil.translateVariables(defaultMessage, stack);
         } else {
             message = defaultMessage;
         }
-
-        if (StringUtils.isNotBlank(message))
-            message = TextParseUtil.translateVariables(message, stack);
 
         stack.pop();
 

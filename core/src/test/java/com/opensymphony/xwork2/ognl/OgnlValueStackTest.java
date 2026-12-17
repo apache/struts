@@ -93,6 +93,12 @@ public class OgnlValueStackTest extends XWorkTestCase {
         refreshContainerFields();
     }
 
+    @Override
+    protected void tearDown() throws Exception {
+        ognlUtil.applyExpressionMaxLength(null);
+        super.tearDown();
+    }
+
     protected void refreshContainerFields() {
         ognlUtil = container.getInstance(OgnlUtil.class);
         vs = (OgnlValueStack) container.getInstance(ValueStackFactory.class).createValueStack();
@@ -382,6 +388,29 @@ public class OgnlValueStackTest extends XWorkTestCase {
         vs.setValue("name", value);
 
         assertEquals(value, dog.getName());
+    }
+
+    public void testOverrideOverMaxLengthReadsAsNullWithoutBeingCached() {
+        loadConfigurationProviders(new DefaultPropertiesProvider());
+        vs.push(new Dog());
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("name", "\"" + StringUtils.repeat('x', 255) + "\"");
+        vs.setExprOverrides(overrides);
+
+        assertNull(vs.findValue("name"));
+        assertEquals(0, ognlUtil.expressionCacheSize());
+    }
+
+    public void testOverrideWithinMaxLengthReadsAsItsText() {
+        loadConfigurationProviders(new DefaultPropertiesProvider());
+        vs.push(new Dog());
+        String text = StringUtils.repeat('x', 254);
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("name", "\"" + text + "\"");
+        vs.setExprOverrides(overrides);
+
+        assertEquals(text, vs.findValue("name"));
+        assertEquals(1, ognlUtil.expressionCacheSize());
     }
 
     public void testFailsOnMethodThatThrowsException() {

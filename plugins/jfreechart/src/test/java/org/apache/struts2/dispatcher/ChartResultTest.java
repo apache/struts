@@ -129,6 +129,68 @@ public class ChartResultTest extends StrutsTestCase {
         assertTrue(os.isWritten());
     }
 
+    public void testRejectsNonPositiveDimensions() {
+        result.setChart(mockChart);
+        result.setWidth("0");
+        result.setHeight("10");
+
+        assertThrows(IllegalArgumentException.class, () -> result.execute(actionInvocation));
+        assertFalse(os.isWritten());
+
+        result.setWidth("10");
+        result.setHeight("-5");
+
+        assertThrows(IllegalArgumentException.class, () -> result.execute(actionInvocation));
+        assertFalse(os.isWritten());
+    }
+
+    public void testRejectsDimensionsExceedingMaximum() {
+        result.setChart(mockChart);
+        result.setWidth(String.valueOf(ChartResult.DEFAULT_MAX_WIDTH + 1));
+        result.setHeight("10");
+
+        assertThrows(IllegalArgumentException.class, () -> result.execute(actionInvocation));
+        assertFalse(os.isWritten());
+
+        result.setWidth("10");
+        result.setHeight(String.valueOf(ChartResult.DEFAULT_MAX_HEIGHT + 1));
+
+        assertThrows(IllegalArgumentException.class, () -> result.execute(actionInvocation));
+        assertFalse(os.isWritten());
+    }
+
+    public void testCustomMaxDimensionsAreEnforced() throws Exception {
+        result.setChart(mockChart);
+        result.setMaxWidth(100);
+        result.setMaxHeight(100);
+        result.setWidth("101");
+        result.setHeight("50");
+
+        assertThrows(IllegalArgumentException.class, () -> result.execute(actionInvocation));
+        assertFalse(os.isWritten());
+
+        result.setWidth("100");
+        result.setHeight("100");
+        result.execute(actionInvocation);
+        assertTrue(os.isWritten());
+    }
+
+    public void testRejectsNonPositiveMaxDimensionConfiguration() {
+        assertThrows(IllegalArgumentException.class, () -> result.setMaxWidth(0));
+        assertThrows(IllegalArgumentException.class, () -> result.setMaxHeight(-1));
+    }
+
+    public void testRejectsPixelCountIntegerOverflow() {
+        result.setChart(mockChart);
+        result.setMaxWidth(50000);
+        result.setMaxHeight(50000);
+        result.setWidth("50000");
+        result.setHeight("50000");
+
+        assertThrows(IllegalArgumentException.class, () -> result.execute(actionInvocation));
+        assertFalse(os.isWritten());
+    }
+
     private static class MockServletOutputStream extends ServletOutputStream {
         // very simple check that outputStream was written to.
         private boolean written = false;

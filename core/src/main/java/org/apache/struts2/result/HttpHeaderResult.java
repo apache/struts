@@ -186,7 +186,7 @@ public class HttpHeaderResult implements Result {
         if (headers != null) {
             for (Map.Entry<String, String> entry : headers.entrySet()) {
                 String value = entry.getValue();
-                String finalValue = parse ? TextParseUtil.translateVariables(value, stack) : value;
+                String finalValue = conditionalParse(value, stack);
                 response.addHeader(entry.getKey(), finalValue);
             }
         }
@@ -194,18 +194,25 @@ public class HttpHeaderResult implements Result {
         if (status == -1 && error != null) {
             int errorCode = -1;
             try {
-                errorCode = Integer.parseInt(parse ? TextParseUtil.translateVariables(error, stack) : error);
+                errorCode = Integer.parseInt(conditionalParse(error, stack));
             } catch (Exception e) {
                 LOG.error("Cannot parse errorCode [{}] value as Integer!", error, e);
             }
             if (errorCode != -1) {
                 if (errorMessage != null) {
-                    String finalMessage = parse ? TextParseUtil.translateVariables(errorMessage, stack) : errorMessage;
+                    String finalMessage = conditionalParse(errorMessage, stack);
                     response.sendError(errorCode, finalMessage);
                 } else {
                     response.sendError(errorCode);
                 }
             }
         }
+    }
+
+    private String conditionalParse(String param, ValueStack stack) {
+        if (!parse) {
+            return param;
+        }
+        return stack.withoutExprOverrides(() -> TextParseUtil.translateVariables(param, stack));
     }
 }

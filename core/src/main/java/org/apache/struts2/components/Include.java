@@ -119,7 +119,8 @@ public class Include extends Component {
     }
 
     public boolean end(Writer writer, String body) {
-        String page = findString(value, "value", "You must specify the URL to include. Example: /foo.jsp");
+        String page = getStack().withoutExprOverrides(
+            () -> findString(value, "value", "You must specify the URL to include. Example: /foo.jsp"));
         StringBuilder urlBuf = new StringBuilder();
         String encodingForInclude;
 

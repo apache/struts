@@ -47,13 +47,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 import static javax.servlet.http.HttpServletResponse.SC_SEE_OTHER;
+import static org.easymock.EasyMock.anyObject;
 import static org.easymock.EasyMock.createControl;
 import static org.easymock.EasyMock.createMock;
 import static org.easymock.EasyMock.createNiceMock;
 import static org.easymock.EasyMock.expect;
 import static org.easymock.EasyMock.expectLastCall;
+import static org.easymock.EasyMock.getCurrentArguments;
 import static org.easymock.EasyMock.replay;
 
 public class ServletRedirectResultTest extends StrutsInternalTestCase implements StrutsStatics {
@@ -339,6 +342,9 @@ public class ServletRedirectResultTest extends StrutsInternalTestCase implements
         expect(mockValueStack.getActionContext()).andReturn(actionContext);
 
         expect(mockInvocation.getStack()).andReturn(mockValueStack);
+
+        expect(mockValueStack.<Object>withoutExprOverrides(anyObject()))
+            .andAnswer(() -> ((Supplier<?>) getCurrentArguments()[0]).get()).anyTimes();
 
         expect(mockValueStack.findValue("list")).andReturn(paramValues); // no asType !!!
 

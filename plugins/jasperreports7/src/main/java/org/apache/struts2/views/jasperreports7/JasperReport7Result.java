@@ -329,8 +329,8 @@ public class JasperReport7Result extends StrutsResultSupport implements JasperRe
             parsedFormat = FORMAT_PDF;
         }
 
-        parsedContentDisposition = contentDisposition == null ? null : conditionalParse(contentDisposition, invocation);
-        parsedDocumentName = documentName == null ? null : conditionalParse(documentName, invocation);
+        parsedContentDisposition = conditionalParse(contentDisposition, invocation);
+        parsedDocumentName = conditionalParse(documentName, invocation);
 
         parsedReportParameters = conditionalParse(reportParameters, invocation);
     }

@@ -1393,6 +1393,19 @@ public class SelectTest extends AbstractUITagTest {
                 strutsBodyTagsAreReflectionEqual(tag, freshTag));
     }
 
+    public void testListValueKeyIsResolvedToMessage() throws Exception {
+        SelectTag tag = new SelectTag();
+        tag.setName("foo");
+        tag.setList("#{'a':'simpleKey'}");
+        tag.setListValueKey("value");
+        tag.setPageContext(pageContext);
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertThat(writer.toString()).contains(">Simple Message</option>");
+    }
+
     public void testListValueKeyWithoutMessageIsRenderedAsItIs() throws Exception {
         TestAction testAction = (TestAction) action;
         testAction.setFoo("bar");

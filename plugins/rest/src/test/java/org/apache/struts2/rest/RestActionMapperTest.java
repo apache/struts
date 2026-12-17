@@ -31,6 +31,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 public class RestActionMapperTest {
 
@@ -73,6 +74,26 @@ public class RestActionMapperTest {
         ActionMapping mapping = mapper.getMapping(req, configManager);
 
         assertNotNull(mapping);
+    }
+
+    @Test
+    public void testDeclaredNamespaceNotAllowedGivesNoMapping() {
+        config.addPackageConfig("tilde", new PackageConfig.Builder("tilde").namespace("/a~b").build());
+        req.setRequestURI("/myapp/a~b/dog");
+        req.setServletPath("/a~b/dog");
+
+        assertNull(mapper.getMapping(req, configManager));
+    }
+
+    @Test
+    public void testDeclaredNamespaceNotAllowedGivesNoMappingForActionPrefix() {
+        config.addPackageConfig("tilde", new PackageConfig.Builder("tilde").namespace("/a~b").build());
+        req.setRequestURI("/myapp/a~b/dog");
+        req.setServletPath("/a~b/dog");
+        req.addParameter("action:cat", "");
+        mapper.setAllowActionPrefix("true");
+
+        assertNull(mapper.getMapping(req, configManager));
     }
 
     @Test

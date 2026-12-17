@@ -225,6 +225,9 @@ public class RestActionMapper extends DefaultActionMapper {
         }
 
         parseNameAndNamespace(uri, mapping, configManager);
+        if (mapping.getNamespace() == null) {
+            return null;
+        }
 
         handleSpecialParameters(request, mapping);
 
@@ -388,7 +391,11 @@ public class RestActionMapper extends DefaultActionMapper {
             }
         }
 
-        mapping.setNamespace(cleanupNamespaceName(namespace));
+        String allowedNamespace = cleanupNamespaceName(namespace);
+        if (allowedNamespace == null) {
+            return;
+        }
+        mapping.setNamespace(allowedNamespace);
         mapping.setName(name);
     }
 

@@ -129,7 +129,7 @@ public class ConversionErrorFieldValidatorTest extends XWorkTestCase {
         @Override
         public String getText(String key, String defaultValue, List<?> args, ValueStack stack) {
             if ("invalid.fieldvalue.foo".equals(key)) {
-                return "Not a number: $'{'fieldName'}'";
+                return "Not a number: ${fieldName}";
             }
             return super.getText(key, defaultValue, args, stack);
         }

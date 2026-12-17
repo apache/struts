@@ -22,6 +22,7 @@ import org.apache.struts2.ActionContext;
 import org.apache.struts2.FileManager;
 import org.apache.struts2.ModelDrivenAction;
 import org.apache.struts2.SimpleAction;
+import org.apache.struts2.text.LocalizedTextProvider;
 import org.apache.struts2.text.StubTextProvider;
 import org.apache.struts2.StubValueStack;
 import org.apache.struts2.TestBean;
@@ -445,6 +446,39 @@ public class XWorkConverterTest extends XWorkTestCase {
         String message = XWorkConverter.getConversionErrorMessage("quantities['blue-pens']", Integer.class, stack);
 
         assertEquals("Invalid field value for field \"quantities['blue-pens']\".", message);
+    }
+
+    public void testIndexedConversionErrorMessageIsFormattedOnce() {
+        SimpleAction action = new SimpleAction();
+        container.inject(action);
+
+        stack.push(action);
+
+        String message = XWorkConverter.getConversionErrorMessage("beanList[0].title", String.class, stack);
+
+        assertEquals("Can't read the title in row 1.", message);
+    }
+
+    public void testIndexedConversionErrorMessageIsFormattedOnceWhenNoActionProvidesTexts() {
+        container.getInstance(LocalizedTextProvider.class).addDefaultResourceBundle("org/apache/struts2/SimpleAction");
+        stack.push(new TestBean());
+
+        String message = XWorkConverter.getConversionErrorMessage("beanList[0].title", String.class, stack);
+
+        assertEquals("Can't read the title in row 1.", message);
+    }
+
+    public void testDefaultConversionErrorMessageWhenTextProviderAnswersWithTheKey() {
+        stack.push(new StubTextProvider(Map.of()) {
+            @Override
+            public String getText(String key, String defaultValue, List<?> args, ValueStack stack) {
+                return key;
+            }
+        });
+
+        String message = XWorkConverter.getConversionErrorMessage("count", int.class, stack);
+
+        assertEquals("Invalid field value for field \"count\".", message);
     }
 
     public void testLocalizedDateConversion() {

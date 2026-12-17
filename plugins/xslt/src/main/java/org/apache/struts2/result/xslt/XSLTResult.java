@@ -167,7 +167,8 @@ public class XSLTResult implements Result {
 
         if (parse) {
             ValueStack stack = invocation.getStack();
-            location = TextParseUtil.translateVariables(location, stack);
+            String configuredLocation = location;
+            location = stack.withoutExprOverrides(() -> TextParseUtil.translateVariables(configuredLocation, stack));
         }
 
         try {
@@ -207,7 +208,7 @@ public class XSLTResult implements Result {
             Object result = invocation.getAction();
             if (exposedValue != null) {
                 ValueStack stack = invocation.getStack();
-                result = stack.findValue(exposedValue);
+                result = stack.withoutExprOverrides(() -> stack.findValue(exposedValue));
             }
 
             Source xmlSource = getDOMSourceForStack(result);

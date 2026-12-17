@@ -42,7 +42,9 @@ import javax.xml.transform.URIResolver;
 import javax.xml.transform.stream.StreamSource;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -116,6 +118,32 @@ public class XSLTResultTest extends StrutsTestCase {
         String out = response.getContentAsString();
         TestCase.assertTrue(out.startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"));
         TestCase.assertTrue(out.contains("<result xmlns=\"http://www.w3.org/TR/xhtml1/strict\""));
+    }
+
+    public void testStylesheetLocationIsBuiltFromThePropertyValueWhenTheStackHasAnOverride() throws Exception {
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("top.myLocation", "\"nofile.xsl\"");
+        stack.setExprOverrides(overrides);
+
+        result.setParse(true);
+        result.setStylesheetLocation("${top.myLocation}");
+        result.execute(mai);
+
+        String out = response.getContentAsString();
+        TestCase.assertTrue(out.contains("<result xmlns=\"http://www.w3.org/TR/xhtml1/strict\""));
+    }
+
+    public void testExposedValueIsReadFromThePropertyValueWhenTheStackHasAnOverride() throws Exception {
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("top", "\"submitted\"");
+        stack.setExprOverrides(overrides);
+
+        result.setParse(false);
+        result.setExposedValue("top");
+        result.setStylesheetLocation("XSLTResultTest2.xsl");
+        result.execute(mai);
+
+        TestCase.assertTrue(response.getContentAsString().contains("Hello Santa Claus how are you?"));
     }
 
     public void testTransform2() throws Exception {

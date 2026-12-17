@@ -218,7 +218,7 @@ public class JSONResult implements Result {
         Object rootObject;
         if (this.root != null) {
             LOG.debug("Root was defined as [{}], searching stack for it", this.root);
-            rootObject = stack.findValue(root);
+            rootObject = stack.withoutExprOverrides(() -> stack.findValue(root));
         } else {
             LOG.debug("Root was not defined, searching for #action");
             rootObject = stack.findValue("#action");

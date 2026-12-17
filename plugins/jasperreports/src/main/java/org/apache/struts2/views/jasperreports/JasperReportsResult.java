@@ -144,14 +144,14 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
     protected String dataSource;
     private String parsedDataSource;
     protected String format;
+    private String parsedFormat;
     protected String documentName;
+    private String parsedDocumentName;
     protected String contentDisposition;
+    private String parsedContentDisposition;
     protected String delimiter;
     protected String imageServletUrl = "/images/";
     protected String timeZone;
-    private String parsedFormat;
-    private String parsedDocumentName;
-    private String parsedContentDisposition;
     protected boolean wrapField = true;
 
     /**
@@ -476,8 +476,8 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
             parsedFormat = FORMAT_PDF;
         }
 
-        parsedContentDisposition = contentDisposition == null ? null : conditionalParse(contentDisposition, invocation);
-        parsedDocumentName = documentName == null ? null : conditionalParse(documentName, invocation);
+        parsedContentDisposition = conditionalParse(contentDisposition, invocation);
+        parsedDocumentName = conditionalParse(documentName, invocation);
 
         parsedReportParameters = conditionalParse(reportParameters, invocation);
         parsedExportParameters = conditionalParse(exportParameters, invocation);

@@ -67,6 +67,7 @@ from the HTTP request to the operation the report names:
 
 | Hop | What carries the input | file:line read / test executed |
 |---|---|---|
+| application precondition | what the application must contain for this path to exist: a property, a result, a template line, a message | … |
 | request → framework entry | e.g. `Dispatcher`, a mapper, a multipart parser | … |
 | framework gate(s) | name/value checks, converters, allowlists | … |
 | framework → sink | the call that performs the dangerous operation | … |
@@ -76,18 +77,36 @@ hop covered only by a memory note, an earlier triage, or the reporter's own desc
 traced". When the report names a second channel ("also reflected via tags", "also via cookies"), that
 channel gets its own row.
 
-The table decides ownership, which is the verdict's first sentence:
+The table decides ownership, which is the verdict's first sentence. Before the verdict, write the
+**faulty-step sentence**: one sentence naming the framework step that is wrong, with nothing in it
+that the developer wrote — no property, result, template line or message of the application.
 
-- **The framework accepts the input and operates on it** — a request parameter bound through type
-  conversion, a header the framework parses, a body the framework reads, a value a framework tag
-  formats. The developer only declared a type or used a tag as documented. **Framework fault**,
-  whatever the developer could have validated afterwards.
+- **The sentence can be written** — the framework evaluates the same text twice, builds an
+  expression from request text, does not enforce a control it documents, reads or retains without a
+  bound, formats a value into its own output without the escaping §8.8 promises. **Framework
+  fault**, whatever the developer could have validated afterwards. A demanding application
+  precondition lowers the rating; it does not move the disposition to hardening. The step breaks
+  a §8 property or a documented control: `VALID`. No §8 property names it: `MODEL-GAP`.
+- **The sentence needs the application to make sense** — no §8 property and no documented control
+  breaks, every framework step does what it is designed and documented to do, and the exposure comes
+  from where the application placed a property a request can influence. A mechanism that does what
+  it was built for and also reaches a place it was not built for is a design that is too broad;
+  while that reach breaks no §8 property and no documented control, it is not a faulty step.
+  Only a reach that breaks one of those goes back to the first bullet. Two questions settle the
+  rest. Would a plainly request-bound `String` property in the same place give the same outcome?
+  Then the placement is exposed on its own, and the application owns it. Is the application's
+  property that plain `String`, with no framework mechanism changing its value? Then there is no
+  framework part: the next bullet applies. Otherwise a framework mechanism carried the value
+  further than the application wrote, and that is the framework's part, at `VALID-HARDENING` —
+  [`SECURITY.md`](../../../SECURITY.md) control test, [`THREAT_MODEL.md`](../../../THREAT_MODEL.md)
+  §2, §13. The framework narrows the exposure; checking that the approach is sound stays with the
+  developer.
 - **The developer hands the input to a framework evaluation capability** — `findValue(request
   string)`, `getText(request string)`, a template-authored `%{}` around a request value, an action
   that moves an upload to the web root. **Application fault.** State the boundary and which hop the
   application owns.
-- **Both**: the framework-owned part (a deny-list gap, a missing bound) is still a framework finding
-  at its own severity, usually hardening; the application-owned part is not.
+- **Both**: the framework-owned part (a deny-list gap, a mechanism that reaches too far) is still a
+  framework finding at its own severity, usually hardening; the application-owned part is not.
 
 Prefer an executed walk: push the payload through the real entry point (`ParametersInterceptor`,
 the tag, the converter) beside a direct call to the sink. Same string, two routes, one fires — that
@@ -241,6 +260,7 @@ exchange with them.
 - Citing the reporter's line number without having traced its call path.
 - Asserting "no gate / no check exists" without having grepped for it.
 - The sink fires in a direct probe and you are about to write the verdict — where is the path table? A mechanism without a request path is not yet a finding.
+- About to write `VALID` or `MODEL-GAP` and your faulty-step sentence names something the developer wrote and cannot be rewritten without it — it is neither: `VALID-HARDENING`, or application responsibility when no framework mechanism changes the value.
 - About to confirm an earlier verdict, or fill a path hop, from a memory note — that hop is "not traced" until you read it this session.
 - Two of your own claims contradict each other → at least one is unverified. Stop and verify both.
 - Promising a fix/warning "we'll add" without checking it isn't already there.
@@ -263,7 +283,9 @@ exchange with them.
 | "I'll add a mitigation to strengthen the rejection" | An unverified mitigation that's wrong discredits the whole response. Verify or omit. |
 | "It rejects the payload, obviously" | Confirm the specific PoC string fails the specific filter (e.g. full-match regex `ACCEPTED_PATTERN`). |
 | "The gadget fires, so the report is confirmed" | The gadget is the mechanism. The verdict needs the path: does framework code carry a request value into it? |
-| "The developer declared the type / used the tag, so it's their problem" | Declaring a `BigDecimal` property or rendering a value with `<s:property>` is documented use. The framework does the parsing or formatting; the fault is the framework's. |
+| "The developer declared the type / used the tag, so it's their problem" | When the framework's own parsing or formatting of that value is the faulty step — a `BigDecimal` parsed without a bound, a tag that does not escape — the fault is the framework's. Write the faulty-step sentence; it decides. |
+| "Each piece is a documented feature, so the framework must defend the combination" | An application pattern is not an optional feature (`THREAT_MODEL.md` §2). With no faulty step to name, the finding is `VALID-HARDENING` at most, and application responsibility when no framework mechanism changes the value. |
+| "No §8 property covers it and it isn't a listed anti-pattern, so it's `MODEL-GAP`" | `VALID-HARDENING` covers a sound framework step used in an exposed place. `MODEL-GAP` is for a faulty step no §8 property names. |
 | "The earlier triage already walked the request channels" | Then it is quick to walk again. A hop you did not read this session goes in the table as "not traced". |
 | "We should add a startup warning" | Grep first — the warning frequently already exists. |
 | "Not a vuln in default config" | Either it's a vuln or it's operator-owned opt-in. The default-config hedge muddies both. |

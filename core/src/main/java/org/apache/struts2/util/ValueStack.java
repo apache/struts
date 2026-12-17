@@ -21,6 +21,7 @@ package org.apache.struts2.util;
 import org.apache.struts2.ActionContext;
 
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * ValueStack allows multiple beans to be pushed in and dynamic EL expressions to be evaluated against it. When
@@ -66,6 +67,20 @@ public interface ValueStack {
      * @return the override map, <tt>null</tt> if not set.
      */
     Map<Object, Object> getExprOverrides();
+
+    /**
+     * Runs an evaluation that sees the values held by the objects on the stack, leaving the override map aside for
+     * its duration. The override map is in place again when the evaluation ends. An implementation that applies an
+     * override map overrides this method; the default runs the evaluation as it is.
+     *
+     * @param evaluation the evaluation to run
+     * @param <T>        the type of the evaluated value
+     * @return what the evaluation returned
+     * @since 7.6.0
+     */
+    default <T> T withoutExprOverrides(Supplier<T> evaluation) {
+        return evaluation.get();
+    }
 
     /**
      * Get the CompoundRoot which holds the objects pushed onto the stack

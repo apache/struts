@@ -19,6 +19,7 @@
 package org.apache.struts2.test.util;
 
 import org.apache.struts2.ActionContext;
+import org.apache.struts2.ActionSupport;
 import org.apache.struts2.util.ListEntry;
 import org.apache.struts2.util.StrutsUtil;
 import org.apache.struts2.util.ValueStack;
@@ -45,7 +46,7 @@ public class StrutsUtilTest extends StrutsInternalTestCase {
 
     @Override
     protected Class<?>[] allowlistedFixtureClasses() {
-        return new Class<?>[]{MyBean.class, FooBean.class, FooBarBean.class};
+        return new Class<?>[]{MyBean.class, FooBean.class, FooBarBean.class, LabelBean.class};
     }
 
     protected ValueStack stack = null;
@@ -122,9 +123,37 @@ public class StrutsUtilTest extends StrutsInternalTestCase {
     }
 
     public void testGetTextMethodWithSingleQuote() {
-        String expression = "xwork.error.action.execution') + getText('xwork.error.action.execution";
-        String text = strutsUtil.getText(expression);
-        assertNull(text);
+        stack.push(new ActionSupport());
+        String key = "it's.missing";
+
+        assertEquals(key, strutsUtil.getText(key));
+    }
+
+    public void testGetTextReturnsKeyWithoutMessage() {
+        stack.push(new ActionSupport());
+
+        assertEquals("missing.title", strutsUtil.getText("missing.title"));
+    }
+
+    public void testGetTextReturnsKeyWithPlaceholderAsItIs() {
+        stack.push(new MyBean());
+        stack.push(new ActionSupport());
+        String key = "missing.${myString}";
+
+        assertEquals(key, strutsUtil.getText(key));
+    }
+
+    public void testGetTextReturnsKeyWithEscapeSequenceAsItIs() {
+        stack.push(new ActionSupport());
+        String key = "missing.it\\u0027s";
+
+        assertEquals(key, strutsUtil.getText(key));
+    }
+
+    public void testGetTextAsksOnlyTextProviders() {
+        stack.push(new LabelBean());
+
+        assertEquals("missing.title", strutsUtil.getText("missing.title"));
     }
 
 
@@ -241,6 +270,12 @@ public class StrutsUtilTest extends StrutsInternalTestCase {
 
         public boolean getMyBoolean(boolean bool) {
             return bool;
+        }
+    }
+
+    public static class LabelBean {
+        public String getText(String key) {
+            return "label from bean";
         }
     }
 

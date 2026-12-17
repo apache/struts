@@ -83,7 +83,29 @@ public class JSONActionRedirectResultTest extends StrutsTestCase {
         result.execute(this.invocation);
 
         String content = response.getContentAsString();
-        assertEquals("{\"location\": \"/targetAction.action\"}", content);
+        assertEquals("{\"location\": \"\\/targetAction.action\"}", content);
+        assertEquals(200, response.getStatus());
+    }
+
+    public void testJsonRedirectEscapesQuoteInAnchor() throws Exception {
+        JSONActionRedirectResult result = new JSONActionRedirectResult();
+        result.setActionName("targetAction");
+        result.setAnchor("%{'has\"quote'}");
+        result.setActionMapper(actionMapper);
+        result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
+        result.setQueryStringBuilder(queryStringBuilder);
+
+        request.setParameter("struts.enableJSONValidation", "true");
+        request.setParameter("struts.validateOnly", "false");
+
+        Object action = new Object();
+        stack.push(action);
+
+        this.invocation.setAction(action);
+        result.execute(this.invocation);
+
+        String content = response.getContentAsString();
+        assertEquals("{\"location\": \"\\/targetAction.action#has\\\"quote\"}", content);
         assertEquals(200, response.getStatus());
     }
 

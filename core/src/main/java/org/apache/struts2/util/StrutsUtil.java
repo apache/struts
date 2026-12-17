@@ -19,6 +19,7 @@
 package org.apache.struts2.util;
 
 import com.opensymphony.xwork2.ObjectFactory;
+import com.opensymphony.xwork2.TextProvider;
 import com.opensymphony.xwork2.util.ClassLoaderUtil;
 import com.opensymphony.xwork2.util.TextParseUtil;
 import com.opensymphony.xwork2.util.ValueStack;
@@ -128,7 +129,13 @@ public class StrutsUtil {
     }
 
     public String getText(String text) {
-        return (String) stack.findValue("getText('" + text.replace('\'', '"') + "')");
+        for (Object o : stack.getRoot()) {
+            if (o instanceof TextProvider) {
+                String message = ((TextProvider) o).getText(text, null, emptyList(), stack);
+                return message != null ? message : text;
+            }
+        }
+        return text;
     }
 
     /*

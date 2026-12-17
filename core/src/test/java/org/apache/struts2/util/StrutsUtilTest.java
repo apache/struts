@@ -19,7 +19,9 @@
 package org.apache.struts2.util;
 
 import com.opensymphony.xwork2.ActionContext;
+import com.opensymphony.xwork2.ActionSupport;
 import com.opensymphony.xwork2.test.StrutsUtilBean;
+import com.opensymphony.xwork2.test.StrutsUtilLabelBean;
 import com.opensymphony.xwork2.util.ValueStack;
 import org.apache.struts2.StrutsInternalTestCase;
 import org.apache.struts2.TestAction;
@@ -114,9 +116,37 @@ public class StrutsUtilTest extends StrutsInternalTestCase {
     }
 
     public void testGetTextMethodWithSingleQuote() {
-        String expression = "xwork.error.action.execution') + getText('xwork.error.action.execution";
-        String text = strutsUtil.getText(expression);
-        assertNull(text);
+        stack.push(new ActionSupport());
+        String key = "it's.missing";
+
+        assertEquals(key, strutsUtil.getText(key));
+    }
+
+    public void testGetTextReturnsKeyWithoutMessage() {
+        stack.push(new ActionSupport());
+
+        assertEquals("missing.title", strutsUtil.getText("missing.title"));
+    }
+
+    public void testGetTextReturnsKeyWithPlaceholderAsItIs() {
+        stack.push(new StrutsUtilBean());
+        stack.push(new ActionSupport());
+        String key = "missing.${myString}";
+
+        assertEquals(key, strutsUtil.getText(key));
+    }
+
+    public void testGetTextReturnsKeyWithEscapeSequenceAsItIs() {
+        stack.push(new ActionSupport());
+        String key = "missing.it\\u0027s";
+
+        assertEquals(key, strutsUtil.getText(key));
+    }
+
+    public void testGetTextAsksOnlyTextProviders() {
+        stack.push(new StrutsUtilLabelBean());
+
+        assertEquals("missing.title", strutsUtil.getText("missing.title"));
     }
 
 

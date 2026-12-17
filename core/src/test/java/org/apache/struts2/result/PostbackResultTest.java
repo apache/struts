@@ -130,7 +130,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         context.put(ServletActionContext.HTTP_REQUEST, req);
         context.put(ServletActionContext.HTTP_RESPONSE, res);
         result.execute(mockInvocation);
-        assertEquals("<!DOCTYPE html><html><body><form action=\"/myNamespace0/myAction0!myMethod0.action\" method=\"POST\">" +
+        assertEquals("<!DOCTYPE html><html><body><form action=\"/myNamespace${1-1}/myAction${1-1}!myMethod${1-1}.action\" method=\"POST\">" +
                 "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
 
         control.verify();

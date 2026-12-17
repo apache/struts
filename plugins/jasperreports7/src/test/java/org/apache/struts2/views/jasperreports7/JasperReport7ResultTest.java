@@ -23,6 +23,7 @@ import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.WriteListener;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpServletResponseWrapper;
+import net.sf.jasperreports.engine.JRParameter;
 import net.sf.jasperreports.engine.JasperCompileManager;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionInvocation;
@@ -31,16 +32,19 @@ import org.apache.struts2.mock.MockActionInvocation;
 import org.apache.struts2.security.NotExcludedAcceptedPatternsChecker;
 import org.apache.struts2.util.ClassLoaderUtil;
 import org.apache.struts2.util.ValueStack;
+import org.springframework.mock.web.MockHttpServletResponse;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -400,6 +404,75 @@ public class JasperReport7ResultTest extends StrutsTestCase {
         // then
         assertThat(response.getHeader("Content-disposition"))
                 .isEqualTo("inline; filename=\"sales \\\"Q1\\\"; 2026draft.xml\"");
+    }
+
+    public void testDocumentNameIsEvaluatedFromConfigurationOnEachExecution() throws Exception {
+        result.setDataSource("{#{'firstName':'ignore', 'lastName':'ignore'}}");
+        result.setDocumentName("${reportName}");
+
+        stack.set("reportName", "first");
+        MockHttpServletResponse firstResponse = executeWithNewResponse();
+        stack.set("reportName", "second");
+        MockHttpServletResponse secondResponse = executeWithNewResponse();
+
+        assertEquals("inline; filename=\"first.xml\"", firstResponse.getHeader("Content-disposition"));
+        assertEquals("inline; filename=\"second.xml\"", secondResponse.getHeader("Content-disposition"));
+    }
+
+    public void testContentDispositionIsEvaluatedFromConfigurationOnEachExecution() throws Exception {
+        result.setDataSource("{#{'firstName':'ignore', 'lastName':'ignore'}}");
+        result.setContentDisposition("${disposition}");
+
+        stack.set("disposition", "inline");
+        MockHttpServletResponse firstResponse = executeWithNewResponse();
+        stack.set("disposition", "attachment");
+        MockHttpServletResponse secondResponse = executeWithNewResponse();
+
+        assertEquals("inline", firstResponse.getHeader("Content-disposition"));
+        assertEquals("attachment", secondResponse.getHeader("Content-disposition"));
+    }
+
+    public void testFormatIsEvaluatedFromConfigurationOnEachExecution() throws Exception {
+        result.setDataSource("{#{'firstName':'ignore', 'lastName':'ignore'}}");
+        result.setFormat("${reportFormat}");
+
+        stack.set("reportFormat", JasperReport7Constants.FORMAT_XML);
+        MockHttpServletResponse firstResponse = executeWithNewResponse();
+        stack.set("reportFormat", JasperReport7Constants.FORMAT_CSV);
+        MockHttpServletResponse secondResponse = executeWithNewResponse();
+
+        assertEquals("text/xml", firstResponse.getContentType());
+        assertEquals("text/csv", secondResponse.getContentType());
+    }
+
+    public void testTimeZoneIsEvaluatedFromConfigurationOnEachExecution() throws Exception {
+        List<TimeZone> timeZones = new ArrayList<>();
+        result = new JasperReport7Result() {
+            @Override
+            protected void applyTimeZone(ActionInvocation invocation, Map<String, Object> parameters) {
+                super.applyTimeZone(invocation, parameters);
+                timeZones.add((TimeZone) parameters.get(JRParameter.REPORT_TIME_ZONE));
+            }
+        };
+        container.inject(result);
+        compileAndUseReport("simple.jrxml");
+        result.setFormat(JasperReport7Constants.FORMAT_XML);
+        result.setDataSource("{#{'firstName':'ignore', 'lastName':'ignore'}}");
+        result.setTimeZone("${reportTimeZone}");
+
+        stack.set("reportTimeZone", "Europe/Warsaw");
+        executeWithNewResponse();
+        stack.set("reportTimeZone", "America/New_York");
+        executeWithNewResponse();
+
+        assertThat(timeZones).extracting(TimeZone::getID).containsExactly("Europe/Warsaw", "America/New_York");
+    }
+
+    private MockHttpServletResponse executeWithNewResponse() throws Exception {
+        MockHttpServletResponse newResponse = new MockHttpServletResponse();
+        ActionContext.getContext().withServletResponse(newResponse);
+        result.execute(this.invocation);
+        return newResponse;
     }
 
     @Override

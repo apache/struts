@@ -132,6 +132,9 @@ public class JasperReport7Result extends StrutsResultSupport implements JasperRe
     protected String documentName;
     protected String contentDisposition;
     protected String timeZone;
+    private String parsedFormat;
+    private String parsedDocumentName;
+    private String parsedContentDisposition;
 
     protected boolean wrapField = true;
 
@@ -163,7 +166,7 @@ public class JasperReport7Result extends StrutsResultSupport implements JasperRe
     protected void doExecute(String finalLocation, ActionInvocation invocation) throws Exception {
         initializeProperties(invocation);
 
-        LOG.debug("Creating JasperReport for dataSource: {} and format: {}", dataSource, format);
+        LOG.debug("Creating JasperReport for dataSource: {} and format: {}", dataSource, parsedFormat);
         // Construct the data source for the report.
         ValueStack stack = invocation.getStack();
         Connection reportConnection = (Connection) stack.findValue(connection);
@@ -212,18 +215,18 @@ public class JasperReport7Result extends StrutsResultSupport implements JasperRe
         }
 
         try {
-            LOG.debug("Export the print object to the desired output format: {}", format);
+            LOG.debug("Export the print object to the desired output format: {}", parsedFormat);
             Container container = invocation.getInvocationContext().getContainer();
-            JasperReport7ExporterProvider<?> exporterProvider = container.getInstance(JasperReport7ExporterProvider.class, format);
+            JasperReport7ExporterProvider<?> exporterProvider = container.getInstance(JasperReport7ExporterProvider.class, parsedFormat);
             if (exporterProvider == null) {
-                exporterProvider = container.getInstance(JasperReport7ExporterProvider.class, format.toLowerCase(Locale.ROOT));
+                exporterProvider = container.getInstance(JasperReport7ExporterProvider.class, parsedFormat.toLowerCase(Locale.ROOT));
             }
             if (exporterProvider == null) {
-                throw new StrutsException("No exporter found for format: " + format);
+                throw new StrutsException("No exporter found for format: " + parsedFormat);
             }
             exportReport(invocation, jasperPrint, exporterProvider);
         } catch (StrutsException e) {
-            LOG.error("Error producing: {} report for uri: {}", format, systemId, e);
+            LOG.error("Error producing: {} report for uri: {}", parsedFormat, systemId, e);
             throw new ServletException(e.getMessage(), e);
         } finally {
             try {
@@ -261,9 +264,9 @@ public class JasperReport7Result extends StrutsResultSupport implements JasperRe
 
     protected void applyTimeZone(ActionInvocation invocation, Map<String, Object> parameters) {
         if (timeZone != null) {
-            timeZone = conditionalParse(timeZone, invocation);
-            LOG.debug("Puts timezone in jasper report parameter: {}", timeZone);
-            final TimeZone tz = TimeZone.getTimeZone(timeZone);
+            String timeZoneId = conditionalParse(timeZone, invocation);
+            LOG.debug("Puts timezone in jasper report parameter: {}", timeZoneId);
+            final TimeZone tz = TimeZone.getTimeZone(timeZoneId);
             if (tz != null) {
                 parameters.put(JRParameter.REPORT_TIME_ZONE, tz);
             }
@@ -286,7 +289,7 @@ public class JasperReport7Result extends StrutsResultSupport implements JasperRe
         try {
             Exporter<?, ?, ?, ?> exporter = exporterProvider.createExporter(invocation, jasperPrint);
 
-            LOG.debug("Exporting report: {} as: {} and flushing response stream", jasperPrint.getName(), format);
+            LOG.debug("Exporting report: {} as: {} and flushing response stream", jasperPrint.getName(), parsedFormat);
             exporter.exportReport();
             response.getOutputStream().flush();
         } catch (Exception e) {
@@ -297,13 +300,13 @@ public class JasperReport7Result extends StrutsResultSupport implements JasperRe
     private HttpServletResponse prepapreHttpServletResponse(ActionInvocation invocation) {
         HttpServletResponse response = invocation.getInvocationContext().getServletResponse();
 
-        if (contentDisposition != null || documentName != null) {
+        if (parsedContentDisposition != null || parsedDocumentName != null) {
             final StringBuilder tmp = new StringBuilder();
-            tmp.append((contentDisposition == null) ? "inline" : contentDisposition);
+            tmp.append((parsedContentDisposition == null) ? "inline" : parsedContentDisposition);
 
-            if (documentName != null) {
+            if (parsedDocumentName != null) {
                 tmp.append("; filename=");
-                tmp.append(quoteFileName(documentName + "." + format));
+                tmp.append(quoteFileName(parsedDocumentName + "." + parsedFormat));
             }
 
             response.setHeader("Content-disposition", tmp.toString());
@@ -321,18 +324,13 @@ public class JasperReport7Result extends StrutsResultSupport implements JasperRe
             parsedDataSource = conditionalParse(dataSource, invocation);
         }
 
-        format = conditionalParse(format, invocation);
-        if (StringUtils.isEmpty(format)) {
-            format = FORMAT_PDF;
+        parsedFormat = conditionalParse(format, invocation);
+        if (StringUtils.isEmpty(parsedFormat)) {
+            parsedFormat = FORMAT_PDF;
         }
 
-        if (contentDisposition != null) {
-            contentDisposition = conditionalParse(contentDisposition, invocation);
-        }
-
-        if (documentName != null) {
-            documentName = conditionalParse(documentName, invocation);
-        }
+        parsedContentDisposition = contentDisposition == null ? null : conditionalParse(contentDisposition, invocation);
+        parsedDocumentName = documentName == null ? null : conditionalParse(documentName, invocation);
 
         parsedReportParameters = conditionalParse(reportParameters, invocation);
     }

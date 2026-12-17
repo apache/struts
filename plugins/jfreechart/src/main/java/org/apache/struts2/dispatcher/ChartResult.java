@@ -184,16 +184,18 @@ public class ChartResult extends StrutsResultSupport {
      */
     public void doExecute(String finalLocation, ActionInvocation invocation) throws Exception {
 
-        initializeProperties(invocation);
-        
+        String finalHeight = height == null ? null : conditionalParse(height, invocation);
+        String finalWidth = width == null ? null : conditionalParse(width, invocation);
+        String finalType = type == null ? DEFAULT_TYPE : conditionalParse(type, invocation);
+
         if (!chartSet) // if our chart hasn't been set (by the testcase), we'll look it up in the value stack
             chart = (JFreeChart) invocation.getStack().findValue(value, JFreeChart.class);
         if (chart == null) // we need to have a chart object - if not, blow up
             throw new NullPointerException("No JFreeChart object found on the stack with name " + value);
         // make sure we have some value for the width and height
-        if (height == null)
+        if (finalHeight == null)
             throw new NullPointerException("No height parameter was given.");
-        if (width == null)
+        if (finalWidth == null)
             throw new NullPointerException("No width parameter was given.");
 
         // get a reference to the servlet output stream to write our chart image to
@@ -201,42 +203,18 @@ public class ChartResult extends StrutsResultSupport {
         OutputStream os = response.getOutputStream();
         try {
             // check the type to see what kind of output we have to produce
-            if ("png".equalsIgnoreCase(type)) {
+            if ("png".equalsIgnoreCase(finalType)) {
                 response.setContentType("image/png");
-                ChartUtils.writeChartAsPNG(os, chart, getIntValueFromString(width), getIntValueFromString(height));
+                ChartUtils.writeChartAsPNG(os, chart, getIntValueFromString(finalWidth), getIntValueFromString(finalHeight));
             }
-            else if ("jpg".equalsIgnoreCase(type) || "jpeg".equalsIgnoreCase(type)) {
+            else if ("jpg".equalsIgnoreCase(finalType) || "jpeg".equalsIgnoreCase(finalType)) {
                 response.setContentType("image/jpg");
-                ChartUtils.writeChartAsJPEG(os, chart, getIntValueFromString(width), getIntValueFromString(height));
+                ChartUtils.writeChartAsJPEG(os, chart, getIntValueFromString(finalWidth), getIntValueFromString(finalHeight));
             }
             else
-                throw new IllegalArgumentException(type + " is not a supported render type (only JPG and PNG are).");
+                throw new IllegalArgumentException(finalType + " is not a supported render type (only JPG and PNG are).");
         } finally {
             if (os != null) os.flush();
-        }
-    }
-
-    /**
-     * Sets up result properties, parsing etc.
-     *
-     * @param invocation Current invocation.
-     */
-    private void initializeProperties(ActionInvocation invocation) {
-
-        if (height != null) {
-            height = conditionalParse(height, invocation);
-        }
-
-        if (width != null) {
-            width = conditionalParse(width, invocation);
-        }
-
-        if (type != null) {
-            type = conditionalParse(type, invocation);
-        }
-        
-        if ( type == null) {
-            type = DEFAULT_TYPE;
         }
     }
 

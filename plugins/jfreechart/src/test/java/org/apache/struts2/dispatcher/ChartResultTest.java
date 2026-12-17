@@ -29,9 +29,13 @@ import org.jfree.chart.ChartFactory;
 import org.jfree.chart.JFreeChart;
 import org.jfree.data.general.DefaultPieDataset;
 
+import javax.imageio.ImageIO;
 import javax.servlet.ServletOutputStream;
 import javax.servlet.WriteListener;
 import javax.servlet.http.HttpServletResponse;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
 
@@ -136,11 +140,56 @@ public class ChartResultTest extends StrutsTestCase {
         result.execute(actionInvocation);
 
         EasyMock.verify(responseMock);
-        assertEquals(result.getHeight(), stack.findValue("myHeight").toString());
-        assertEquals(result.getWidth(), stack.findValue("myWidth").toString());
-        assertEquals("250", result.getHeight().toString());
-        assertEquals("150", result.getWidth().toString());
+        assertEquals("${myHeight}", result.getHeight());
+        assertEquals("${myWidth}", result.getWidth());
         assertTrue(os.isWritten());
+    }
+
+    public void testSizeIsEvaluatedFromConfigurationOnEachExecution() throws Exception {
+        CapturingServletOutputStream firstOutput = new CapturingServletOutputStream();
+        CapturingServletOutputStream secondOutput = new CapturingServletOutputStream();
+        EasyMock.expect(responseMock.getOutputStream()).andReturn(firstOutput).andReturn(secondOutput);
+        EasyMock.replay(responseMock, mockActionProxy, actionInvocation);
+        ChartResult result = new ChartResult();
+        result.setChart(mockChart);
+        result.setHeight("${myHeight}");
+        result.setWidth("${myWidth}");
+
+        stack.set("myHeight", 250);
+        stack.set("myWidth", 150);
+        result.execute(actionInvocation);
+        stack.set("myHeight", 120);
+        stack.set("myWidth", 90);
+        result.execute(actionInvocation);
+
+        BufferedImage first = firstOutput.readImage();
+        BufferedImage second = secondOutput.readImage();
+        assertEquals(250, first.getHeight());
+        assertEquals(150, first.getWidth());
+        assertEquals(120, second.getHeight());
+        assertEquals(90, second.getWidth());
+    }
+
+    public void testTypeIsEvaluatedFromConfigurationOnEachExecution() throws Exception {
+        responseMock = EasyMock.createStrictMock(HttpServletResponse.class);
+        ServletActionContext.setResponse(responseMock);
+        EasyMock.expect(responseMock.getOutputStream()).andReturn(os);
+        responseMock.setContentType("image/png");
+        EasyMock.expect(responseMock.getOutputStream()).andReturn(os);
+        responseMock.setContentType("image/jpg");
+        EasyMock.replay(responseMock, mockActionProxy, actionInvocation);
+        ChartResult result = new ChartResult();
+        result.setChart(mockChart);
+        result.setHeight("10");
+        result.setWidth("10");
+        result.setType("${myType}");
+
+        stack.set("myType", "png");
+        result.execute(actionInvocation);
+        stack.set("myType", "jpg");
+        result.execute(actionInvocation);
+
+        EasyMock.verify(responseMock);
     }
 
     protected void setUp() throws Exception {
@@ -201,6 +250,30 @@ public class ChartResultTest extends StrutsTestCase {
         @Override
         public void setWriteListener(WriteListener writeListener) {
             // no-op
+        }
+    }
+
+    private static class CapturingServletOutputStream extends ServletOutputStream {
+
+        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+
+        BufferedImage readImage() throws IOException {
+            return ImageIO.read(new ByteArrayInputStream(bytes.toByteArray()));
+        }
+
+        @Override
+        public void write(int b) {
+            bytes.write(b);
+        }
+
+        @Override
+        public boolean isReady() {
+            return true;
+        }
+
+        @Override
+        public void setWriteListener(WriteListener writeListener) {
+            throw new UnsupportedOperationException();
         }
     }
 }

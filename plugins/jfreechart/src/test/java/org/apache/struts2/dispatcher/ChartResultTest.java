@@ -26,13 +26,19 @@ import org.apache.struts2.util.ValueStack;
 import org.jfree.chart.ChartFactory;
 import org.jfree.chart.JFreeChart;
 import org.jfree.data.general.DefaultPieDataset;
+import org.mockito.InOrder;
 
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.WriteListener;
 import jakarta.servlet.http.HttpServletResponse;
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
 import static org.junit.Assert.assertThrows;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -122,11 +128,67 @@ public class ChartResultTest extends StrutsTestCase {
 
         result.execute(actionInvocation);
 
-        assertEquals(result.getHeight(), stack.findValue("myHeight").toString());
-        assertEquals(result.getWidth(), stack.findValue("myWidth").toString());
-        assertEquals("250", result.getHeight());
-        assertEquals("150", result.getWidth());
+        assertEquals("${myHeight}", result.getHeight());
+        assertEquals("${myWidth}", result.getWidth());
         assertTrue(os.isWritten());
+    }
+
+    public void testSizeIsEvaluatedFromConfigurationOnEachExecution() throws Exception {
+        result.setChart(mockChart);
+        result.setHeight("${myHeight}");
+        result.setWidth("${myWidth}");
+        ValueStack stack = ActionContext.getContext().getValueStack();
+
+        stack.set("myHeight", 250);
+        stack.set("myWidth", 150);
+        BufferedImage first = executeAndReadImage();
+        stack.set("myHeight", 120);
+        stack.set("myWidth", 90);
+        BufferedImage second = executeAndReadImage();
+
+        assertEquals(250, first.getHeight());
+        assertEquals(150, first.getWidth());
+        assertEquals(120, second.getHeight());
+        assertEquals(90, second.getWidth());
+    }
+
+    public void testTypeIsEvaluatedFromConfigurationOnEachExecution() throws Exception {
+        result.setChart(mockChart);
+        result.setHeight("10");
+        result.setWidth("10");
+        result.setType("${myType}");
+        ValueStack stack = ActionContext.getContext().getValueStack();
+
+        stack.set("myType", "png");
+        result.execute(actionInvocation);
+        stack.set("myType", "jpg");
+        result.execute(actionInvocation);
+
+        InOrder inOrder = inOrder(responseMock);
+        inOrder.verify(responseMock).setContentType("image/png");
+        inOrder.verify(responseMock).setContentType("image/jpg");
+    }
+
+    private BufferedImage executeAndReadImage() throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        when(responseMock.getOutputStream()).thenReturn(new ServletOutputStream() {
+            @Override
+            public void write(int b) {
+                bytes.write(b);
+            }
+
+            @Override
+            public boolean isReady() {
+                return true;
+            }
+
+            @Override
+            public void setWriteListener(WriteListener writeListener) {
+                throw new UnsupportedOperationException();
+            }
+        });
+        result.execute(actionInvocation);
+        return ImageIO.read(new ByteArrayInputStream(bytes.toByteArray()));
     }
 
     private static class MockServletOutputStream extends ServletOutputStream {

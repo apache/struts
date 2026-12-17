@@ -157,6 +157,21 @@ path. Read literally, the v0 draft let a triager close all four — S2-070, S2-0
 S2-072, S2-073 — as non-default configuration; this paragraph is what prevents that.
 *(documented — S2-070/071/072/073; §13, §14 Q-optional.)*
 
+**An application pattern is not an optional feature.** The paragraph above covers
+features the project ships and documents; it does not make every use an application
+builds from them the framework's to defend. A §8 property or a documented control that
+does not hold is `VALID` however specific the application has to be: a narrow application
+pattern lowers the rating, not the disposition, and a faulty framework step that no §8
+property names is the §12 trigger. The test for a faulty step is one sentence that names
+what the framework does wrong without mentioning the application. When no such sentence
+can be written, because the finding exists only where the application placed a value a
+request can influence somewhere the framework then uses as designed, two outcomes remain.
+It is `VALID-HARDENING` when a framework mechanism carries that value further than the
+application wrote: the framework narrows the exposure where it can, and verifying that
+the approach is sound stays with the developer. It is §3, application responsibility,
+when the application itself hands the value over and nothing in the framework changes it.
+*(maintainer; [`SECURITY.md`](SECURITY.md) control test; §13.)*
+
 ## §3 Out of scope (explicit non-goals)
 
 The detailed lists of developer anti-patterns and insecure configurations are
@@ -594,10 +609,10 @@ authoritative list; §14 Q12.)*
 
 | Disposition | Meaning | Licensed by |
 | --- | --- | --- |
-| `VALID` | A §8 property breaks via an untrusted HTTP client on a current-version, default-hardened app. | §8, §6, §7 |
+| `VALID` | A §8 property breaks via an untrusted HTTP client on a current-version, default-hardened app. How specific the application must be affects the rating, not the disposition (§2). | §8, §6, §7 |
 | `VALID: control-not-enforced` | A documented framework limit, filter, or policy does not hold for the inputs it targets. Independent of default-config arguments — the control's own documentation is the claim being broken. | §8 (esp. §8.4, §8.5, §8.7, §8.9, §8.11) |
-| `VALID-HARDENING` | A §11 misuse is too easy, or a default could be tightened. | §11/§5a |
-| `OUT-OF-MODEL: application-responsibility` | Requires a developer anti-pattern (unsafe setter, raw EL, forced eval, direct JSP) or the app's own authn/authz. | §3/§10 |
+| `VALID-HARDENING` | A §11 misuse is too easy, a default could be tightened, or no §8 property or documented control breaks, every framework step works as designed, and a framework mechanism carries a value a request can influence further than the application wrote (§2). | §11/§5a/§2 |
+| `OUT-OF-MODEL: application-responsibility` | Requires a developer anti-pattern (unsafe setter, raw EL, forced eval, direct JSP) or the app's own authn/authz, or the application itself hands a value a request can influence over and nothing in the framework changes it (§2). | §3/§10/§2 |
 | `OUT-OF-MODEL: non-default-config` | Only manifests with `devMode`, a dev-only plugin, DMI, or a disabled default protection — i.e. a setting the project documents as *unsafe*. **Not** a feature the project documents as optional and an application has enabled (§2). | §5a, §2 |
 | `OUT-OF-MODEL: adversary-not-in-scope` | Requires container/host/JVM/developer control. | §7 |
 | `OUT-OF-MODEL: unsupported-version` | Only affects an end-of-life (2.x) version. | §5 |

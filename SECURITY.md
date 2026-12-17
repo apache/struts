@@ -100,6 +100,13 @@ setting, a limit, a filter, or one of the security properties in [`THREAT_MODEL.
   `@StrutsParameter` control, new to the REST body path in 7.2.0, to the body properties it did not yet
   reach ([WW-5642](https://issues.apache.org/jira/browse/WW-5642)) is the precedent. Where the control is
   applied to a channel and does not hold there, the previous bullet applies.
+- **No control broken, the application composes the framework.** Where no documented control and no §8
+  property is broken, each framework step does what it is documented to do, and the exposure exists only
+  because of where an application placed a value a request can influence, the report is handled as public
+  hardening, provided a framework mechanism carries that value further than the application wrote. A value
+  the application itself hands over, with nothing in the framework changing it, is the application's
+  responsibility.
+  A control that does not hold is a vulnerability however specific the application has to be.
 
 A consequence worth stating: **adding a control moves the line.** The same request that was a hardening
 report before a limit existed becomes a vulnerability report if the limit, once added, can be bypassed.

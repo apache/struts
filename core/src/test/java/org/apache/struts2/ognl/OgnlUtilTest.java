@@ -28,6 +28,7 @@ import ognl.OgnlContext;
 import ognl.OgnlException;
 import ognl.OgnlRuntime;
 import ognl.SimpleNode;
+import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsException;
@@ -89,6 +90,7 @@ public class OgnlUtilTest extends XWorkTestCase {
 
     @Override
     protected void tearDown() throws Exception {
+        ognlUtil.applyExpressionMaxLength(null);
         threadAllowlist.clearAllowlist();
         super.tearDown();
     }
@@ -1583,6 +1585,31 @@ public class OgnlUtilTest extends XWorkTestCase {
             // Reset expressionMaxLength value to default (disabled)
             ognlUtil.applyExpressionMaxLength(null);
         }
+    }
+
+    public void testExpressionOverMaxLengthIsRefusedWithoutBeingCached() {
+        ognlUtil.applyExpressionMaxLength("10");
+
+        assertThatThrownBy(() -> ognlUtil.compile("'abcdefghi'"))
+                .isInstanceOf(OgnlException.class)
+                .hasCauseInstanceOf(SecurityException.class);
+        assertEquals(0, ognlUtil.expressionCacheSize());
+    }
+
+    public void testRefusalOfExpressionOverMaxLengthReportsLengthWithoutItsText() {
+        ognlUtil.applyExpressionMaxLength("10");
+
+        assertThatThrownBy(() -> ognlUtil.compile("'abcdefghi'"))
+                .isInstanceOf(OgnlException.class)
+                .hasStackTraceContaining("This expression exceeded maximum allowed length: 11 characters")
+                .satisfies(e -> assertThat(ExceptionUtils.getStackTrace(e)).doesNotContain("abcdefghi"));
+    }
+
+    public void testExpressionAtMaxLengthIsCached() throws OgnlException {
+        ognlUtil.applyExpressionMaxLength("10");
+
+        assertNotNull(ognlUtil.compile("'abcdefgh'"));
+        assertEquals(1, ognlUtil.expressionCacheSize());
     }
 
     public void testAccessContext() throws Exception {

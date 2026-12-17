@@ -284,6 +284,45 @@ public class ServletRedirectResultTest extends StrutsInternalTestCase implements
         control.verify();
     }
 
+    public void testAnchorIsEvaluatedFromConfigurationOnEachExecution() throws Exception {
+        ActionContext context = ActionContext.getContext();
+        ValueStack stack = context.getValueStack();
+        context.getContextMap().put("section", "part${1-1}");
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        context.put(ServletActionContext.HTTP_REQUEST, req);
+        context.put(ServletActionContext.HTTP_RESPONSE, res);
+
+        ActionConfig actionConfig = new ActionConfig.Builder("", "", "").build();
+
+        ServletRedirectResult result = new ServletRedirectResult();
+        result.setLocation("/myNamespace/myAction.action");
+        result.setPrependServletContext(false);
+        result.setAnchor("${#section}");
+        result.setQueryStringBuilder(new StrutsQueryStringBuilder(new StrutsUrlEncoder()));
+
+        IMocksControl control = createControl();
+        ActionProxy mockActionProxy = control.createMock(ActionProxy.class);
+        ActionInvocation mockInvocation = control.createMock(ActionInvocation.class);
+        expect(mockInvocation.getProxy()).andReturn(mockActionProxy).anyTimes();
+        expect(mockInvocation.getResultCode()).andReturn("myResult").anyTimes();
+        expect(mockActionProxy.getConfig()).andReturn(actionConfig).anyTimes();
+        expect(mockInvocation.getInvocationContext()).andReturn(context).anyTimes();
+        expect(mockInvocation.getStack()).andReturn(stack).anyTimes();
+
+        control.replay();
+        container.inject(result);
+        result.execute(mockInvocation);
+        assertEquals("/myNamespace/myAction.action#part${1-1}", res.getRedirectedUrl());
+
+        res = new MockHttpServletResponse();
+        context.put(ServletActionContext.HTTP_RESPONSE, res);
+        result.execute(mockInvocation);
+        assertEquals("/myNamespace/myAction.action#part${1-1}", res.getRedirectedUrl());
+
+        control.verify();
+    }
+
     public void testIncludeCollectionParameterInResult() throws Exception {
         List<String> paramValues = new ArrayList<>();
         paramValues.add("value 1");

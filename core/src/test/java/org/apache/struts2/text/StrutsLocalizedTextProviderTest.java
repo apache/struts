@@ -48,6 +48,12 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
 public class StrutsLocalizedTextProviderTest extends XWorkTestCase {
 
     private LocalizedTextProvider localizedTextProvider;
@@ -181,6 +187,67 @@ public class StrutsLocalizedTextProviderTest extends XWorkTestCase {
 
         String message = localizedTextProvider.findText(ModelDrivenAction2.class, "invalid.fieldvalue.barObj.title", Locale.getDefault());
         assertEquals("Title is invalid!", message);
+    }
+
+    public void testFindTextReadsChildPropertyNamedByKey() {
+        ValueStack stack = stackWithModelDrivenAction();
+
+        String message = localizedTextProvider.findText(ModelDrivenAction2.class, "invalid.fieldvalue.barObj.title", Locale.getDefault(), "Default", null, stack);
+
+        assertEquals("Title is invalid!", message);
+        verify(stack).findValue("barObj");
+    }
+
+    public void testFindTextDoesNotReadKeySegmentThatIsNotAProperty() {
+        ValueStack stack = stackWithModelDrivenAction();
+
+        String message = localizedTextProvider.findText(ModelDrivenAction2.class, "missing.title", Locale.getDefault(), "Default", null, stack);
+
+        assertEquals("Default", message);
+        verify(stack, never()).findValue("missing");
+    }
+
+    public void testFindTextDoesNotReadNestedKeySegmentThatIsNotAProperty() {
+        ValueStack stack = stackWithModelDrivenAction();
+
+        String message = localizedTextProvider.findText(ModelDrivenAction2.class, "barObj.missing.title", Locale.getDefault(), "Default", null, stack);
+
+        assertEquals("Default", message);
+        verify(stack).findValue("barObj");
+        verify(stack, never()).findValue("missing");
+    }
+
+    public void testFindTextDoesNotReadFieldValueKeySegmentThatIsNotAProperty() {
+        ValueStack stack = stackWithModelDrivenAction();
+
+        String message = localizedTextProvider.findText(ModelDrivenAction2.class, "invalid.fieldvalue.missing.title", Locale.getDefault(), "Default", null, stack);
+
+        assertEquals("Default", message);
+        verify(stack, never()).findValue("missing");
+    }
+
+    public void testFindTextDoesNotReadNestedFieldValueKeySegmentThatIsNotAProperty() {
+        ValueStack stack = stackWithModelDrivenAction();
+
+        String message = localizedTextProvider.findText(ModelDrivenAction2.class, "invalid.fieldvalue.barObj.missing.title", Locale.getDefault(), "Default", null, stack);
+
+        assertEquals("Default", message);
+        verify(stack).findValue("barObj");
+        verify(stack, never()).findValue("missing");
+    }
+
+    private ValueStack stackWithModelDrivenAction() {
+        ModelDrivenAction2 action = new ModelDrivenAction2();
+        action.getModel().setBarObj(new Bar());
+
+        ActionInvocation invocation = mock(ActionInvocation.class);
+        when(invocation.getAction()).thenReturn(action);
+
+        ValueStack stack = spy(ActionContext.getContext().getValueStack());
+        ActionContext.getContext().withActionInvocation(invocation).withValueStack(stack);
+        stack.push(action);
+        stack.push(action.getModel());
+        return stack;
     }
 
     public void testFindTextInInterface() {

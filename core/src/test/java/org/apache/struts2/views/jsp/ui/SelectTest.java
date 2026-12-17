@@ -18,6 +18,8 @@
  */
 package org.apache.struts2.views.jsp.ui;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -1376,6 +1378,37 @@ public class SelectTest extends AbstractUITagTest {
         assertTrue("Tag state after doEndTag() and explicit tag state clearing is inequal to new Tag with pageContext/parent set.  " +
                 "May indicate that clearTagStateForTagPoolingServers() calls are not working properly.",
                 strutsBodyTagsAreReflectionEqual(tag, freshTag));
+    }
+
+    public void testListValueKeyIsResolvedToMessage() throws Exception {
+        SelectTag tag = new SelectTag();
+        tag.setName("foo");
+        tag.setList("#{'a':'simpleKey'}");
+        tag.setListValueKey("value");
+        tag.setPageContext(pageContext);
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertThat(writer.toString()).contains(">Simple Message</option>");
+    }
+
+    public void testListValueKeyWithoutMessageIsRenderedAsItIs() throws Exception {
+        TestAction testAction = (TestAction) action;
+        testAction.setFoo("bar");
+
+        SelectTag tag = new SelectTag();
+        tag.setName("foo");
+        tag.setList("#{'a':'missing.aaa', 'b':'missing.${foo}'}");
+        tag.setListValueKey("value");
+        tag.setPageContext(pageContext);
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertThat(writer.toString())
+                .contains(">missing.aaa</option>")
+                .contains(">missing.${foo}</option>");
     }
 
     public void testNotExistingListValueKey() throws Exception {

@@ -22,6 +22,7 @@ import com.mockobjects.dynamic.C;
 import com.mockobjects.dynamic.Mock;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionInvocation;
+import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.util.reflection.ReflectionProvider;
 import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.StrutsInternalTestCase;
@@ -56,6 +57,42 @@ public class HttpHeaderResultTest extends StrutsInternalTestCase {
         responseMock.expect("addHeader", C.args(C.eq("foo"), C.eq("${bar}")));
         responseMock.expect("addHeader", C.args(C.eq("baz"), C.eq("baz")));
         result.setParse(false);
+        result.execute(invocation);
+        responseMock.verify();
+    }
+
+    public void testHeaderValueIsBuiltFromThePropertyValueWhenTheStackHasAnOverride() throws Exception {
+        Map<String, String> params = new HashMap<>();
+        params.put("headers.foo", "${bar}");
+
+        Map<String, String> values = new HashMap<>();
+        values.put("bar", "abc");
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(values);
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("bar", "\"submitted\"");
+        stack.setExprOverrides(overrides);
+
+        reflectionProvider.setProperties(params, result);
+
+        responseMock.expect("addHeader", C.args(C.eq("foo"), C.eq("abc")));
+        result.execute(invocation);
+        responseMock.verify();
+    }
+
+    public void testErrorMessageIsBuiltFromThePropertyValueWhenTheStackHasAnOverride() throws Exception {
+        Map<String, String> values = new HashMap<>();
+        values.put("bar", "abc");
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(values);
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("bar", "\"submitted\"");
+        stack.setExprOverrides(overrides);
+
+        result.setError("404");
+        result.setErrorMessage("${bar}");
+
+        responseMock.expect("sendError", C.args(C.eq(404), C.eq("abc")));
         result.execute(invocation);
         responseMock.verify();
     }

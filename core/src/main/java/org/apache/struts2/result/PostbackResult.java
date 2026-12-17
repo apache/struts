@@ -137,19 +137,13 @@ public class PostbackResult extends StrutsResultSupport {
         String postbackUri;
 
         if (actionName != null) {
-            actionName = conditionalParse(actionName, invocation);
+            String finalActionName = conditionalParse(actionName, invocation);
             parseLocation = false;
-            if (namespace == null) {
-                namespace = invocation.getProxy().getNamespace();
-            } else {
-                namespace = conditionalParse(namespace, invocation);
-            }
-            if (method == null) {
-                method = "";
-            } else {
-                method = conditionalParse(method, invocation);
-            }
-            postbackUri = request.getContextPath() + actionMapper.getUriFromActionMapping(new ActionMapping(actionName, namespace, method, null));
+            String finalNamespace = namespace == null
+                ? invocation.getProxy().getNamespace()
+                : conditionalParse(namespace, invocation);
+            String finalMethod = method == null ? "" : conditionalParse(method, invocation);
+            postbackUri = request.getContextPath() + actionMapper.getUriFromActionMapping(new ActionMapping(finalActionName, finalNamespace, finalMethod, null));
         } else {
             String location = getLocation();
             // Do not prepend if the URL is a FQN

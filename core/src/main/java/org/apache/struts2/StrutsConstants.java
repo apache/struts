@@ -613,12 +613,21 @@ public final class StrutsConstants {
     public static final String STRUTS_OGNL_EXPRESSION_CACHE_TYPE = "struts.ognl.expressionCacheType";
 
     /**
-     * Specifies the maximum cache size for parsed OGNL expressions. This should be configured based on the cache type
-     * chosen and application-specific needs.
+     * Specifies the maximum number of parsed OGNL expressions in the cache. This should be configured based on the
+     * cache type chosen and application-specific needs. It counts entries, not their size: see
+     * {@link #STRUTS_OGNL_EXPRESSION_CACHE_MAX_KEY_LENGTH} for the length of each cached expression.
      *
      * @since 6.0.0
      */
     public static final String STRUTS_OGNL_EXPRESSION_CACHE_MAXSIZE = "struts.ognl.expressionCacheMaxSize";
+
+    /**
+     * The maximum length of an OGNL expression, the key of the expression cache, that is stored in the cache. A longer
+     * expression is parsed each time it is evaluated, without being cached. An empty value removes the limit.
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_OGNL_EXPRESSION_CACHE_MAX_KEY_LENGTH = "struts.ognl.expressionCacheMaxKeyLength";
 
     /**
      * Specifies the type of cache to use for the localized-text provider caches. Valid values defined in

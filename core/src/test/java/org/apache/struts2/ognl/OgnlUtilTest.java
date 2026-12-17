@@ -28,6 +28,7 @@ import ognl.OgnlContext;
 import ognl.OgnlException;
 import ognl.OgnlRuntime;
 import ognl.SimpleNode;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.StrutsConstants;
@@ -35,6 +36,7 @@ import org.apache.struts2.StrutsException;
 import org.apache.struts2.StubValueStack;
 import org.apache.struts2.XWorkTestCase;
 import org.apache.struts2.config.ConfigurationException;
+import org.apache.struts2.config.DefaultPropertiesProvider;
 import org.apache.struts2.conversion.impl.XWorkConverter;
 import org.apache.struts2.inject.ContainerBuilder;
 import org.apache.struts2.interceptor.ChainingInterceptor;
@@ -1610,6 +1612,81 @@ public class OgnlUtilTest extends XWorkTestCase {
 
         assertNotNull(ognlUtil.compile("'abcdefgh'"));
         assertEquals(1, ognlUtil.expressionCacheSize());
+    }
+
+    public void testExpressionOverCacheMaxKeyLengthIsEvaluatedWithoutBeingCached() throws OgnlException {
+        ognlUtil.setExpressionCacheMaxKeyLength("10");
+
+        Object first = ognlUtil.compile("'abcdefghi'");
+        Object second = ognlUtil.compile("'abcdefghi'");
+
+        assertNotSame(first, second);
+        assertEquals("abcdefghi", ognlUtil.getValue("'abcdefghi'", ognlUtil.createDefaultContext(null), null));
+        assertEquals(0, ognlUtil.expressionCacheSize());
+    }
+
+    public void testExpressionAtCacheMaxKeyLengthIsCached() throws OgnlException {
+        ognlUtil.setExpressionCacheMaxKeyLength("10");
+
+        Object first = ognlUtil.compile("'abcdefgh'");
+        Object second = ognlUtil.compile("'abcdefgh'");
+
+        assertSame(first, second);
+        assertEquals(1, ognlUtil.expressionCacheSize());
+    }
+
+    public void testParseFailureOverCacheMaxKeyLengthIsNotCached() {
+        ognlUtil.setExpressionCacheMaxKeyLength("10");
+
+        assertThatThrownBy(() -> ognlUtil.compile("abcdefghi.("))
+                .isInstanceOf(OgnlException.class);
+        assertEquals(0, ognlUtil.expressionCacheSize());
+    }
+
+    public void testBlockedExpressionOverCacheMaxKeyLengthIsStillBlocked() {
+        resetOgnlUtil(Map.of(
+                StrutsConstants.STRUTS_OGNL_EXCLUDED_NODE_TYPES, "ognl.ASTAdd",
+                StrutsConstants.STRUTS_OGNL_EXPRESSION_CACHE_MAX_KEY_LENGTH, "10"));
+
+        for (int i = 0; i < 2; i++) {
+            assertThatThrownBy(() -> ognlUtil.compile("1000 + 2000 + 3000"))
+                    .isInstanceOf(OgnlException.class)
+                    .hasMessageContaining("Expression blocked by OgnlGuard");
+        }
+        assertEquals(0, ognlUtil.expressionCacheSize());
+    }
+
+    public void testEmptyCacheMaxKeyLengthCachesExpressionsOfAnyLength() throws OgnlException {
+        ognlUtil.setExpressionCacheMaxKeyLength("10");
+        ognlUtil.setExpressionCacheMaxKeyLength("");
+
+        Object first = ognlUtil.compile("'" + StringUtils.repeat('a', 1000) + "'");
+        Object second = ognlUtil.compile("'" + StringUtils.repeat('a', 1000) + "'");
+
+        assertSame(first, second);
+        assertEquals(1, ognlUtil.expressionCacheSize());
+    }
+
+    public void testInvalidCacheMaxKeyLengthIsRefused() {
+        assertThatThrownBy(() -> ognlUtil.setExpressionCacheMaxKeyLength("-1"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> ognlUtil.setExpressionCacheMaxKeyLength("ten"))
+                .isInstanceOf(NumberFormatException.class);
+    }
+
+    public void testDefaultCacheMaxKeyLengthBoundsEntriesWhenExpressionMaxLengthIsDisabled() throws OgnlException {
+        loadConfigurationProviders(new DefaultPropertiesProvider());
+        ognlUtil = container.getInstance(OgnlUtil.class);
+        ognlUtil.applyExpressionMaxLength(null);
+        String atLimit = "'" + StringUtils.repeat('a', 254) + "'";
+        String overLimit = "'" + StringUtils.repeat('a', 255) + "'";
+
+        ognlUtil.compile(atLimit);
+        ognlUtil.compile(overLimit);
+
+        assertEquals(1, ognlUtil.expressionCacheSize());
+        assertSame(ognlUtil.compile(atLimit), ognlUtil.compile(atLimit));
+        assertNotSame(ognlUtil.compile(overLimit), ognlUtil.compile(overLimit));
     }
 
     public void testAccessContext() throws Exception {

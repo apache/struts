@@ -128,7 +128,8 @@ public class StrutsUtil {
     }
 
     public String getText(String text) {
-        return (String) stack.findValue("getText('" + text.replace('\'', '"') + "')");
+        String message = TextProviderHelper.getText(text, null, stack);
+        return message != null ? message : text;
     }
 
     /*

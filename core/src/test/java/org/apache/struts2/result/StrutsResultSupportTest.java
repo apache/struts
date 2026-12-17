@@ -27,7 +27,9 @@ import org.easymock.EasyMock;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Test case for StrutsResultSupport.
@@ -167,6 +169,54 @@ public class StrutsResultSupportTest extends StrutsInternalTestCase {
         assertTrue(collection.contains("val+1"));
         assertTrue(collection.contains("val+2"));
         EasyMock.verify(mockActionInvocation);
+    }
+
+    public void testLocationIsBuiltFromThePropertyValueWhenTheStackHasAnOverride() throws Exception {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new ActionSupport() {
+            public int getStep() {
+                return 1;
+            }
+        });
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("step", "\"seven\"");
+        stack.setExprOverrides(overrides);
+
+        ActionInvocation mockActionInvocation = EasyMock.createNiceMock(ActionInvocation.class);
+        mockActionInvocation.getStack();
+        EasyMock.expectLastCall().andReturn(stack);
+        EasyMock.replay(mockActionInvocation);
+
+        InternalStrutsResultSupport result = new InternalStrutsResultSupport();
+        result.setLocation("/pages/step${step}.jsp");
+
+        result.execute(mockActionInvocation);
+
+        assertEquals("/pages/step1.jsp", result.getInternalLocation());
+        assertEquals("seven", stack.findValue("step"));
+    }
+
+    public void testConditionalParseCollectionUsesThePropertyValueWhenTheStackHasAnOverride() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new ActionSupport() {
+            public List<String> getList() {
+                return List.of("first", "second");
+            }
+        });
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("list", "\"submitted\"");
+        stack.setExprOverrides(overrides);
+
+        ActionInvocation mockActionInvocation = EasyMock.createNiceMock(ActionInvocation.class);
+        mockActionInvocation.getStack();
+        EasyMock.expectLastCall().andReturn(stack);
+        EasyMock.replay(mockActionInvocation);
+
+        InternalStrutsResultSupport result = new InternalStrutsResultSupport();
+
+        Collection<String> collection = result.conditionalParseCollection("${list}", mockActionInvocation, true);
+
+        assertEquals(List.of("first", "second"), new ArrayList<>(collection));
     }
 
     public static class InternalStrutsResultSupport extends StrutsResultSupport {

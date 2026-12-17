@@ -23,6 +23,7 @@ import org.apache.logging.log4j.Logger;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.StrutsStatics;
 import org.apache.struts2.util.TextParseUtil;
+import org.apache.struts2.util.ValueStack;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
@@ -215,10 +216,11 @@ public abstract class StrutsResultSupport implements Result, StrutsStatics {
      */
     protected String conditionalParse(String param, ActionInvocation invocation) {
         if (parse && param != null && invocation != null) {
-            return TextParseUtil.translateVariables(
+            ValueStack stack = invocation.getStack();
+            return stack.withoutExprOverrides(() -> TextParseUtil.translateVariables(
                 param,
-                invocation.getStack(),
-                new EncodingParsedValueEvaluator());
+                stack,
+                new EncodingParsedValueEvaluator()));
         } else {
             return param;
         }
@@ -236,11 +238,12 @@ public abstract class StrutsResultSupport implements Result, StrutsStatics {
      */
     protected Collection<String> conditionalParseCollection(String param, ActionInvocation invocation, boolean excludeEmptyElements) {
         if (parse && param != null && invocation != null) {
-            return TextParseUtil.translateVariablesCollection(
+            ValueStack stack = invocation.getStack();
+            return stack.withoutExprOverrides(() -> TextParseUtil.translateVariablesCollection(
                 param,
-                invocation.getStack(),
+                stack,
                 excludeEmptyElements,
-                new EncodingParsedValueEvaluator());
+                new EncodingParsedValueEvaluator()));
         } else {
             Collection<String> collection = new ArrayList<>(1);
             collection.add(param);

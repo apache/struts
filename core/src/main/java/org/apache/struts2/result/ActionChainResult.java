@@ -25,6 +25,7 @@ import org.apache.struts2.ActionProxyFactory;
 import org.apache.struts2.StrutsException;
 import org.apache.struts2.inject.Inject;
 import org.apache.struts2.util.TextParseUtil;
+import org.apache.struts2.util.ValueStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -235,7 +236,8 @@ public class ActionChainResult implements NestedActionResult {
     }
 
     protected String translateVariables(String text) {
-        return TextParseUtil.translateVariables(text, ActionContext.getContext().getValueStack());
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        return stack.withoutExprOverrides(() -> TextParseUtil.translateVariables(text, stack));
     }
 
     @Override

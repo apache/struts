@@ -25,6 +25,7 @@ import org.apache.struts2.util.ValueStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsException;
+import org.apache.struts2.text.TextProvider;
 import org.apache.struts2.views.util.UrlHelper;
 
 import jakarta.servlet.RequestDispatcher;
@@ -128,8 +129,13 @@ public class StrutsUtil {
     }
 
     public String getText(String text) {
-        String message = TextProviderHelper.getText(text, null, stack);
-        return message != null ? message : text;
+        for (Object o : stack.getRoot()) {
+            if (o instanceof TextProvider textProvider) {
+                String message = textProvider.getText(text, null, emptyList(), stack);
+                return message != null ? message : text;
+            }
+        }
+        return text;
     }
 
     /*

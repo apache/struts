@@ -397,6 +397,40 @@ public class XWorkConverterTest extends XWorkTestCase {
         assertEquals("Custom error message for java.util.Date.", message);
     }
 
+    public void testCustomConversionErrorMessageForFieldWithQuotedKey() {
+        stack.push(new StubTextProvider(Map.of("invalid.fieldvalue.quantities['blue-pens']", "Not a number of pens.")));
+
+        String message = XWorkConverter.getConversionErrorMessage("quantities['blue-pens']", Integer.class, stack);
+
+        assertEquals("Not a number of pens.", message);
+    }
+
+    public void testCustomClassConversionErrorMessageForFieldWithQuotedKey() {
+        stack.push(new StubTextProvider(Map.of("invalid.fieldvalue.java.lang.Integer", "Not a number.")));
+
+        String message = XWorkConverter.getConversionErrorMessage("quantities['blue-pens']", Integer.class, stack);
+
+        assertEquals("Not a number.", message);
+    }
+
+    public void testDefaultConversionErrorMessageForFieldWithQuotedKey() {
+        stack.push(new StubTextProvider(Map.of()));
+
+        String message = XWorkConverter.getConversionErrorMessage("quantities['blue-pens']", Integer.class, stack);
+
+        assertEquals("Invalid field value for field \"quantities['blue-pens']\".", message);
+    }
+
+    public void testConversionErrorMessageComesFromFirstTextProviderOnTheStack() {
+        stack.push(new StubTextProvider(Map.of("invalid.fieldvalue.count", "Lower message.")));
+        stack.push(new StubTextProvider(Map.of("invalid.fieldvalue.count", "Upper message.")));
+        stack.push(new TestBean());
+
+        String message = XWorkConverter.getConversionErrorMessage("count", int.class, stack);
+
+        assertEquals("Upper message.", message);
+    }
+
     public void testLocalizedDateConversion() {
         Date date = new Date(System.currentTimeMillis());
         Locale locale = Locale.GERMANY;

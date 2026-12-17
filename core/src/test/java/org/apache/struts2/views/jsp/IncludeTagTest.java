@@ -25,9 +25,13 @@ import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
 
 import org.apache.struts2.StrutsException;
+import org.apache.struts2.TestAction;
 import org.apache.struts2.components.Include;
 
 import com.mockobjects.servlet.MockRequestDispatcher;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Unit test of {@link IncludeTag}.
@@ -100,6 +104,26 @@ public class IncludeTagTest extends AbstractTagTest {
         assertTrue("Tag state after doEndTag() and explicit tag state clearing is inequal to new Tag with pageContext/parent set.  " +
                 "May indicate that clearTagStateForTagPoolingServers() calls are not working properly.",
                 strutsBodyTagsAreReflectionEqual(tag, freshTag));
+    }
+
+    public void testIncludedPathIsBuiltFromThePropertyValueWhenTheStackHasAnOverride() throws Exception {
+        mockRequestDispatcher.include(anyObject(ServletRequest.class), anyObject(ServletResponse.class));
+        expectLastCall().times(1);
+
+        replay(mockRequestDispatcher);
+
+        ((TestAction) action).setFoo("list");
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("foo", "\"submitted\"");
+        stack.setExprOverrides(overrides);
+
+        tag.setValue("person/%{foo}.jsp");
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals("/person/list.jsp", request.getRequestDispatherString());
+
+        verify(mockRequestDispatcher);
     }
 
     public void testIncludeWithParameters() throws Exception {

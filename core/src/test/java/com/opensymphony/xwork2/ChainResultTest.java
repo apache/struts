@@ -79,6 +79,40 @@ public class ChainResultTest extends XWorkTestCase {
         actionProxyMock.verify();
     }
 
+    public void testActionNameIsBuiltFromThePropertyValueWhenTheStackHasAnOverride() throws Exception {
+        ActionChainResult result = new ActionChainResult();
+        result.setActionName("${actionName}");
+        result.setNamespace("${namespace}");
+
+        String expectedActionName = "testActionName";
+        String expectedNamespace = "testNamespace";
+        Map<String, Object> values = new HashMap<>();
+        values.put("actionName", expectedActionName);
+        values.put("namespace", expectedNamespace);
+
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(values);
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("actionName", "\"submitted\"");
+        stack.setExprOverrides(overrides);
+
+        Mock actionProxyMock = new Mock(ActionProxy.class);
+        actionProxyMock.matchAndReturn("getActionName", expectedActionName);
+        actionProxyMock.matchAndReturn("getMethod", "execute");
+        actionProxyMock.expect("execute");
+
+        ActionProxy actionProxy = (ActionProxy) actionProxyMock.proxy();
+        result.setActionProxyFactory(new NamespaceActionNameTestActionProxyFactory(expectedNamespace, expectedActionName, actionProxy));
+
+        Mock invocationMock = new Mock(ActionInvocation.class);
+        invocationMock.matchAndReturn("getProxy", actionProxy);
+        invocationMock.matchAndReturn("getInvocationContext", ActionContext.getContext());
+
+        result.execute((ActionInvocation) invocationMock.proxy());
+
+        actionProxyMock.verify();
+    }
+
     public void testWithNoNamespace() throws Exception {
         ActionChainResult result = new ActionChainResult();
         result.setActionName("${actionName}");

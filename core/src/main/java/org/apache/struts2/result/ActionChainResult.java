@@ -25,6 +25,7 @@ import com.opensymphony.xwork2.ActionProxyFactory;
 import com.opensymphony.xwork2.Result;
 import com.opensymphony.xwork2.inject.Inject;
 import com.opensymphony.xwork2.util.TextParseUtil;
+import com.opensymphony.xwork2.util.ValueStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsException;
@@ -236,7 +237,8 @@ public class ActionChainResult implements Result {
     }
 
     protected String translateVariables(String text) {
-        return TextParseUtil.translateVariables(text, ActionContext.getContext().getValueStack());
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        return stack.withoutExprOverrides(() -> TextParseUtil.translateVariables(text, stack));
     }
 
     @Override

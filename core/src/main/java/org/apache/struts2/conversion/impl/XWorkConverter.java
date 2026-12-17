@@ -221,9 +221,9 @@ public class XWorkConverter extends DefaultTypeConverter {
 
         List<String> indexValues = getIndexValues(propertyName);
 
-        propertyName = removeAllIndexesInPropertyName(propertyName);
+        String unindexedName = removeAllIndexesInPropertyName(propertyName);
 
-        String message = findText(CONVERSION_ERROR_PROPERTY_PREFIX + propertyName, stack);
+        String message = findText(CONVERSION_ERROR_PROPERTY_PREFIX + unindexedName, stack);
 
         if (message == null) {
             message = findText(CONVERSION_ERROR_PROPERTY_PREFIX + toClass.getName(), stack);
@@ -241,7 +241,8 @@ public class XWorkConverter extends DefaultTypeConverter {
     private static String findText(String key, ValueStack stack) {
         for (Object o : stack.getRoot()) {
             if (o instanceof TextProvider textProvider) {
-                return textProvider.getText(key, null, Collections.emptyList(), stack);
+                String message = textProvider.getText(key, StringUtils.EMPTY, Collections.emptyList(), stack);
+                return StringUtils.isEmpty(message) ? null : message;
             }
         }
         return null;

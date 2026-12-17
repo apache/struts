@@ -431,6 +431,22 @@ public class XWorkConverterTest extends XWorkTestCase {
         assertEquals("Upper message.", message);
     }
 
+    public void testDefaultConversionErrorMessageWhenNoActionProvidesTexts() {
+        stack.push(new TestBean());
+
+        String message = XWorkConverter.getConversionErrorMessage("count", int.class, stack);
+
+        assertEquals("Invalid field value for field \"count\".", message);
+    }
+
+    public void testDefaultConversionErrorMessageForFieldWithQuotedKeyWhenNoActionProvidesTexts() {
+        stack.push(new TestBean());
+
+        String message = XWorkConverter.getConversionErrorMessage("quantities['blue-pens']", Integer.class, stack);
+
+        assertEquals("Invalid field value for field \"quantities['blue-pens']\".", message);
+    }
+
     public void testLocalizedDateConversion() {
         Date date = new Date(System.currentTimeMillis());
         Locale locale = Locale.GERMANY;

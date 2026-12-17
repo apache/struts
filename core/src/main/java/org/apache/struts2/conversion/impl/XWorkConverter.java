@@ -22,6 +22,7 @@ import org.apache.struts2.ActionContext;
 import org.apache.struts2.FileManager;
 import org.apache.struts2.FileManagerFactory;
 import org.apache.struts2.text.LocalizedTextProvider;
+import org.apache.struts2.text.TextProvider;
 import org.apache.struts2.conversion.ConversionAnnotationProcessor;
 import org.apache.struts2.conversion.ConversionFileProcessor;
 import org.apache.struts2.conversion.TypeConverter;
@@ -49,6 +50,7 @@ import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -221,13 +223,10 @@ public class XWorkConverter extends DefaultTypeConverter {
 
         propertyName = removeAllIndexesInPropertyName(propertyName);
 
-        String prefixedPropertyName = CONVERSION_ERROR_PROPERTY_PREFIX + propertyName;
-        String getTextExpression = "getText('" + prefixedPropertyName + "')";
-        String message = (String) stack.findValue(getTextExpression);
+        String message = findText(CONVERSION_ERROR_PROPERTY_PREFIX + propertyName, stack);
 
-        if (message == null || prefixedPropertyName.equals(message)) {
-            getTextExpression = "getText('" + CONVERSION_ERROR_PROPERTY_PREFIX + toClass.getName() + "','" + defaultMessage + "')";
-            message = (String) stack.findValue(getTextExpression);
+        if (message == null) {
+            message = findText(CONVERSION_ERROR_PROPERTY_PREFIX + toClass.getName(), stack);
         }
 
         if (message == null) {
@@ -237,6 +236,15 @@ public class XWorkConverter extends DefaultTypeConverter {
         }
 
         return message;
+    }
+
+    private static String findText(String key, ValueStack stack) {
+        for (Object o : stack.getRoot()) {
+            if (o instanceof TextProvider textProvider) {
+                return textProvider.getText(key, null, Collections.emptyList(), stack);
+            }
+        }
+        return null;
     }
 
     private static String removeAllIndexesInPropertyName(String propertyName) {

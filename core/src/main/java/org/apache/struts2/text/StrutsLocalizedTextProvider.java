@@ -157,7 +157,6 @@ public class StrutsLocalizedTextProvider extends AbstractLocalizedTextProvider {
             }
 
             if (prop != null) {
-                Object obj = valueStack.findValue(prop);
                 try {
                     Object actionObj = reflectionProvider.getRealTarget(prop, valueStack.getContext(), valueStack.getRoot());
                     if (actionObj != null) {
@@ -167,6 +166,7 @@ public class StrutsLocalizedTextProvider extends AbstractLocalizedTextProvider {
                             Class<?> clazz = propertyDescriptor.getPropertyType();
 
                             if (clazz != null) {
+                                Object obj = valueStack.findValue(prop);
                                 if (obj != null) {
                                     valueStack.push(obj);
                                 }

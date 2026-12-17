@@ -45,6 +45,7 @@ import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
@@ -213,6 +214,17 @@ public class OgnlValueStack implements Serializable, ValueStack, ClearableValueS
      */
     public Map<Object, Object> getExprOverrides() {
         return this.overrides;
+    }
+
+    @Override
+    public <T> T withoutExprOverrides(Supplier<T> evaluation) {
+        Map<Object, Object> setAside = overrides;
+        overrides = null;
+        try {
+            return evaluation.get();
+        } finally {
+            overrides = setAside;
+        }
     }
 
     /**

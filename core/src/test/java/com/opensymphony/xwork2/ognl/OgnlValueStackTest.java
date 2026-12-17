@@ -1090,6 +1090,37 @@ public class OgnlValueStackTest extends XWorkTestCase {
         assertNull(vs.findString(null));
     }
 
+    public void testWithoutExprOverridesEvaluatesAgainstTheStack() {
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("claus", "top");
+
+        vs.setExprOverrides(overrides);
+        vs.push("Hello World");
+
+        assertNull(vs.withoutExprOverrides(() -> vs.findValue("claus")));
+        assertEquals("Hello World", vs.findValue("claus"));
+        assertSame(overrides, vs.getExprOverrides());
+    }
+
+    public void testWithoutExprOverridesPutsThemBackWhenTheEvaluationFails() {
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("claus", "top");
+
+        vs.setExprOverrides(overrides);
+        vs.push("Hello World");
+
+        try {
+            vs.withoutExprOverrides(() -> {
+                throw new IllegalStateException("evaluation failed");
+            });
+            fail("The exception of the evaluation should reach the caller");
+        } catch (IllegalStateException e) {
+            assertEquals("evaluation failed", e.getMessage());
+        }
+        assertSame(overrides, vs.getExprOverrides());
+        assertEquals("Hello World", vs.findValue("claus"));
+    }
+
     public void testExpOverrides() {
         Map<Object, Object> overrides = new HashMap<>();
         overrides.put("claus", "top");

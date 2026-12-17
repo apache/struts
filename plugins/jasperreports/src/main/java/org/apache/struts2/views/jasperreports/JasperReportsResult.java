@@ -154,6 +154,9 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
     protected String delimiter;
     protected String imageServletUrl = "/images/";
     protected String timeZone;
+    private String parsedFormat;
+    private String parsedDocumentName;
+    private String parsedContentDisposition;
     protected boolean wrapField = true;
 
     /**
@@ -265,7 +268,7 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
     protected void doExecute(String finalLocation, ActionInvocation invocation) throws Exception {
         initializeProperties(invocation);
 
-        LOG.debug("Creating JasperReport for dataSource = {}, format = {}", dataSource, format);
+        LOG.debug("Creating JasperReport for dataSource = {}, format = {}", dataSource, parsedFormat);
 
         HttpServletRequest request = invocation.getInvocationContext().getServletRequest();
         HttpServletResponse response = invocation.getInvocationContext().getServletResponse();
@@ -319,8 +322,7 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
 
         // put timezone in jasper report parameter
         if (timeZone != null) {
-            timeZone = conditionalParse(timeZone, invocation);
-            final TimeZone tz = TimeZone.getTimeZone(timeZone);
+            final TimeZone tz = TimeZone.getTimeZone(conditionalParse(timeZone, invocation));
             if (tz != null) {
                 // put the report time zone
                 parameters.put(JRParameter.REPORT_TIME_ZONE, tz);
@@ -357,13 +359,13 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
 
         // Export the print object to the desired output format
         try {
-            if (contentDisposition != null || documentName != null) {
+            if (parsedContentDisposition != null || parsedDocumentName != null) {
                 final StringBuilder tmp = new StringBuilder();
-                tmp.append((contentDisposition == null) ? "inline" : contentDisposition);
+                tmp.append((parsedContentDisposition == null) ? "inline" : parsedContentDisposition);
 
-                if (documentName != null) {
+                if (parsedDocumentName != null) {
                     tmp.append("; filename=");
-                    tmp.append(quoteFileName(documentName + "." + format.toLowerCase()));
+                    tmp.append(quoteFileName(parsedDocumentName + "." + parsedFormat.toLowerCase()));
                 }
 
                 response.setHeader("Content-disposition", tmp.toString());
@@ -372,7 +374,7 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
             //TODO: replace deprecated logic
             JRExporter exporter;
 
-            switch (format) {
+            switch (parsedFormat) {
                 case FORMAT_PDF:
                     response.setContentType("application/pdf");
                     exporter = new JRPdfExporter();
@@ -410,7 +412,7 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
                     exporter = new JRRtfExporter();
                     break;
                 default:
-                    throw new ServletException("Unknown report format: " + format);
+                    throw new ServletException("Unknown report format: " + parsedFormat);
             }
 
             evaluated = parsedExportParameters != null && !parsedExportParameters.equals(exportParameters);
@@ -423,7 +425,7 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
 
             output = exportReportToBytes(jasperPrint, exporter);
         } catch (JRException e) {
-            LOG.error("Error producing {} report for uri {}", format, systemId, e);
+            LOG.error("Error producing {} report for uri {}", parsedFormat, systemId, e);
             throw new ServletException(e.getMessage(), e);
         } finally {
             try {
@@ -469,18 +471,13 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
             parsedDataSource = conditionalParse(dataSource, invocation);
         }
 
-        format = conditionalParse(format, invocation);
-        if (StringUtils.isEmpty(format)) {
-            format = FORMAT_PDF;
+        parsedFormat = conditionalParse(format, invocation);
+        if (StringUtils.isEmpty(parsedFormat)) {
+            parsedFormat = FORMAT_PDF;
         }
 
-        if (contentDisposition != null) {
-            contentDisposition = conditionalParse(contentDisposition, invocation);
-        }
-
-        if (documentName != null) {
-            documentName = conditionalParse(documentName, invocation);
-        }
+        parsedContentDisposition = contentDisposition == null ? null : conditionalParse(contentDisposition, invocation);
+        parsedDocumentName = documentName == null ? null : conditionalParse(documentName, invocation);
 
         parsedReportParameters = conditionalParse(reportParameters, invocation);
         parsedExportParameters = conditionalParse(exportParameters, invocation);

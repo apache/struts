@@ -27,10 +27,15 @@ import org.apache.struts2.dispatcher.mapper.ActionExtensionResolver;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
 import org.apache.struts2.dispatcher.mapper.DefaultActionMapper;
+import org.apache.struts2.interceptor.csp.CspNonceReader;
+import org.apache.struts2.interceptor.csp.DefaultCspSettings;
+import org.apache.struts2.interceptor.csp.StrutsCspNonceReader;
 import org.apache.struts2.util.ValueStack;
 import org.easymock.IMocksControl;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+
+import java.io.PrintWriter;
 
 import static org.easymock.EasyMock.createControl;
 import static org.easymock.EasyMock.expect;
@@ -61,6 +66,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         control.replay();
         result.setActionMapper(container.getInstance(ActionMapper.class));
         result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
+        result.setCspNonceReader(container.getInstance(CspNonceReader.class));
         result.execute(mockInvocation);
         assertEquals("<!DOCTYPE html><html><body><form action=\"${1-1}/myAction0.action\" method=\"POST\">" +
                 "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
@@ -90,6 +96,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         control.replay();
         result.setActionMapper(container.getInstance(ActionMapper.class));
         result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
+        result.setCspNonceReader(container.getInstance(CspNonceReader.class));
         result.execute(mockInvocation);
         assertEquals("<!DOCTYPE html><html><body><form action=\"myNamespace0/myAction0.action\" method=\"POST\">" +
                 "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
@@ -125,6 +132,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         mapper.setAllowDynamicMethodCalls("true");
         result.setActionMapper(mapper);
         result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
+        result.setCspNonceReader(container.getInstance(CspNonceReader.class));
         result.execute(mockInvocation);
         assertEquals("<!DOCTYPE html><html><body><form action=\"/myNamespace${1-1}/myAction${1-1}!myMethod${1-1}.action\" method=\"POST\">" +
                 "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
@@ -217,6 +225,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
 
         control.replay();
         result.setActionMapper(container.getInstance(ActionMapper.class));
+        result.setCspNonceReader(container.getInstance(CspNonceReader.class));
 
         // Call doExecute directly with a malicious location containing all critical chars
         result.doExecute("/test\"onmouseover=\"alert(1)\"&param=<script>", mockInvocation);
@@ -251,6 +260,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
 
         PostbackResult result = new PostbackResult();
         result.setActionMapper(container.getInstance(ActionMapper.class));
+        result.setCspNonceReader(container.getInstance(CspNonceReader.class));
         result.doExecute("/path?a=1&b=2\"<>", mockInvocation);
 
         String output = res.getContentAsString();
@@ -281,6 +291,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
 
         PostbackResult result = new PostbackResult();
         result.setActionMapper(container.getInstance(ActionMapper.class));
+        result.setCspNonceReader(container.getInstance(CspNonceReader.class));
         result.doExecute("/clean/path/action.do", mockInvocation);
 
         String output = res.getContentAsString();
@@ -317,6 +328,140 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         result.execute(mockInvocation);
 
         assertTrue(res.getContentAsString(), res.getContentAsString().contains("<form action=\"/child/inherits.html\""));
+    }
+
+    public void testPrologueScriptIncludesSessionCspNonce() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        req.getSession(true).setAttribute("nonce", "session-nonce-123");
+
+        PostbackResult result = new PostbackResult();
+        container.inject(result);
+        executePostback(result, req, res);
+
+        assertEquals("<!DOCTYPE html><html><body><form action=\"/target.action\" method=\"POST\">" +
+                "<script nonce=\"session-nonce-123\">setTimeout(function(){document.forms[0].submit();},0);</script></html>",
+                res.getContentAsString());
+    }
+
+    public void testPrologueScriptIncludesRequestCspNonce() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        req.setAttribute("nonce", "request-nonce-456");
+
+        PostbackResult result = new PostbackResult();
+        container.inject(result);
+        result.setCspNonceReader(new StrutsCspNonceReader("request"));
+        executePostback(result, req, res);
+
+        assertEquals("<!DOCTYPE html><html><body><form action=\"/target.action\" method=\"POST\">" +
+                "<script nonce=\"request-nonce-456\">setTimeout(function(){document.forms[0].submit();},0);</script></html>",
+                res.getContentAsString());
+    }
+
+    public void testPrologueScriptOmitsNonceWhenNotSetOrBlank() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        req.setAttribute("nonce", "   ");
+
+        PostbackResult result = new PostbackResult();
+        container.inject(result);
+        result.setCspNonceReader(new StrutsCspNonceReader("request"));
+        executePostback(result, req, res);
+
+        assertEquals("<!DOCTYPE html><html><body><form action=\"/target.action\" method=\"POST\">" +
+                "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>",
+                res.getContentAsString());
+    }
+
+    public void testPrologueScriptEscapesHtmlCharactersInNonce() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        PostbackResult result = new PostbackResult();
+        container.inject(result);
+        result.setCspNonceReader(stack -> CspNonceReader.NonceValue.ofRequest("abc\"onload=\"alert(1)&<>"));
+        executePostback(result, req, res);
+
+        String output = res.getContentAsString();
+        assertTrue("Nonce attribute should HTML-escape special characters",
+                output.contains("<script nonce=\"abc&quot;onload=&quot;alert(1)&amp;&lt;&gt;\">"));
+        assertFalse("Raw unescaped quote must not appear in nonce attribute",
+                output.contains("nonce=\"abc\"onload="));
+    }
+
+    public void testPostbackWithDefaultCspSettingsHeaderMatchesScriptNonce() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        req.getSession(true);
+
+        DefaultCspSettings cspSettings = new DefaultCspSettings();
+        cspSettings.setEnforcingMode(true);
+        cspSettings.addCspHeaders(req, res);
+
+        PostbackResult result = new PostbackResult();
+        container.inject(result);
+        executePostback(result, req, res);
+
+        String cspHeader = res.getHeader("Content-Security-Policy");
+        String sessionNonce = (String) req.getSession(false).getAttribute("nonce");
+        assertNotNull(sessionNonce);
+        assertTrue("CSP header should carry session nonce", cspHeader.contains("'nonce-" + sessionNonce + "'"));
+        assertTrue("Postback script should carry matching CSP nonce",
+                res.getContentAsString().contains("<script nonce=\"" + sessionNonce + "\">"));
+    }
+
+    public void testPostbackWithRequestScopedDefaultCspSettingsHeaderMatchesScriptNonce() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        DefaultCspSettings cspSettings = new DefaultCspSettings();
+        cspSettings.setEnforcingMode(true);
+        cspSettings.setNonceSource("request");
+        cspSettings.addCspHeaders(req, res);
+
+        PostbackResult result = new PostbackResult();
+        container.inject(result);
+        result.setCspNonceReader(new StrutsCspNonceReader("request"));
+        executePostback(result, req, res);
+
+        String cspHeader = res.getHeader("Content-Security-Policy");
+        String requestNonce = (String) req.getAttribute("nonce");
+        assertNotNull(requestNonce);
+        assertTrue("CSP header should carry request nonce", cspHeader.contains("'nonce-" + requestNonce + "'"));
+        assertTrue("Postback script should carry matching request CSP nonce",
+                res.getContentAsString().contains("<script nonce=\"" + requestNonce + "\">"));
+    }
+
+    public void testSubclassOverridingSingleArgWritePrologueScriptUsedWithoutNonce() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        PostbackResult result = new PostbackResult() {
+            @Override
+            protected void writePrologueScript(PrintWriter pw) {
+                pw.write("<script>customSubmit();</script>");
+            }
+        };
+        container.inject(result);
+        executePostback(result, req, res);
+
+        assertTrue("Single-arg writePrologueScript override should still run when no nonce is active",
+                res.getContentAsString().contains("<script>customSubmit();</script>"));
+    }
+
+    private void executePostback(PostbackResult result, MockHttpServletRequest req, MockHttpServletResponse res) throws Exception {
+        ActionContext context = ActionContext.getContext();
+        context.put(ServletActionContext.HTTP_REQUEST, req);
+        context.put(ServletActionContext.HTTP_RESPONSE, res);
+
+        IMocksControl control = createControl();
+        ActionInvocation mockInvocation = control.createMock(ActionInvocation.class);
+        expect(mockInvocation.getInvocationContext()).andReturn(context).anyTimes();
+        control.replay();
+
+        result.doExecute("/target.action", mockInvocation);
+        control.verify();
     }
 
 }

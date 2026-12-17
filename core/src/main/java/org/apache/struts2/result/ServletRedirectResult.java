@@ -149,9 +149,6 @@ public class ServletRedirectResult extends StrutsResultSupport implements Reflec
             throw new IllegalArgumentException("Invocation cannot be null!");
         }
 
-        if (anchor != null) {
-            anchor = conditionalParse(anchor, invocation);
-        }
         super.execute(invocation);
     }
 
@@ -207,8 +204,9 @@ public class ServletRedirectResult extends StrutsResultSupport implements Reflec
         queryStringBuilder.build(requestParameters, tmpLocation, "&");
 
         // add the anchor
-        if (anchor != null) {
-            tmpLocation.append('#').append(anchor);
+        String finalAnchor = conditionalParse(anchor, invocation);
+        if (finalAnchor != null) {
+            tmpLocation.append('#').append(finalAnchor);
         }
 
         finalLocation = response.encodeRedirectURL(tmpLocation.toString());

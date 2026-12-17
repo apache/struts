@@ -20,6 +20,8 @@ package org.apache.struts2.interceptor.validation;
 
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.config.ConfigurationException;
+import org.apache.struts2.inject.Inject;
+import org.apache.struts2.util.ProxyService;
 import org.apache.struts2.validator.ValidationInterceptor;
 import org.apache.commons.lang3.reflect.MethodUtils;
 import org.apache.logging.log4j.LogManager;
@@ -29,17 +31,29 @@ import java.lang.reflect.Method;
 
 /**
  * Extends the xwork validation interceptor to also check for a @SkipValidation
- * annotation, and if found, don't validate this action method
+ * annotation, and if found, don't validate this action method.
+ * For a proxied action the annotation is read from the class behind the proxy.
  */
 public class AnnotationValidationInterceptor extends ValidationInterceptor {
 
     private static final Logger LOG = LogManager.getLogger(AnnotationValidationInterceptor.class);
 
+    private ProxyService proxyService;
+
+    /**
+     * @param proxyService used to read {@link SkipValidation} from the class behind a proxied action
+     * @since 7.6.0
+     */
+    @Inject
+    public void setProxyService(ProxyService proxyService) {
+        this.proxyService = proxyService;
+    }
+
     protected String doIntercept(ActionInvocation invocation) throws Exception {
 
         Object action = invocation.getAction();
         if (action != null) {
-            Method method = getActionMethod(action.getClass(), invocation.getProxy().getMethod());
+            Method method = getActionMethod(proxyService.ultimateTargetClass(action), invocation.getProxy().getMethod());
 
             if (null != MethodUtils.getAnnotation(method, SkipValidation.class, true, true)) {
                 return invocation.invoke();

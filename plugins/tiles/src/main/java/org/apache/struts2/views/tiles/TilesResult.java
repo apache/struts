@@ -94,13 +94,13 @@ public class TilesResult extends ServletDispatcherResult {
         Object action = invocation.getAction();
         String actionName = invocation.getInvocationContext().getActionName();
 
-        if (StringUtils.isEmpty(location)) {
+        String definitionName = location;
+        if (StringUtils.isEmpty(definitionName)) {
             LOG.trace("location not set -> action must have one @TilesDefinition");
             tilesDefinition = annotationProcessor.findAnnotation(action, null);
-            location = StringUtils.isNotEmpty(tilesDefinition.name()) ? tilesDefinition.name() : actionName;
-            LOG.debug("using new location name '{}' and @TilesDefinition '{}'", location, tilesDefinition);
+            definitionName = StringUtils.isNotEmpty(tilesDefinition.name()) ? tilesDefinition.name() : actionName;
+            LOG.debug("using new location name '{}' and @TilesDefinition '{}'", definitionName, tilesDefinition);
         }
-        setLocation(location);
 
         ServletContext servletContext = ServletActionContext.getServletContext();
 
@@ -114,18 +114,18 @@ public class TilesResult extends ServletDispatcherResult {
 
         boolean definitionValid = false;
         try {
-            LOG.debug("checking if tiles definition exists '{}'", location);
-            definitionValid = container.isValidDefinition(location, request);
+            LOG.debug("checking if tiles definition exists '{}'", definitionName);
+            definitionValid = container.isValidDefinition(definitionName, request);
         } catch (TilesException e) {
             LOG.warn("got TilesException while checking if definiton exists, ignoring it", e);
         }
         if (!definitionValid) {
             if (tilesDefinition == null) {
                 LOG.trace("tilesDefinition not found yet, searching in action");
-                tilesDefinition = annotationProcessor.findAnnotation(action, location);
+                tilesDefinition = annotationProcessor.findAnnotation(action, definitionName);
             }
             if (tilesDefinition != null) {
-                Definition definition = annotationProcessor.buildTilesDefinition(location, tilesDefinition);
+                Definition definition = annotationProcessor.buildTilesDefinition(definitionName, tilesDefinition);
                 if (container instanceof MutableTilesContainer) {
                     LOG.debug("registering tiles definition with name '{}'", definition.getName());
                     ((MutableTilesContainer)container).register(definition, request);
@@ -137,6 +137,6 @@ public class TilesResult extends ServletDispatcherResult {
             }
         }
 
-        container.render(location, request);
+        container.render(definitionName, request);
     }
 }

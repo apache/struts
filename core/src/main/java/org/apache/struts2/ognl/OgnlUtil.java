@@ -491,6 +491,9 @@ public class OgnlUtil {
             try {
                 tree = ognlGuard.parseExpression(expr);
             } catch (OgnlException e) {
+                if (e.getReason() instanceof SecurityException) {
+                    throw withoutExpressionText(e, expr);
+                }
                 tree = e;
             }
             if (enableExpressionCache) {
@@ -505,6 +508,15 @@ public class OgnlUtil {
             throw new OgnlException("Expression blocked by OgnlGuard: " + expr);
         }
         return tree;
+    }
+
+    private OgnlException withoutExpressionText(OgnlException refusal, String expr) {
+        String reason = refusal.getReason().getMessage();
+        if (expr.isEmpty() || reason == null || !reason.endsWith(expr)) {
+            return refusal;
+        }
+        String reasonWithLength = reason.substring(0, reason.length() - expr.length()) + expr.length() + " characters";
+        return new OgnlException(refusal.getMessage(), new SecurityException(reasonWithLength));
     }
 
     private void clearStackTraceAndRethrow(Object ognlException) throws OgnlException {

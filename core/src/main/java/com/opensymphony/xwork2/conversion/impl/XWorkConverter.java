@@ -34,7 +34,6 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Member;
 import java.lang.reflect.Method;
 import java.net.URL;
-import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -200,24 +199,25 @@ public class XWorkConverter extends DefaultTypeConverter {
 
         List<String> indexValues = getIndexValues(propertyName);
 
-        propertyName = removeAllIndexesInPropertyName(propertyName);
+        String unindexedName = removeAllIndexesInPropertyName(propertyName);
 
-        String prefixedPropertyName = CONVERSION_ERROR_PROPERTY_PREFIX + propertyName;
-        String getTextExpression = "getText('" + prefixedPropertyName + "')";
-        String message = (String) stack.findValue(getTextExpression);
-
-        if (message == null || prefixedPropertyName.equals(message)) {
-            getTextExpression = "getText('" + CONVERSION_ERROR_PROPERTY_PREFIX + toClass.getName() + "','" + defaultMessage + "')";
-            message = (String) stack.findValue(getTextExpression);
-        }
+        String message = findText(CONVERSION_ERROR_PROPERTY_PREFIX + unindexedName, indexValues, stack);
 
         if (message == null) {
-            message = defaultMessage;
-        } else {
-            message = MessageFormat.format(message, indexValues.toArray());
+            message = findText(CONVERSION_ERROR_PROPERTY_PREFIX + toClass.getName(), indexValues, stack);
         }
 
-        return message;
+        return message != null ? message : defaultMessage;
+    }
+
+    private static String findText(String key, List<String> args, ValueStack stack) {
+        for (Object o : stack.getRoot()) {
+            if (o instanceof TextProvider) {
+                String message = ((TextProvider) o).getText(key, StringUtils.EMPTY, args, stack);
+                return StringUtils.isEmpty(message) || key.equals(message) ? null : message;
+            }
+        }
+        return null;
     }
 
     private static String removeAllIndexesInPropertyName(String propertyName) {

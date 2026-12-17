@@ -48,9 +48,7 @@ import java.lang.reflect.Member;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.net.URL;
-import java.text.MessageFormat;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -223,26 +221,20 @@ public class XWorkConverter extends DefaultTypeConverter {
 
         String unindexedName = removeAllIndexesInPropertyName(propertyName);
 
-        String message = findText(CONVERSION_ERROR_PROPERTY_PREFIX + unindexedName, stack);
+        String message = findText(CONVERSION_ERROR_PROPERTY_PREFIX + unindexedName, indexValues, stack);
 
         if (message == null) {
-            message = findText(CONVERSION_ERROR_PROPERTY_PREFIX + toClass.getName(), stack);
+            message = findText(CONVERSION_ERROR_PROPERTY_PREFIX + toClass.getName(), indexValues, stack);
         }
 
-        if (message == null) {
-            message = defaultMessage;
-        } else {
-            message = MessageFormat.format(message, indexValues.toArray());
-        }
-
-        return message;
+        return message != null ? message : defaultMessage;
     }
 
-    private static String findText(String key, ValueStack stack) {
+    private static String findText(String key, List<String> args, ValueStack stack) {
         for (Object o : stack.getRoot()) {
             if (o instanceof TextProvider textProvider) {
-                String message = textProvider.getText(key, StringUtils.EMPTY, Collections.emptyList(), stack);
-                return StringUtils.isEmpty(message) ? null : message;
+                String message = textProvider.getText(key, StringUtils.EMPTY, args, stack);
+                return StringUtils.isEmpty(message) || key.equals(message) ? null : message;
             }
         }
         return null;

@@ -21,6 +21,7 @@ package com.opensymphony.xwork2.util;
 import com.opensymphony.xwork2.ActionContext;
 
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * @deprecated since 6.7.0, use {@link org.apache.struts2.util.ValueStack} instead.
@@ -69,6 +70,11 @@ public interface ValueStack extends org.apache.struts2.util.ValueStack {
         @Override
         public Map<Object, Object> getExprOverrides() {
             return adaptee.getExprOverrides();
+        }
+
+        @Override
+        public <T> T withoutExprOverrides(Supplier<T> evaluation) {
+            return adaptee.withoutExprOverrides(evaluation);
         }
 
         @Override

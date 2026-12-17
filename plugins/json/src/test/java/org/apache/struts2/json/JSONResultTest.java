@@ -479,6 +479,16 @@ public class JSONResultTest extends StrutsTestCase {
         assertEquals("application/json;charset=UTF-8", response.getContentType());
     }
 
+    public void testRootIsReadFromThePropertyValueWhenTheStackHasAnOverride() throws Exception {
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("bean", "\"submitted\"");
+        stack.setExprOverrides(overrides);
+
+        executeTest2Action(new JSONResult());
+
+        assertTrue(response.getContentAsString().contains("\"stringField\":\"str\""));
+    }
+
     private void executeTest2Action(JSONResult result) throws Exception {
         JSONUtil jsonUtil = new JSONUtil();
         jsonUtil.setWriter(new StrutsJSONWriter());

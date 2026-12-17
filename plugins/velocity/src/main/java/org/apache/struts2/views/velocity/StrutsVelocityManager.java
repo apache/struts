@@ -25,6 +25,7 @@ import org.apache.struts2.util.ValueStack;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -36,6 +37,8 @@ import org.apache.velocity.VelocityContext;
 import org.apache.velocity.app.Velocity;
 import org.apache.velocity.app.VelocityEngine;
 import org.apache.velocity.context.Context;
+import org.apache.velocity.runtime.RuntimeConstants;
+import org.apache.velocity.util.introspection.SecureUberspector;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -55,6 +58,7 @@ import static java.util.stream.Collectors.toList;
 import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.struts2.views.util.ContextUtil.STRUTS;
 import static org.apache.velocity.runtime.DeprecatedRuntimeConstants.OLD_CUSTOM_DIRECTIVES;
+import static org.apache.velocity.runtime.DeprecatedRuntimeConstants.OLD_UBERSPECT_CLASSNAME;
 
 /**
  * Manages the environment for Velocity result types
@@ -82,6 +86,8 @@ public class StrutsVelocityManager implements VelocityManager {
     private Properties velocityProperties;
 
     private String customConfigFile;
+
+    private boolean secureIntrospection = true;
 
     private List<TagLibraryDirectiveProvider> tagLibraries;
 
@@ -190,6 +196,12 @@ public class StrutsVelocityManager implements VelocityManager {
             velocityProperties.stringPropertyNames().forEach(k -> properties.setProperty(k, velocityProperties.getProperty(k)));
         }
 
+        if (secureIntrospection
+                && isBlank(properties.getProperty(RuntimeConstants.UBERSPECT_CLASSNAME))
+                && isBlank(properties.getProperty(OLD_UBERSPECT_CLASSNAME))) {
+            properties.setProperty(RuntimeConstants.UBERSPECT_CLASSNAME, SecureUberspector.class.getName());
+        }
+
         String userDirective = properties.getProperty(OLD_CUSTOM_DIRECTIVES);
         String newDirective = isBlank(userDirective) ? defaultUserDirective : userDirective.strip() + "," + defaultUserDirective;
         properties.setProperty(OLD_CUSTOM_DIRECTIVES, newDirective);
@@ -261,6 +273,20 @@ public class StrutsVelocityManager implements VelocityManager {
     @Inject(StrutsConstants.STRUTS_VELOCITY_CONFIGFILE)
     public void setCustomConfigFile(String customConfigFile) {
         this.customConfigFile = customConfigFile;
+    }
+
+    /**
+     * Enables or disables Velocity's {@link SecureUberspector} as the default introspector when
+     * {@code introspector.uberspect.class} is not explicitly configured in Velocity properties.
+     *
+     * @param secureIntrospection {@code "true"} to enable {@link SecureUberspector} by default
+     * @since 7.6.0
+     */
+    @Inject(value = VelocityConstants.STRUTS_VELOCITY_SECURE_INTROSPECTION, required = false)
+    public void setSecureIntrospection(String secureIntrospection) {
+        if (StringUtils.isNotBlank(secureIntrospection)) {
+            this.secureIntrospection = BooleanUtils.toBoolean(secureIntrospection);
+        }
     }
 
     @Inject(StrutsConstants.STRUTS_VELOCITY_TOOLBOXLOCATION)

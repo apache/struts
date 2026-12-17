@@ -110,10 +110,18 @@ public class ChartResult extends StrutsResultSupport {
     private static final String DEFAULT_TYPE = "png";
     private static final String DEFAULT_VALUE = "chart";
 
+    /** @since 7.6.0 */
+    public static final int DEFAULT_MAX_WIDTH = 4096;
+
+    /** @since 7.6.0 */
+    public static final int DEFAULT_MAX_HEIGHT = 4096;
+
     private JFreeChart chart; // the JFreeChart to render
     private boolean chartSet;
     private String height;
     private String width;
+    private int maxWidth = DEFAULT_MAX_WIDTH;
+    private int maxHeight = DEFAULT_MAX_HEIGHT;
     private String type = DEFAULT_TYPE; // supported are jpg, jpeg or png, defaults to png
     private String value = DEFAULT_VALUE; // defaults to 'chart'
 
@@ -145,6 +153,32 @@ public class ChartResult extends StrutsResultSupport {
 
     public void setWidth(String width) {
         this.width = width;
+    }
+
+    /** @since 7.6.0 */
+    public int getMaxWidth() {
+        return maxWidth;
+    }
+
+    /** @since 7.6.0 */
+    public void setMaxWidth(int maxWidth) {
+        if (maxWidth <= 0) {
+            throw new IllegalArgumentException("maxWidth must be positive, got: " + maxWidth);
+        }
+        this.maxWidth = maxWidth;
+    }
+
+    /** @since 7.6.0 */
+    public int getMaxHeight() {
+        return maxHeight;
+    }
+
+    /** @since 7.6.0 */
+    public void setMaxHeight(int maxHeight) {
+        if (maxHeight <= 0) {
+            throw new IllegalArgumentException("maxHeight must be positive, got: " + maxHeight);
+        }
+        this.maxHeight = maxHeight;
     }
 
     public String getType() {
@@ -192,6 +226,13 @@ public class ChartResult extends StrutsResultSupport {
         if (width == null)
             throw new NullPointerException("No width parameter was given.");
 
+        int parsedWidth = parseBoundedDimension(width, maxWidth, "width");
+        int parsedHeight = parseBoundedDimension(height, maxHeight, "height");
+        if ((long) parsedWidth * parsedHeight > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException(
+                    "Chart dimensions exceed maximum supported pixel count: " + parsedWidth + "x" + parsedHeight);
+        }
+
         // get a reference to the servlet output stream to write our chart image to
         HttpServletResponse response = ServletActionContext.getResponse();
         OutputStream os = response.getOutputStream();
@@ -199,11 +240,11 @@ public class ChartResult extends StrutsResultSupport {
             // check the type to see what kind of output we have to produce
             if ("png".equalsIgnoreCase(type)) {
                 response.setContentType("image/png");
-                ChartUtils.writeChartAsPNG(os, chart, getIntValueFromString(width), getIntValueFromString(height));
+                ChartUtils.writeChartAsPNG(os, chart, parsedWidth, parsedHeight);
             }
             else if ("jpg".equalsIgnoreCase(type) || "jpeg".equalsIgnoreCase(type)) {
                 response.setContentType("image/jpg");
-                ChartUtils.writeChartAsJPEG(os, chart, getIntValueFromString(width), getIntValueFromString(height));
+                ChartUtils.writeChartAsJPEG(os, chart, parsedWidth, parsedHeight);
             }
             else
                 throw new IllegalArgumentException(type + " is not a supported render type (only JPG and PNG are).");
@@ -234,6 +275,15 @@ public class ChartResult extends StrutsResultSupport {
         if ( type == null) {
             type = DEFAULT_TYPE;
         }
+    }
+
+    private int parseBoundedDimension(String rawValue, int maxValue, String name) {
+        int parsed = getIntValueFromString(rawValue);
+        if (parsed <= 0 || parsed > maxValue) {
+            throw new IllegalArgumentException(
+                    "Chart " + name + " must be between 1 and " + maxValue + ", got: " + parsed);
+        }
+        return parsed;
     }
 
     private int getIntValueFromString(String value) {

@@ -180,8 +180,8 @@ public class ChartResult extends StrutsResultSupport {
      */
     public void doExecute(String finalLocation, ActionInvocation invocation) throws Exception {
 
-        String finalHeight = height == null ? null : conditionalParse(height, invocation);
-        String finalWidth = width == null ? null : conditionalParse(width, invocation);
+        String finalHeight = conditionalParse(height, invocation);
+        String finalWidth = conditionalParse(width, invocation);
         String finalType = type == null ? DEFAULT_TYPE : conditionalParse(type, invocation);
 
         if (!chartSet) // if our chart hasn't been set (by the testcase), we'll look it up in the value stack

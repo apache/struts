@@ -22,6 +22,8 @@ import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.DefaultActionProxy;
 import org.apache.struts2.ServletActionContext;
+import org.apache.struts2.inject.Inject;
+import org.apache.struts2.url.ContextPathProvider;
 
 import java.io.Serial;
 import java.util.Locale;
@@ -30,6 +32,8 @@ public class StrutsActionProxy extends DefaultActionProxy {
 
     @Serial
     private static final long serialVersionUID = -2434901249671934080L;
+
+    private transient ContextPathProvider contextPathProvider;
 
     public StrutsActionProxy(ActionInvocation inv, String namespace, String actionName, String methodName,
                              boolean executeResult, boolean cleanupContext) {
@@ -55,6 +59,15 @@ public class StrutsActionProxy extends DefaultActionProxy {
         }
     }
 
+    /**
+     * @param contextPathProvider provides the context path named in the message about a missing action
+     * @since 7.6.0
+     */
+    @Inject
+    public void setContextPathProvider(ContextPathProvider contextPathProvider) {
+        this.contextPathProvider = contextPathProvider;
+    }
+
     @Override
     protected void prepare() {
         super.prepare();
@@ -63,7 +76,7 @@ public class StrutsActionProxy extends DefaultActionProxy {
     @Override
     protected String getErrorMessage() {
         if (namespace != null && !namespace.trim().isEmpty()) {
-            String contextPath = ServletActionContext.getRequest().getContextPath();
+            String contextPath = contextPathProvider.getContextPath(ServletActionContext.getRequest());
             return localizedTextProvider.findDefaultText(
                     "struts.exception.missing-package-action.with-context",
                     Locale.getDefault(),

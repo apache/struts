@@ -21,6 +21,7 @@ package org.apache.struts2.views.jasperreports;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.inject.Inject;
 import org.apache.struts2.security.NotExcludedAcceptedPatternsChecker;
+import org.apache.struts2.url.ContextPathProvider;
 import org.apache.struts2.util.ValueStack;
 import net.sf.jasperreports.engine.JRException;
 import net.sf.jasperreports.engine.JRExporter;
@@ -156,6 +157,7 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
     private String parsedContentDisposition;
     protected String delimiter;
     protected String imageServletUrl = "/images/";
+    private transient ContextPathProvider contextPathProvider;
     protected String timeZone;
     protected boolean wrapField = true;
 
@@ -195,6 +197,15 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
      */
     public JasperReportsResult(String location) {
         super(location);
+    }
+
+    /**
+     * @param contextPathProvider provides the context path put in front of the image URLs
+     * @since 7.6.0
+     */
+    @Inject
+    public void setContextPathProvider(ContextPathProvider contextPathProvider) {
+        this.contextPathProvider = contextPathProvider;
     }
 
     @Inject
@@ -393,7 +404,7 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
 
                     exporter = new HtmlExporter();
                     exporter.setParameter(JRHtmlExporterParameter.IMAGES_MAP, imagesMap);
-                    exporter.setParameter(JRHtmlExporterParameter.IMAGES_URI, request.getContextPath() + imageServletUrl);
+                    exporter.setParameter(JRHtmlExporterParameter.IMAGES_URI, contextPathProvider.getContextPath(request) + imageServletUrl);
 
                     // Needed to support chart images:
                     exporter.setParameter(JRExporterParameter.JASPER_PRINT, jasperPrint);

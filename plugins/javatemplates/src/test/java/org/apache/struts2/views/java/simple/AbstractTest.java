@@ -24,6 +24,8 @@ package org.apache.struts2.views.java.simple;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.conversion.impl.XWorkConverter;
 import org.apache.struts2.inject.Container;
+import org.apache.struts2.url.ContextPathProvider;
+import org.apache.struts2.url.StrutsContextPathProvider;
 import org.apache.struts2.util.OgnlTextParser;
 import org.apache.struts2.util.TextParser;
 import org.apache.struts2.util.ValueStack;
@@ -126,6 +128,7 @@ public abstract class AbstractTest extends TestCase {
         expect(container.getInstance(XWorkConverter.class)).andReturn(converter).anyTimes();
         TextParser parser = new OgnlTextParser();
         expect(container.getInstance(TextParser.class)).andReturn(parser).anyTimes();
+        expect(container.getInstance(ContextPathProvider.class)).andReturn(new StrutsContextPathProvider()).anyTimes();
 
         replay(session);
         replay(request);

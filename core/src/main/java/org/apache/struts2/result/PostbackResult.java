@@ -27,6 +27,7 @@ import org.apache.commons.text.StringEscapeUtils;
 import org.apache.struts2.dispatcher.mapper.ActionExtensionResolver;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
+import org.apache.struts2.url.ContextPathProvider;
 
 import java.io.PrintWriter;
 import java.io.Serial;
@@ -87,6 +88,7 @@ public class PostbackResult extends StrutsResultSupport {
     private boolean cache = true;
 
     protected ActionMapper actionMapper;
+    private transient ContextPathProvider contextPathProvider;
     private transient ActionExtensionResolver actionExtensionResolver;
 
     @Override
@@ -150,15 +152,11 @@ public class PostbackResult extends StrutsResultSupport {
             String finalMethod = method == null ? "" : conditionalParse(method, invocation);
             ActionMapping mapping = new ActionMapping(finalActionName, finalNamespace, finalMethod, null);
             actionExtensionResolver.applyTo(mapping);
-            postbackUri = request.getContextPath() + actionMapper.getUriFromActionMapping(mapping);
+            postbackUri = contextPathProvider.getContextPath(request) + actionMapper.getUriFromActionMapping(mapping);
         } else {
             String location = getLocation();
-            // Do not prepend if the URL is a FQN
-            if (!location.matches("^([a-zA-Z]+:)?//.*")) {
-                // If the URL is relative to the servlet context, prepend the servlet context path
-                if (prependServletContext && request.getContextPath() != null && !request.getContextPath().isEmpty()) {
-                    location = request.getContextPath() + location;
-                }
+            if (prependServletContext && isRelativeToServletContext(location)) {
+                location = contextPathProvider.getContextPath(request) + location;
             }
             postbackUri = location;
         }
@@ -166,9 +164,22 @@ public class PostbackResult extends StrutsResultSupport {
         return postbackUri;
     }
 
+    private static boolean isRelativeToServletContext(String location) {
+        return !location.matches("^([a-zA-Z]+:)?//.*");
+    }
+
     @Inject
     public final void setActionMapper(ActionMapper mapper) {
         this.actionMapper = mapper;
+    }
+
+    /**
+     * @param contextPathProvider provides the context path put in front of the generated URL
+     * @since 7.6.0
+     */
+    @Inject
+    public void setContextPathProvider(ContextPathProvider contextPathProvider) {
+        this.contextPathProvider = contextPathProvider;
     }
 
     /**

@@ -165,6 +165,19 @@ public class CspInterceptorTest extends StrutsInternalTestCase {
         checkHeader("/app/report-uri", enforcingMode);
     }
 
+    public void testPrependsDeployedContextWhenRequestContextPathIsNotAllowed() throws Exception {
+        boolean enforcingMode = true;
+        mai.setAction(new TestAction());
+        request.setContextPath("/app;x=1");
+
+        interceptor.setEnforcingMode(enforcingMode);
+        interceptor.setReportUri("/report-uri");
+
+        interceptor.intercept(mai);
+
+        checkHeader(request.getServletContext().getContextPath() + "/report-uri", enforcingMode);
+    }
+
     public void testNoPrependContext() throws Exception {
         boolean enforcingMode = true;
         mai.setAction(new TestAction());

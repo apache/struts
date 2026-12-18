@@ -32,6 +32,7 @@ import org.apache.logging.log4j.Logger;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.StrutsException;
 import org.apache.struts2.inject.Inject;
+import org.apache.struts2.url.ContextPathProvider;
 import org.apache.struts2.views.jasperreports7.JasperReport7Constants;
 
 import java.io.IOException;
@@ -45,6 +46,7 @@ public class JasperReport7HtmlExporterProvider implements JasperReport7ExporterP
      * Name of the url that, when prefixed with the context page, can return report images
      */
     private String imageServletUrl = "/images/";
+    private ContextPathProvider contextPathProvider;
 
     @Inject
     public JasperReport7HtmlExporterProvider(
@@ -55,6 +57,15 @@ public class JasperReport7HtmlExporterProvider implements JasperReport7ExporterP
             LOG.debug("Using custom image servlet url: {}", imageServletUrl);
             this.imageServletUrl = imageServletUrl;
         }
+    }
+
+    /**
+     * @param contextPathProvider provides the context path put in front of the image URLs
+     * @since 7.6.0
+     */
+    @Inject
+    public void setContextPathProvider(ContextPathProvider contextPathProvider) {
+        this.contextPathProvider = contextPathProvider;
     }
 
     @Override
@@ -73,7 +84,7 @@ public class JasperReport7HtmlExporterProvider implements JasperReport7ExporterP
         try {
             OutputStream responseStream = response.getOutputStream();
             SimpleHtmlExporterOutput exporterOutput = new SimpleHtmlExporterOutput(responseStream);
-            HtmlResourceHandler imageHandler = new WebHtmlResourceHandler(request.getContextPath() + imageServletUrl + "%s");
+            HtmlResourceHandler imageHandler = new WebHtmlResourceHandler(contextPathProvider.getContextPath(request) + imageServletUrl + "%s");
             exporterOutput.setImageHandler(imageHandler);
             exporter.setExporterOutput(exporterOutput);
         } catch (IOException e) {

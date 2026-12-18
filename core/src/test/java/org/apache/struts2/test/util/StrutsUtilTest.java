@@ -162,6 +162,11 @@ public class StrutsUtilTest extends StrutsInternalTestCase {
         assertEquals(strutsUtil.getContext(), "/myContext");
     }
 
+    public void testGetContextGivesDeployedContextPathWhenRequestOneIsNotAllowed() {
+        request.setContextPath("/myContext;x=1");
+        assertEquals(request.getServletContext().getContextPath(), strutsUtil.getContext());
+    }
+
 
     public void testMakeSelectList() {
         String[] selectedList = new String[]{"Car", "Airplane", "Bus"}; // Array

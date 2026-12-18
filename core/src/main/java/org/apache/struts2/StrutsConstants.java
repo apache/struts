@@ -387,6 +387,14 @@ public final class StrutsConstants {
     public static final String STRUTS_FREEMARKER_WHITESPACE_STRIPPING = "struts.freemarker.whitespaceStripping";
 
     /**
+     * Enables Struts' FreeMarker {@link freemarker.ext.beans.MemberAccessPolicy} enforcing
+     * excluded classes and packages from {@link org.apache.struts2.ognl.SecurityMemberAccessConfig}.
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_FREEMARKER_MEMBER_ACCESS_POLICY_ENABLE = "struts.freemarker.memberAccessPolicy.enable";
+
+    /**
      * Controls whether the compress tag is enabled globally.
      * When disabled, the compress tag will not compress output regardless of other settings.
      *

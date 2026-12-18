@@ -29,6 +29,7 @@ import org.apache.logging.log4j.Logger;
 import org.apache.struts2.dispatcher.Dispatcher;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
+import org.apache.struts2.url.ContextPathProvider;
 import org.apache.struts2.url.QueryStringBuilder;
 
 import javax.servlet.http.HttpServletRequest;
@@ -95,6 +96,7 @@ public class ServletRedirectResult extends StrutsResultSupport implements Reflec
     protected String anchor;
 
     private QueryStringBuilder queryStringBuilder;
+    private transient ContextPathProvider contextPathProvider;
 
     public ServletRedirectResult() {
         super();
@@ -112,6 +114,15 @@ public class ServletRedirectResult extends StrutsResultSupport implements Reflec
     @Inject
     public void setActionMapper(ActionMapper mapper) {
         this.actionMapper = mapper;
+    }
+
+    /**
+     * @param contextPathProvider provides the context path put in front of the generated URL
+     * @since 6.14.0
+     */
+    @Inject
+    public void setContextPathProvider(ContextPathProvider contextPathProvider) {
+        this.contextPathProvider = contextPathProvider;
     }
 
     @Inject
@@ -179,8 +190,8 @@ public class ServletRedirectResult extends StrutsResultSupport implements Reflec
             }
 
             // if the URL's are relative to the servlet context, append the servlet context path
-            if (prependServletContext && (request.getContextPath() != null) && (request.getContextPath().length() > 0)) {
-                finalLocation = request.getContextPath() + finalLocation;
+            if (prependServletContext) {
+                finalLocation = contextPathProvider.getContextPath(request) + finalLocation;
             }
         }
         ResultConfig resultConfig = invocation.getProxy().getConfig().getResults().get(invocation.getResultCode());

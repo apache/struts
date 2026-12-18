@@ -72,8 +72,10 @@ import org.apache.struts2.interceptor.csp.CspNonceReader;
 import org.apache.struts2.interceptor.csp.StrutsCspNonceReader;
 import org.apache.struts2.interceptor.exec.ExecutorProvider;
 import org.apache.struts2.interceptor.exec.StrutsExecutorProvider;
+import org.apache.struts2.url.ContextPathProvider;
 import org.apache.struts2.url.QueryStringBuilder;
 import org.apache.struts2.url.QueryStringParser;
+import org.apache.struts2.url.StrutsContextPathProvider;
 import org.apache.struts2.url.StrutsQueryStringBuilder;
 import org.apache.struts2.url.StrutsQueryStringParser;
 import org.apache.struts2.url.StrutsUrlDecoder;
@@ -160,6 +162,7 @@ public class StrutsDefaultConfigurationProvider implements ConfigurationProvider
                 .factory(QueryStringParser.class, StrutsQueryStringParser.class, Scope.SINGLETON)
                 .factory(UrlEncoder.class, StrutsUrlEncoder.class, Scope.SINGLETON)
                 .factory(UrlDecoder.class, StrutsUrlDecoder.class, Scope.SINGLETON)
+                .factory(ContextPathProvider.class, StrutsContextPathProvider.class, Scope.SINGLETON)
 
                 .factory(ExecutorProvider.class, StrutsExecutorProvider.class, Scope.SINGLETON)
 

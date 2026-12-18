@@ -23,6 +23,7 @@ import com.opensymphony.xwork2.ActionContext;
 import com.opensymphony.xwork2.inject.Container;
 import com.opensymphony.xwork2.inject.Scope.Strategy;
 import org.apache.struts2.StrutsInternalTestCase;
+import org.apache.struts2.url.StrutsContextPathProvider;
 import org.apache.struts2.url.StrutsQueryStringBuilder;
 import org.apache.struts2.url.StrutsUrlEncoder;
 
@@ -32,6 +33,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockServletContext;
 
 /**
  * Test case for DefaultUrlHelper.
@@ -55,6 +60,17 @@ public class DefaultUrlHelperTest extends StrutsInternalTestCase {
         String result = urlHelper.buildUrl("/path1/path2/myAction.action", (HttpServletRequest) mockHttpServletRequest.proxy(), (HttpServletResponse) mockHttpServletResponse.proxy(), null, "http", true, true, true);
         assertEquals(expectedUrl, result);
         mockHttpServletRequest.verify();
+    }
+
+    public void testContextPathNotAllowedIsReplacedByTheDeployedOne() {
+        MockServletContext servletContext = new MockServletContext();
+        servletContext.setContextPath("/shop");
+        MockHttpServletRequest request = new MockHttpServletRequest(servletContext);
+        request.setContextPath("/shop;x=1");
+
+        String result = urlHelper.buildUrl("/path/myAction.action", request, new MockHttpServletResponse(), null, null, true, false);
+
+        assertEquals("/shop/path/myAction.action", result);
     }
 
     public void testDoNotForceAddSchemeHostAndPort() {
@@ -345,6 +361,7 @@ public class DefaultUrlHelperTest extends StrutsInternalTestCase {
         urlHelper = new DefaultUrlHelper();
         StrutsUrlEncoder encoder = new StrutsUrlEncoder();
         urlHelper.setQueryStringBuilder(new StrutsQueryStringBuilder(encoder));
+        urlHelper.setContextPathProvider(new StrutsContextPathProvider());
     }
 
     static class StubContainer implements Container {

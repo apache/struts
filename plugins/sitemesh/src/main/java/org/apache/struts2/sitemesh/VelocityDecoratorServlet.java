@@ -32,6 +32,7 @@ import org.apache.logging.log4j.Logger;
 import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.dispatcher.Dispatcher;
 import org.apache.struts2.dispatcher.listener.StrutsListener;
+import org.apache.struts2.url.ContextPathProvider;
 import org.apache.struts2.views.velocity.VelocityManager;
 import org.apache.struts2.views.velocity.VelocityManagerInterface;
 import org.apache.velocity.Template;
@@ -64,6 +65,7 @@ public class VelocityDecoratorServlet extends VelocityViewServlet {
     private static final long serialVersionUID = -6731485159371716918L;
 
     protected VelocityManagerInterface velocityManager;
+    private transient ContextPathProvider contextPathProvider;
     protected String defaultContentType;
 
     /**
@@ -86,6 +88,7 @@ public class VelocityDecoratorServlet extends VelocityViewServlet {
             throw new IllegalStateException("Unable to find the Dispatcher in the Servlet Context. Is '" + StrutsListener.class.getName() + "' missing in web.xml?");
         }
         velocityManager = dispatcher.getContainer().getInstance(VelocityManagerInterface.class);
+        contextPathProvider = dispatcher.getContainer().getInstance(ContextPathProvider.class);
         velocityManager.init(config.getServletContext());
 
         // do whatever we have to do to init Velocity
@@ -119,7 +122,7 @@ public class VelocityDecoratorServlet extends VelocityViewServlet {
         HTMLPage htmlPage = (HTMLPage) request.getAttribute(RequestConstants.PAGE);
         String template;
 
-        context.put("base", request.getContextPath());
+        context.put("base", contextPathProvider.getContextPath(request));
         // For backwards compatibility with apps that used the old VelocityDecoratorServlet
         // that extended VelocityServlet instead of VelocityViewServlet
         context.put("req", request);

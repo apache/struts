@@ -149,6 +149,8 @@
           class="org.apache.struts2.components.ServletUrlRenderer"/>
     <bean type="org.apache.struts2.views.util.UrlHelper" name="struts"
           class="org.apache.struts2.views.util.DefaultUrlHelper"/>
+    <bean type="org.apache.struts2.url.ContextPathProvider"
+          class="org.apache.struts2.url.StrutsContextPathProvider" scope="singleton"/>
 
     <bean type="com.opensymphony.xwork2.util.ValueStackFactory" name="struts"
           class="com.opensymphony.xwork2.ognl.OgnlValueStackFactory"/>

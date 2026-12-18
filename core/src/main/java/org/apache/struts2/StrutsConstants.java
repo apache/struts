@@ -446,6 +446,20 @@ public final class StrutsConstants {
 
     /** Action names' whitelist */
     public static final String STRUTS_ALLOWED_ACTION_NAMES = "struts.allowed.action.names";
+
+    /**
+     * Pattern a request's context path has to match to be used in generated URLs
+     *
+     * @since 6.14.0
+     */
+    public static final String STRUTS_ALLOWED_CONTEXT_PATH = "struts.allowed.context.path";
+    /**
+     * Context path used in generated URLs when the one of the request does not match
+     * {@link #STRUTS_ALLOWED_CONTEXT_PATH}; when not set, the context path the application is deployed at is used
+     *
+     * @since 6.14.0
+     */
+    public static final String STRUTS_FALLBACK_CONTEXT_PATH = "struts.fallback.context.path";
     /** Default action name to use when action didn't match the whitelist */
     public static final String STRUTS_DEFAULT_ACTION_NAME = "struts.default.action.name";
 

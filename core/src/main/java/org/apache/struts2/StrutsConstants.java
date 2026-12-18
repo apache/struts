@@ -736,8 +736,12 @@ public final class StrutsConstants {
      */
     public static final String STRUTS_ALLOWED_NAMESPACE_NAMES = "struts.allowed.namespace.names";
     /**
-     * Default namespace name to use when namespace didn't match the whitelist
+     * Default namespace name, no longer used
+     *
+     * @deprecated since 7.6.0, a namespace that is not allowed is refused instead of being replaced;
+     * {@link #STRUTS_ALLOWED_NAMESPACE_NAMES} alone decides which namespaces are accepted
      */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     public static final String STRUTS_DEFAULT_NAMESPACE_NAME = "struts.default.namespace.name";
 
     /**

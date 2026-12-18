@@ -126,6 +126,10 @@ public class DefaultActionMapper implements ActionMapper {
     protected PrefixTrie prefixTrie;
 
     protected Pattern allowedNamespaceNames = Pattern.compile("[a-zA-Z0-9._/\\-]*");
+    /**
+     * @deprecated since 7.6.0, a namespace that is not allowed is refused instead of being replaced
+     */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     protected String defaultNamespaceName = "/";
 
     protected Pattern allowedActionNames = Pattern.compile("[a-zA-Z0-9._!/\\-]*");
@@ -212,6 +216,12 @@ public class DefaultActionMapper implements ActionMapper {
         this.allowedNamespaceNames = Pattern.compile(allowedNamespaceNames);
     }
 
+    /**
+     * @param defaultNamespaceName no longer used
+     * @deprecated since 7.6.0, a namespace that is not allowed is refused instead of being replaced
+     */
+    @Deprecated(since = "7.6.0", forRemoval = true)
+    @SuppressWarnings("removal")
     @Inject(value = StrutsConstants.STRUTS_DEFAULT_NAMESPACE_NAME, required = false)
     public void setDefaultNamespaceName(String defaultNamespaceName) {
         this.defaultNamespaceName = defaultNamespaceName;
@@ -290,6 +300,9 @@ public class DefaultActionMapper implements ActionMapper {
         }
 
         parseNameAndNamespace(uri, mapping, configManager);
+        if (mapping.getNamespace() == null) {
+            return null;
+        }
         handleSpecialParameters(request, mapping);
         extractMethodName(mapping, configManager);
         return parseActionName(mapping);
@@ -341,7 +354,7 @@ public class DefaultActionMapper implements ActionMapper {
     }
 
     /**
-     * Parses the name and namespace from the uri
+     * Parses the name and namespace from the uri, leaves the mapping untouched when the namespace is not allowed
      *
      * @param uri           The uri
      * @param mapping       The action mapping to populate
@@ -397,26 +410,31 @@ public class DefaultActionMapper implements ActionMapper {
             }
         }
 
-        mapping.setNamespace(cleanupNamespaceName(actionNamespace));
+        String allowedNamespace = cleanupNamespaceName(actionNamespace);
+        if (allowedNamespace == null) {
+            return;
+        }
+        mapping.setNamespace(allowedNamespace);
         mapping.setName(cleanupActionName(actionName));
     }
 
     /**
-     * Checks namespace name against allowed pattern if not matched returns default namespace
+     * Checks namespace name against allowed pattern
      *
      * @param rawNamespace name extracted from URI
-     * @return safe namespace name
+     * @return the namespace name, or {@code null} when it is not allowed and the request must not be mapped
      */
     protected String cleanupNamespaceName(final String rawNamespace) {
         if (allowedNamespaceNames.matcher(rawNamespace).matches()) {
             return rawNamespace;
-        } else {
-            LOG.warn(
-                "{} did not match allowed namespace names {} - default namespace {} will be used!",
-                normalizeSpace(rawNamespace), allowedNamespaceNames, defaultNamespaceName
-            );
-            return defaultNamespaceName;
         }
+        if (LOG.isWarnEnabled()) {
+            LOG.warn(
+                "{} did not match allowed namespace names {} - the request will not be mapped to an action!",
+                normalizeSpace(rawNamespace), allowedNamespaceNames
+            );
+        }
+        return null;
     }
 
     /**

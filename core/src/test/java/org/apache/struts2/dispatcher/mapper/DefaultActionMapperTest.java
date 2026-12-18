@@ -868,13 +868,13 @@ public class DefaultActionMapperTest extends StrutsInternalTestCase {
         assertEquals(namespace, mapper.cleanupNamespaceName(namespace));
 
         namespace = "${namespace}";
-        assertEquals(mapper.defaultNamespaceName, mapper.cleanupNamespaceName(namespace));
+        assertNull(mapper.cleanupNamespaceName(namespace));
 
         namespace = "${${%{namespace}}}";
-        assertEquals(mapper.defaultNamespaceName, mapper.cleanupNamespaceName(namespace));
+        assertNull(mapper.cleanupNamespaceName(namespace));
 
         namespace = "${#foo='namespace',#foo}";
-        assertEquals(mapper.defaultNamespaceName, mapper.cleanupNamespaceName(namespace));
+        assertNull(mapper.cleanupNamespaceName(namespace));
 
         namespace = "/test-namespace/namespace/";
         assertEquals("/test-namespace/namespace/", mapper.cleanupNamespaceName(namespace));
@@ -954,17 +954,58 @@ public class DefaultActionMapperTest extends StrutsInternalTestCase {
         assertEquals("/ns", result);
     }
 
-    public void testTestAllowedNamespaceNameAndFallbackToDefault() {
-        // give
+    @SuppressWarnings("removal")
+    public void testNamespaceNotAllowedIsRefusedWhateverTheDefaultNamespaceName() {
         DefaultActionMapper mapper = new DefaultActionMapper();
         mapper.setAllowedNamespaceNames("[a-z/]*");
         mapper.setDefaultNamespaceName("/ns");
 
-        // when
-        String result = mapper.cleanupNamespaceName("/ns2");
+        assertNull(mapper.cleanupNamespaceName("/ns2"));
+    }
 
-        // then
-        assertEquals("/ns", result);
+    public void testParseNameAndNamespaceLeavesMappingUntouchedWhenNamespaceIsNotAllowed() {
+        DefaultActionMapper mapper = new DefaultActionMapper();
+        mapper.setAlwaysSelectFullNamespace("true");
+        ActionMapping mapping = new ActionMapping();
+
+        mapper.parseNameAndNamespace("/my/a~b/actionName", mapping, configManager);
+
+        assertNull(mapping.getNamespace());
+        assertNull(mapping.getName());
+    }
+
+    public void testGetMappingWithNamespaceNotAllowedGivesNoMapping() {
+        req.setRequestURI("/my/a~b/actionName.action");
+        req.setServletPath("/my/a~b/actionName.action");
+
+        DefaultActionMapper mapper = new DefaultActionMapper();
+        mapper.setAlwaysSelectFullNamespace("true");
+
+        assertNull(mapper.getMapping(req, configManager));
+    }
+
+    public void testGetMappingWithDeclaredNamespaceNotAllowedGivesNoMapping() {
+        config.addPackageConfig("tilde", new PackageConfig.Builder("tilde").namespace("/a~b").build());
+        req.setRequestURI("/a~b/actionName.action");
+        req.setServletPath("/a~b/actionName.action");
+
+        DefaultActionMapper mapper = new DefaultActionMapper();
+
+        assertNull(mapper.getMapping(req, configManager));
+    }
+
+    public void testGetMappingWithNamespaceNotAllowedGivesNoMappingForActionPrefix() {
+        Map<String, Object> parameterMap = new HashMap<>();
+        parameterMap.put(DefaultActionMapper.ACTION_PREFIX + "myAction", "");
+        StrutsMockHttpServletRequest request = new StrutsMockHttpServletRequest();
+        request.setParameterMap(parameterMap);
+        request.setServletPath("/my/a~b/actionName.action");
+
+        DefaultActionMapper mapper = new DefaultActionMapper();
+        mapper.setAlwaysSelectFullNamespace("true");
+        mapper.setAllowActionPrefix("true");
+
+        assertNull(mapper.getMapping(request, configManager));
     }
 
     public void testTestAllowedActionName() {

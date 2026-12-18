@@ -25,6 +25,8 @@ import com.opensymphony.xwork2.util.ClassLoaderUtil;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.action.CspSettingsAware;
+import com.opensymphony.xwork2.inject.Inject;
+import org.apache.struts2.url.ContextPathProvider;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -51,6 +53,16 @@ public final class CspInterceptor extends AbstractInterceptor {
     private String reportTo;
 
     private String cspSettingsClassName = DefaultCspSettings.class.getName();
+    private transient ContextPathProvider contextPathProvider;
+
+    /**
+     * @param contextPathProvider provides the context path put in front of the generated URL
+     * @since 6.14.0
+     */
+    @Inject
+    public void setContextPathProvider(ContextPathProvider contextPathProvider) {
+        this.contextPathProvider = contextPathProvider;
+    }
 
     @Override
     public String intercept(ActionInvocation invocation) throws Exception {
@@ -94,8 +106,8 @@ public final class CspInterceptor extends AbstractInterceptor {
             LOG.trace("Applying: {} to reportUri", reportUri);
             String finalReportUri = reportUri;
 
-            if (prependServletContext && (request.getContextPath() != null) && (!request.getContextPath().isEmpty())) {
-                finalReportUri = request.getContextPath() + finalReportUri;
+            if (prependServletContext) {
+                finalReportUri = contextPathProvider.getContextPath(request) + finalReportUri;
             }
 
             cspSettings.setReportUri(finalReportUri);

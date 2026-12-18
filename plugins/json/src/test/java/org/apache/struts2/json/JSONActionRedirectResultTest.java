@@ -27,6 +27,7 @@ import org.apache.struts2.StrutsStatics;
 import org.apache.struts2.dispatcher.mapper.DefaultActionMapper;
 import org.apache.struts2.junit.StrutsTestCase;
 import org.apache.struts2.url.QueryStringBuilder;
+import org.apache.struts2.url.StrutsContextPathProvider;
 import org.apache.struts2.url.StrutsQueryStringBuilder;
 import org.apache.struts2.url.StrutsUrlEncoder;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -50,6 +51,7 @@ public class JSONActionRedirectResultTest extends StrutsTestCase {
         result.setActionName("targetAction");
         result.setActionMapper(actionMapper);
         result.setQueryStringBuilder(queryStringBuilder);
+        result.setContextPathProvider(new StrutsContextPathProvider());
 
         Object action = new Object();
         stack.push(action);
@@ -69,6 +71,7 @@ public class JSONActionRedirectResultTest extends StrutsTestCase {
         result.setActionName("targetAction");
         result.setActionMapper(actionMapper);
         result.setQueryStringBuilder(queryStringBuilder);
+        result.setContextPathProvider(new StrutsContextPathProvider());
 
         request.setParameter("struts.enableJSONValidation", "true");
         request.setParameter("struts.validateOnly", "false");
@@ -89,6 +92,7 @@ public class JSONActionRedirectResultTest extends StrutsTestCase {
         result.setActionName("targetAction");
         result.setActionMapper(actionMapper);
         result.setQueryStringBuilder(queryStringBuilder);
+        result.setContextPathProvider(new StrutsContextPathProvider());
 
         request.setParameter("struts.enableJSONValidation", "true");
         request.setParameter("struts.validateOnly", "true");

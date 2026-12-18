@@ -20,10 +20,18 @@
  */
 package org.apache.struts2.views.java.simple;
 
+import javax.servlet.ServletContext;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpSession;
+import com.opensymphony.xwork2.ActionContext;
 import org.apache.struts2.components.Head;
 import org.apache.struts2.components.UIBean;
 import org.apache.struts2.interceptor.csp.CspNonceSource;
 import org.apache.struts2.interceptor.csp.StrutsCspNonceReader;
+
+import static org.easymock.EasyMock.createNiceMock;
+import static org.easymock.EasyMock.expect;
+import static org.easymock.EasyMock.replay;
 
 public class HeadTest extends AbstractTest {
     private Head tag;
@@ -35,6 +43,26 @@ public class HeadTest extends AbstractTest {
         String output = writer.getBuffer().toString();
         String expected = s("<script type='text/javascript' base='/some/path' src='/some/path/static/utils.js' nonce='r4andom'></script>");
         assertEquals(expected, output);
+    }
+
+    public void testContextPathNotAllowedIsReplacedByTheDeployedOne() {
+        ServletContext servletContext = createNiceMock(ServletContext.class);
+        expect(servletContext.getContextPath()).andReturn("/some/path").anyTimes();
+        HttpServletRequest decorated = createNiceMock(HttpServletRequest.class);
+        expect(decorated.getContextPath()).andReturn("/some/path;x=1").anyTimes();
+        expect(decorated.getServletContext()).andReturn(servletContext).anyTimes();
+        HttpSession nonceSession = createNiceMock(HttpSession.class);
+        expect(nonceSession.getAttribute("nonce")).andReturn("r4andom").anyTimes();
+        expect(decorated.getSession(false)).andReturn(nonceSession).anyTimes();
+        replay(servletContext, decorated, nonceSession);
+        ActionContext.getContext().withServletRequest(decorated);
+
+        tag.evaluateParams();
+        map.putAll(tag.getAttributes());
+        theme.renderTag(getTagName(), context);
+
+        String expected = s("<script type='text/javascript' base='/some/path' src='/some/path/static/utils.js' nonce='r4andom'></script>");
+        assertEquals(expected, writer.getBuffer().toString());
     }
 
     @Override

@@ -27,6 +27,8 @@ import com.opensymphony.xwork2.inject.Container;
 import com.opensymphony.xwork2.util.OgnlTextParser;
 import com.opensymphony.xwork2.util.TextParser;
 import com.opensymphony.xwork2.util.ValueStack;
+import org.apache.struts2.url.ContextPathProvider;
+import org.apache.struts2.url.StrutsContextPathProvider;
 import junit.framework.TestCase;
 import org.apache.struts2.components.Component;
 import org.apache.struts2.components.UIBean;
@@ -125,6 +127,7 @@ public abstract class AbstractTest extends TestCase {
         expect(container.getInstance(XWorkConverter.class)).andReturn(converter).anyTimes();
         TextParser parser = new OgnlTextParser();
         expect(container.getInstance(TextParser.class)).andReturn(parser).anyTimes();
+        expect(container.getInstance(ContextPathProvider.class)).andReturn(new StrutsContextPathProvider()).anyTimes();
 
         replay(session);
         replay(request);

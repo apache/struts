@@ -22,12 +22,16 @@ import com.opensymphony.xwork2.ActionContext;
 import com.opensymphony.xwork2.ActionInvocation;
 import com.opensymphony.xwork2.DefaultActionProxy;
 import org.apache.struts2.ServletActionContext;
+import com.opensymphony.xwork2.inject.Inject;
+import org.apache.struts2.url.ContextPathProvider;
 
 import java.util.Locale;
 
 public class StrutsActionProxy extends DefaultActionProxy {
 
     private static final long serialVersionUID = -2434901249671934080L;
+
+    private transient ContextPathProvider contextPathProvider;
 
     public StrutsActionProxy(ActionInvocation inv, String namespace, String actionName, String methodName,
                              boolean executeResult, boolean cleanupContext) {
@@ -52,6 +56,15 @@ public class StrutsActionProxy extends DefaultActionProxy {
         }
     }
 
+    /**
+     * @param contextPathProvider provides the context path named in the message about a missing action
+     * @since 6.14.0
+     */
+    @Inject
+    public void setContextPathProvider(ContextPathProvider contextPathProvider) {
+        this.contextPathProvider = contextPathProvider;
+    }
+
     @Override
     protected void prepare() {
         super.prepare();
@@ -60,7 +73,7 @@ public class StrutsActionProxy extends DefaultActionProxy {
     @Override
     protected String getErrorMessage() {
         if ((namespace != null) && (namespace.trim().length() > 0)) {
-            String contextPath = ServletActionContext.getRequest().getContextPath();
+            String contextPath = contextPathProvider.getContextPath(ServletActionContext.getRequest());
             return localizedTextProvider.findDefaultText(
                     "struts.exception.missing-package-action.with-context",
                     Locale.getDefault(),

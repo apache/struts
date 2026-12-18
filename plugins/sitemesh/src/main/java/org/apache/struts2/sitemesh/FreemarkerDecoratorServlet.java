@@ -34,6 +34,7 @@ import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.StrutsException;
 import org.apache.struts2.dispatcher.Dispatcher;
 import org.apache.struts2.dispatcher.listener.StrutsListener;
+import org.apache.struts2.url.ContextPathProvider;
 import org.apache.struts2.views.freemarker.FreemarkerManager;
 import org.apache.struts2.views.freemarker.ScopesHashModel;
 
@@ -63,6 +64,7 @@ public class FreemarkerDecoratorServlet extends freemarker.ext.servlet.Freemarke
     public static final long serialVersionUID = -2440216393145762479L;
 
     protected FreemarkerManager freemarkerManager;
+    private transient ContextPathProvider contextPathProvider;
     protected String templatePath;
     protected boolean nocache;
     protected boolean debug;
@@ -79,6 +81,7 @@ public class FreemarkerDecoratorServlet extends freemarker.ext.servlet.Freemarke
                 throw new IllegalStateException("Unable to find the Dispatcher in the Servlet Context. Is '" + StrutsListener.class.getName() + "' missing in web.xml?");
             }
             freemarkerManager = dispatcher.getContainer().getInstance(FreemarkerManager.class);
+            contextPathProvider = dispatcher.getContainer().getInstance(ContextPathProvider.class);
             config = createConfiguration();
 
             // Process object_wrapper init-param out of order:
@@ -309,7 +312,7 @@ public class FreemarkerDecoratorServlet extends freemarker.ext.servlet.Freemarke
         hash.put("title", title);
         hash.put("body", body);
         hash.put("head", head);
-        hash.put("base", request.getContextPath());
+        hash.put("base", contextPathProvider.getContextPath(request));
 
         /*
           Factory factory = Factory.getInstance(new Config(getServletConfig()));

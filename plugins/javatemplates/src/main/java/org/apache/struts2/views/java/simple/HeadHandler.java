@@ -19,6 +19,7 @@
 package org.apache.struts2.views.java.simple;
 
 import org.apache.struts2.ServletActionContext;
+import org.apache.struts2.url.ContextPathProvider;
 import org.apache.struts2.views.java.Attributes;
 import org.apache.struts2.views.java.TagGenerator;
 
@@ -30,16 +31,11 @@ public class HeadHandler extends AbstractTagHandler implements TagGenerator {
         Attributes attrs = new Attributes();
         attrs.put("type", "text/javascript");
 
-        String base = ServletActionContext.getRequest().getContextPath();
+        ContextPathProvider contextPathProvider = context.getStack().getActionContext().getContainer()
+                .getInstance(ContextPathProvider.class);
+        String base = contextPathProvider.getContextPath(ServletActionContext.getRequest());
         attrs.put("base", base);
-        
-        StringBuilder sb = new StringBuilder();
-        if (base != null) {
-            sb.append(base);
-        }
-        
-        sb.append("/static/utils.js");
-        attrs.put("src", sb.toString());
+        attrs.put("src", base + "/static/utils.js");
 
         super.start("script", attrs);
         super.end("script");

@@ -45,9 +45,9 @@ public class ContextUtil {
         map.put(REQUEST, req);
         map.put(RESPONSE, res);
         map.put(SESSION, req.getSession(false));
-        map.put(BASE, req.getContextPath());
         map.put(STACK, stack);
         StrutsUtil util = new StrutsUtil(stack, req, res);
+        map.put(BASE, util.getContext());
         map.put(STRUTS, util);
 
         ActionInvocation invocation = stack.getActionContext().getActionInvocation();

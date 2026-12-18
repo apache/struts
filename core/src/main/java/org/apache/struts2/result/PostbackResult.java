@@ -24,6 +24,7 @@ import com.opensymphony.xwork2.inject.Inject;
 import org.apache.commons.text.StringEscapeUtils;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
+import org.apache.struts2.url.ContextPathProvider;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -83,6 +84,7 @@ public class PostbackResult extends StrutsResultSupport {
     private boolean cache = true;
 
     protected ActionMapper actionMapper;
+    private transient ContextPathProvider contextPathProvider;
 
     @Override
     protected void doExecute(String finalLocation, ActionInvocation invocation) throws Exception {
@@ -143,14 +145,14 @@ public class PostbackResult extends StrutsResultSupport {
                 ? invocation.getProxy().getNamespace()
                 : conditionalParse(namespace, invocation);
             String finalMethod = method == null ? "" : conditionalParse(method, invocation);
-            postbackUri = request.getContextPath() + actionMapper.getUriFromActionMapping(new ActionMapping(finalActionName, finalNamespace, finalMethod, null));
+            postbackUri = contextPathProvider.getContextPath(request) + actionMapper.getUriFromActionMapping(new ActionMapping(finalActionName, finalNamespace, finalMethod, null));
         } else {
             String location = getLocation();
             // Do not prepend if the URL is a FQN
             if (!location.matches("^([a-zA-Z]+:)?//.*")) {
                 // If the URL is relative to the servlet context, prepend the servlet context path
-                if (prependServletContext && (request.getContextPath() != null) && (request.getContextPath().length() > 0)) {
-                    location = request.getContextPath() + location;
+                if (prependServletContext) {
+                    location = contextPathProvider.getContextPath(request) + location;
                 }
             }
             postbackUri = location;
@@ -162,6 +164,15 @@ public class PostbackResult extends StrutsResultSupport {
     @Inject
     public final void setActionMapper(ActionMapper mapper) {
         this.actionMapper = mapper;
+    }
+
+    /**
+     * @param contextPathProvider provides the context path put in front of the generated URL
+     * @since 6.14.0
+     */
+    @Inject
+    public void setContextPathProvider(ContextPathProvider contextPathProvider) {
+        this.contextPathProvider = contextPathProvider;
     }
 
     /**

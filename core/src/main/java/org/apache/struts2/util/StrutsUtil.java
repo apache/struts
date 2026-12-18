@@ -26,6 +26,7 @@ import com.opensymphony.xwork2.util.ValueStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsException;
+import org.apache.struts2.url.ContextPathProvider;
 import org.apache.struts2.views.util.UrlHelper;
 
 import javax.servlet.RequestDispatcher;
@@ -64,6 +65,7 @@ public class StrutsUtil {
 
     private final UrlHelper urlHelper;
     private final ObjectFactory objectFactory;
+    private final ContextPathProvider contextPathProvider;
 
     public StrutsUtil(ValueStack stack, HttpServletRequest request, HttpServletResponse response) {
         this.stack = stack;
@@ -71,6 +73,7 @@ public class StrutsUtil {
         this.response = response;
         this.urlHelper = stack.getActionContext().getContainer().getInstance(UrlHelper.class);
         this.objectFactory = stack.getActionContext().getContainer().getInstance(ObjectFactory.class);
+        this.contextPathProvider = stack.getActionContext().getContainer().getInstance(ContextPathProvider.class);
     }
 
     public Object bean(Object name) throws Exception {
@@ -142,7 +145,7 @@ public class StrutsUtil {
      * @return the url ContextPath. An empty string if one does not exist.
      */
     public String getContext() {
-        return request == null ? "" : request.getContextPath();
+        return request == null ? "" : contextPathProvider.getContextPath(request);
     }
 
     public String translateVariables(String expression) {

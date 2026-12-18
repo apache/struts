@@ -155,17 +155,17 @@ public class PostbackResult extends StrutsResultSupport {
             postbackUri = contextPathProvider.getContextPath(request) + actionMapper.getUriFromActionMapping(mapping);
         } else {
             String location = getLocation();
-            // Do not prepend if the URL is a FQN
-            if (!location.matches("^([a-zA-Z]+:)?//.*")) {
-                // If the URL is relative to the servlet context, prepend the servlet context path
-                if (prependServletContext) {
-                    location = contextPathProvider.getContextPath(request) + location;
-                }
+            if (prependServletContext && isRelativeToServletContext(location)) {
+                location = contextPathProvider.getContextPath(request) + location;
             }
             postbackUri = location;
         }
 
         return postbackUri;
+    }
+
+    private static boolean isRelativeToServletContext(String location) {
+        return !location.matches("^([a-zA-Z]+:)?//.*");
     }
 
     @Inject

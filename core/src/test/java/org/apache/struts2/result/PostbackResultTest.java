@@ -245,6 +245,29 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         control.verify();
     }
 
+    public void testContextPathIsNotPrependedToAFullyQualifiedLocation() throws Exception {
+        assertEquals("https://example.org/gateway/register", postbackUriOf("https://example.org/gateway/register"));
+        assertEquals("//example.org/gateway/register", postbackUriOf("//example.org/gateway/register"));
+    }
+
+    private String postbackUriOf(String location) {
+        ActionContext context = ActionContext.getContext();
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        req.setContextPath("/shop");
+        context.put(ServletActionContext.HTTP_REQUEST, req);
+
+        PostbackResult result = new PostbackResult();
+        result.setLocation(location);
+        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
+
+        IMocksControl control = createControl();
+        ActionInvocation mockInvocation = control.createMock(ActionInvocation.class);
+        expect(mockInvocation.getInvocationContext()).andReturn(context).anyTimes();
+        control.replay();
+
+        return result.makePostbackUri(mockInvocation);
+    }
+
     public void testPassingNullInvocation() throws Exception{
         Result result = new PostbackResult();
         try {

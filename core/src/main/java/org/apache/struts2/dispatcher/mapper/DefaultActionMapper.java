@@ -427,13 +427,14 @@ public class DefaultActionMapper implements ActionMapper {
     protected String cleanupNamespaceName(final String rawNamespace) {
         if (allowedNamespaceNames.matcher(rawNamespace).matches()) {
             return rawNamespace;
-        } else {
+        }
+        if (LOG.isWarnEnabled()) {
             LOG.warn(
                 "{} did not match allowed namespace names {} - the request will not be mapped to an action!",
                 normalizeSpace(rawNamespace), allowedNamespaceNames
             );
-            return null;
         }
+        return null;
     }
 
     /**

@@ -20,6 +20,8 @@ package org.apache.struts2.views.jsp.ui;
 
 import org.apache.struts2.views.jsp.AbstractUITagTest;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 /**
  * Unit test for {@link HeadTag}.
  * <br>
@@ -47,6 +49,20 @@ public class HeadTagTest extends AbstractUITagTest {
         assertTrue("Tag state after doEndTag() under default tag clear state is inequal to new Tag with pageContext/parent set.  " +
                 "May indicate that clearTagStateForTagPoolingServers() calls are not working properly.",
                 strutsBodyTagsAreReflectionEqual(tag, freshTag));
+    }
+
+    public void testContextPathWithPathParameterIsReplacedByTheDeployedOne() throws Exception {
+        request.setupGetContext("/app;x=1");
+        HeadTag tag = new HeadTag();
+        tag.setPageContext(pageContext);
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        String deployed = request.getServletContext().getContextPath();
+        assertThat(writer.toString())
+                .contains("src=\"" + deployed + "/static/utils.js\"")
+                .doesNotContain(";x=1");
     }
 
     public void testHead1_clearTagStateSet() throws Exception {

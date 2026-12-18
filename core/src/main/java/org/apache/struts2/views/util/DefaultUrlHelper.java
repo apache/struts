@@ -25,6 +25,7 @@ import org.apache.commons.text.StringEscapeUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsConstants;
+import org.apache.struts2.url.ContextPathProvider;
 import org.apache.struts2.url.QueryStringBuilder;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -45,6 +46,7 @@ public class DefaultUrlHelper implements UrlHelper {
     private int httpsPort = DEFAULT_HTTPS_PORT;
 
     private QueryStringBuilder queryStringBuilder;
+    private ContextPathProvider contextPathProvider;
 
     @Inject(StrutsConstants.STRUTS_URL_HTTP_PORT)
     public void setHttpPort(String httpPort) {
@@ -59,6 +61,15 @@ public class DefaultUrlHelper implements UrlHelper {
     @Inject
     public void setQueryStringBuilder(QueryStringBuilder builder) {
         this.queryStringBuilder = builder;
+    }
+
+    /**
+     * @param contextPathProvider provides the context path put in front of the generated URL
+     * @since 7.6.0
+     */
+    @Inject
+    public void setContextPathProvider(ContextPathProvider contextPathProvider) {
+        this.contextPathProvider = contextPathProvider;
     }
 
     public String buildUrl(String action, HttpServletRequest request, HttpServletResponse response, Map<String, Object> params) {
@@ -119,7 +130,7 @@ public class DefaultUrlHelper implements UrlHelper {
             // Check if context path needs to be added
             // Add path to absolute links
             if (action.startsWith("/") && includeContext) {
-                String contextPath = request.getContextPath();
+                String contextPath = contextPathProvider.getContextPath(request);
                 if (!contextPath.equals("/")) {
                     link.append(contextPath);
                 }

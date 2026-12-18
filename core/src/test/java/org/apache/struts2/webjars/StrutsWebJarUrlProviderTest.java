@@ -18,7 +18,9 @@
  */
 package org.apache.struts2.webjars;
 
+import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
+import org.apache.struts2.url.StrutsContextPathProvider;
 import org.apache.struts2.url.StrutsUrlEncoder;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.Before;
@@ -39,6 +41,7 @@ public class StrutsWebJarUrlProviderTest {
     public void setUp() {
         provider = new StrutsWebJarUrlProvider();
         provider.setUrlEncoder(new StrutsUrlEncoder());
+        provider.setContextPathProvider(new StrutsContextPathProvider());
         provider.setEnabled("true");
         provider.setAllowlist("");
         provider.setStaticContentPath("/static");
@@ -52,6 +55,17 @@ public class StrutsWebJarUrlProviderTest {
             .hasValueSatisfying(p -> assertThat(p)
                 .startsWith("META-INF/resources/webjars/jquery/")
                 .endsWith("/jquery.min.js"));
+    }
+
+    @Test
+    public void usesDeployedContextPathWhenRequestOneIsNotAllowed() {
+        ServletContext servletContext = mock(ServletContext.class);
+        when(servletContext.getContextPath()).thenReturn("/myapp");
+        when(request.getServletContext()).thenReturn(servletContext);
+        when(request.getContextPath()).thenReturn("/myapp;x=1");
+
+        assertThat(provider.resolveUrl("jquery/jquery.min.js", request))
+            .hasValueSatisfying(u -> assertThat(u).startsWith("/myapp/static/webjars/jquery/"));
     }
 
     @Test

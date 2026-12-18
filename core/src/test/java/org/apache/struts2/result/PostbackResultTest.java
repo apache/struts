@@ -27,10 +27,12 @@ import org.apache.struts2.dispatcher.mapper.ActionExtensionResolver;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
 import org.apache.struts2.dispatcher.mapper.DefaultActionMapper;
+import org.apache.struts2.url.ContextPathProvider;
 import org.apache.struts2.util.ValueStack;
 import org.easymock.IMocksControl;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockServletContext;
 
 import static org.easymock.EasyMock.createControl;
 import static org.easymock.EasyMock.expect;
@@ -61,6 +63,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         control.replay();
         result.setActionMapper(container.getInstance(ActionMapper.class));
         result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
+        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
         result.execute(mockInvocation);
         assertEquals("<!DOCTYPE html><html><body><form action=\"${1-1}/myAction0.action\" method=\"POST\">" +
                 "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
@@ -90,6 +93,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         control.replay();
         result.setActionMapper(container.getInstance(ActionMapper.class));
         result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
+        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
         result.execute(mockInvocation);
         assertEquals("<!DOCTYPE html><html><body><form action=\"myNamespace0/myAction0.action\" method=\"POST\">" +
                 "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
@@ -125,6 +129,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         mapper.setAllowDynamicMethodCalls("true");
         result.setActionMapper(mapper);
         result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
+        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
         result.execute(mockInvocation);
         assertEquals("<!DOCTYPE html><html><body><form action=\"/myNamespace${1-1}/myAction${1-1}!myMethod${1-1}.action\" method=\"POST\">" +
                 "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
@@ -164,6 +169,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         control.replay();
         result.setActionMapper(container.getInstance(ActionMapper.class));
         result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
+        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
         result.execute(mockInvocation);
         assertEquals("<!DOCTYPE html><html><body><form action=\"/first/myAction.action\" method=\"POST\">" +
                 "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
@@ -172,6 +178,68 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         context.put(ServletActionContext.HTTP_RESPONSE, res);
         result.execute(mockInvocation);
         assertEquals("<!DOCTYPE html><html><body><form action=\"/second/myAction.action\" method=\"POST\">" +
+                "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
+
+        control.verify();
+    }
+
+    public void testContextPathNotAllowedIsReplacedByTheDeployedOne() throws Exception {
+        ActionContext context = ActionContext.getContext();
+        ValueStack stack = context.getValueStack();
+        MockServletContext servletContext = new MockServletContext();
+        servletContext.setContextPath("/shop");
+        MockHttpServletRequest req = new MockHttpServletRequest(servletContext);
+        req.setContextPath("/shop;x=1");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        context.put(ServletActionContext.HTTP_REQUEST, req);
+        context.put(ServletActionContext.HTTP_RESPONSE, res);
+
+        PostbackResult result = new PostbackResult();
+        result.setLocation("/gateway/register");
+
+        IMocksControl control = createControl();
+        ActionInvocation mockInvocation = control.createMock(ActionInvocation.class);
+        expect(mockInvocation.getInvocationContext()).andReturn(context).anyTimes();
+        expect(mockInvocation.getStack()).andReturn(stack).anyTimes();
+
+        control.replay();
+        result.setActionMapper(container.getInstance(ActionMapper.class));
+        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
+        result.execute(mockInvocation);
+
+        assertEquals("<!DOCTYPE html><html><body><form action=\"/shop/gateway/register\" method=\"POST\">" +
+                "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
+
+        control.verify();
+    }
+
+    public void testContextPathNotAllowedIsReplacedByTheDeployedOneForAnActionName() throws Exception {
+        ActionContext context = ActionContext.getContext();
+        ValueStack stack = context.getValueStack();
+        MockServletContext servletContext = new MockServletContext();
+        servletContext.setContextPath("/shop");
+        MockHttpServletRequest req = new MockHttpServletRequest(servletContext);
+        req.setContextPath("/shop;x=1");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        context.put(ServletActionContext.HTTP_REQUEST, req);
+        context.put(ServletActionContext.HTTP_RESPONSE, res);
+
+        PostbackResult result = new PostbackResult();
+        result.setActionName("myAction");
+        result.setNamespace("/myNamespace");
+
+        IMocksControl control = createControl();
+        ActionInvocation mockInvocation = control.createMock(ActionInvocation.class);
+        expect(mockInvocation.getInvocationContext()).andReturn(context).anyTimes();
+        expect(mockInvocation.getStack()).andReturn(stack).anyTimes();
+
+        control.replay();
+        result.setActionMapper(container.getInstance(ActionMapper.class));
+        result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
+        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
+        result.execute(mockInvocation);
+
+        assertEquals("<!DOCTYPE html><html><body><form action=\"/shop/myNamespace/myAction.action\" method=\"POST\">" +
                 "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
 
         control.verify();

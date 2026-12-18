@@ -20,6 +20,7 @@ package org.apache.struts2.components;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.struts2.util.ValueStack;
+import org.apache.struts2.url.StrutsContextPathProvider;
 import org.apache.struts2.url.StrutsUrlEncoder;
 import org.apache.struts2.webjars.StrutsWebJarUrlProvider;
 import org.apache.struts2.webjars.WebJarUrlProvider;
@@ -42,6 +43,7 @@ public class WebJarTest {
     private static StrutsWebJarUrlProvider strutsProvider() {
         StrutsWebJarUrlProvider provider = new StrutsWebJarUrlProvider();
         provider.setUrlEncoder(new StrutsUrlEncoder());
+        provider.setContextPathProvider(new StrutsContextPathProvider());
         return provider;
     }
 

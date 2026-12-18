@@ -19,7 +19,7 @@
  */
 -->
 <!DOCTYPE html PUBLIC "-//Tigris//DTD XHTML 1.0 Transitional//EN"
-    "${request.contextPath}/template-tigris/css/tigris_transitional.dtd">
+    "${base}/template-tigris/css/tigris_transitional.dtd">
 <html>
 <head>
 <title>${pageTitle}</title>

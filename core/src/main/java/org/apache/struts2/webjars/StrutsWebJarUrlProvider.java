@@ -26,6 +26,7 @@ import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.dispatcher.StaticContentLoader;
 import org.apache.struts2.inject.Inject;
+import org.apache.struts2.url.ContextPathProvider;
 import org.apache.struts2.url.UrlEncoder;
 import org.webjars.WebJarVersionLocator;
 
@@ -52,6 +53,7 @@ public class StrutsWebJarUrlProvider implements WebJarUrlProvider {
     private Set<String> allowlist = Collections.emptySet();
     private String uiStaticContentPath = StaticContentLoader.DEFAULT_STATIC_CONTENT_PATH;
     private UrlEncoder urlEncoder;
+    private ContextPathProvider contextPathProvider;
 
     @Inject(value = StrutsConstants.STRUTS_WEBJARS_ENABLED, required = false)
     public void setEnabled(String enabled) {
@@ -80,6 +82,15 @@ public class StrutsWebJarUrlProvider implements WebJarUrlProvider {
     @Inject
     public void setUrlEncoder(UrlEncoder urlEncoder) {
         this.urlEncoder = urlEncoder;
+    }
+
+    /**
+     * @param contextPathProvider provides the context path put in front of the generated URL
+     * @since 7.6.0
+     */
+    @Inject
+    public void setContextPathProvider(ContextPathProvider contextPathProvider) {
+        this.contextPathProvider = contextPathProvider;
     }
 
     @Override
@@ -113,7 +124,7 @@ public class StrutsWebJarUrlProvider implements WebJarUrlProvider {
             return Optional.empty();
         }
         StringBuilder url = new StringBuilder();
-        String contextPath = request.getContextPath();
+        String contextPath = contextPathProvider.getContextPath(request);
         if (StringUtils.isNotEmpty(contextPath) && !"/".equals(contextPath)) {
             url.append(contextPath);
         }

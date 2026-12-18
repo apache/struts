@@ -71,6 +71,7 @@ import org.apache.struts2.ognl.accessor.RootAccessor;
 import org.apache.struts2.security.AcceptedPatternsChecker;
 import org.apache.struts2.security.ExcludedPatternsChecker;
 import org.apache.struts2.security.NotExcludedAcceptedPatternsChecker;
+import org.apache.struts2.url.ContextPathProvider;
 import org.apache.struts2.url.QueryStringBuilder;
 import org.apache.struts2.url.QueryStringParser;
 import org.apache.struts2.url.UrlDecoder;
@@ -265,6 +266,12 @@ import org.apache.struts2.webjars.WebJarUrlProvider;
  *     <td>Helper class used with URLRenderer to provide exact logic for building URLs</td>
  *   </tr>
  *   <tr>
+ *     <td>org.apache.struts2.url.ContextPathProvider</td>
+ *     <td>struts.contextPathProvider</td>
+ *     <td>singleton</td>
+ *     <td>Provides the context path put in front of generated URLs</td>
+ *   </tr>
+ *   <tr>
  *     <td>org.apache.struts2.FileManagerFactory</td>
  *     <td>struts.fileManagerFactory</td>
  *     <td>singleton</td>
@@ -446,6 +453,7 @@ public class StrutsBeanSelectionProvider extends AbstractBeanSelectionProvider {
         alias(WebJarUrlProvider.class, StrutsConstants.STRUTS_WEBJARS_URL_PROVIDER, builder, props);
         alias(UnknownHandlerManager.class, StrutsConstants.STRUTS_UNKNOWN_HANDLER_MANAGER, builder, props);
         alias(UrlHelper.class, StrutsConstants.STRUTS_URL_HELPER, builder, props);
+        alias(ContextPathProvider.class, StrutsConstants.STRUTS_CONTEXT_PATH_PROVIDER, builder, props);
 
         alias(TextParser.class, StrutsConstants.STRUTS_EXPRESSION_PARSER, builder, props);
 

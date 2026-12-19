@@ -18,6 +18,7 @@
  */
 package org.apache.struts2.ognl;
 
+import ognl.ASTConst;
 import ognl.ASTCtor;
 import ognl.ASTSubtract;
 import ognl.Node;
@@ -42,6 +43,13 @@ public class ContextNodeGuardTest {
 
     private static Node parse(String expr) throws Exception {
         return (Node) Ognl.parseExpression(expr);
+    }
+
+    private void askAboutEveryNode(Node node) {
+        guard.isAllowed(node);
+        for (int i = 0; i < node.jjtGetNumChildren(); i++) {
+            askAboutEveryNode(node.jjtGetChild(i));
+        }
     }
 
     @Test
@@ -151,14 +159,47 @@ public class ContextNodeGuardTest {
     }
 
     @Test
-    public void reportLogsTheExpressionOnOneLine() throws Exception {
+    public void reportLogsAnExpressionOnceHoweverManyNodesTheGuardLevelRefuses() throws Exception {
         guard.useGuardLevel("hardened");
         guard.useGuardLevelReport("true");
 
         try (LogCapture log = new LogCapture(ContextNodeGuard.class, Level.WARN)) {
-            guard.isAllowed(parse("new java.lang.String('a\nb')"));
+            askAboutEveryNode(parse("#made = new java.util.ArrayList(new java.util.HashSet())"));
 
-            assertThat(log.messages(Level.WARN)).singleElement().asString().doesNotContain("\n");
+            assertThat(log.messages(Level.WARN)).singleElement().asString()
+                    .contains("ognl.ASTAssign")
+                    .contains("ognl.ASTCtor");
+        }
+    }
+
+    @Test
+    public void reportReplacesControlCharactersOfTheExpression() throws Exception {
+        guard.useGuardLevel("hardened");
+        guard.useGuardLevelReport("true");
+
+        try (LogCapture log = new LogCapture(ContextNodeGuard.class, Level.WARN)) {
+            guard.isAllowed(parse("new java.lang.String('a\nb\u001b[31mc\u2028d')"));
+
+            assertThat(log.messages(Level.WARN)).singleElement().asString()
+                    .doesNotContain("\n")
+                    .doesNotContain("\u001b")
+                    .doesNotContain("\u2028");
+        }
+    }
+
+    @Test
+    public void reportCutsALongExpressionShortAndGivesItsLength() throws Exception {
+        guard.useGuardLevel("hardened");
+        guard.useGuardLevelReport("true");
+        Node longExpression = parse("new java.lang.String('a')");
+        ((ASTConst) longExpression.jjtGetChild(0)).setValue("a".repeat(2000));
+
+        try (LogCapture log = new LogCapture(ContextNodeGuard.class, Level.WARN)) {
+            guard.isAllowed(longExpression);
+
+            assertThat(log.messages(Level.WARN)).singleElement().asString()
+                    .hasSizeLessThan(500)
+                    .contains(longExpression.toString().length() + " characters");
         }
     }
 

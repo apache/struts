@@ -28,4 +28,11 @@ public final class XsltConstants {
     /** Whether XSLT templates should not be cached */
     public static final String STRUTS_XSLT_NOCACHE = "struts.xslt.nocache";
 
+    /**
+     * Whether stylesheets are processed with {@link javax.xml.XMLConstants#FEATURE_SECURE_PROCESSING}
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_XSLT_SECURE_PROCESSING = "struts.xslt.secureProcessing";
+
 }

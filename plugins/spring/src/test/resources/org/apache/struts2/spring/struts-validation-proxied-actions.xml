@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *  http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+-->
+<!DOCTYPE struts PUBLIC
+        "-//Apache Software Foundation//DTD Struts Configuration 6.0//EN"
+        "https://struts.apache.org/dtds/struts-6.0.dtd">
+<struts>
+    <bean type="org.apache.struts2.ObjectFactory" class="org.apache.struts2.spring.SpringObjectFactory"/>
+    <constant name="applicationContextPath" value="org/apache/struts2/spring/validation-proxied-actions-spring.xml"/>
+    <package name="default">
+        <result-types>
+            <result-type name="null" class="org.apache.struts2.mock.MockResult" default="true"/>
+        </result-types>
+
+        <interceptors>
+            <interceptor name="validation" class="org.apache.struts2.interceptor.validation.AnnotationValidationInterceptor"/>
+            <interceptor name="workflow" class="org.apache.struts2.interceptor.DefaultWorkflowInterceptor"/>
+            <interceptor-stack name="validationStack">
+                <interceptor-ref name="validation"/>
+                <interceptor-ref name="workflow"/>
+            </interceptor-stack>
+        </interceptors>
+
+        <default-interceptor-ref name="validationStack"/>
+
+        <action name="jdkProxiedAnnotationAction" class="jdk-proxied-annotation-action">
+            <result name="success" type="null"/>
+            <result name="input" type="null"/>
+        </action>
+
+        <action name="jdkProxiedXmlAction" class="jdk-proxied-xml-action">
+            <result name="success" type="null"/>
+            <result name="input" type="null"/>
+        </action>
+
+        <action name="jdkProxiedSkipValidationAction" class="jdk-proxied-skip-validation-action">
+            <result name="success" type="null"/>
+            <result name="input" type="null"/>
+        </action>
+
+        <action name="cglibProxiedAnnotationAction" class="cglib-proxied-annotation-action">
+            <result name="success" type="null"/>
+            <result name="input" type="null"/>
+        </action>
+
+        <action name="cglibProxiedXmlAction" class="cglib-proxied-xml-action">
+            <result name="success" type="null"/>
+            <result name="input" type="null"/>
+        </action>
+
+        <action name="cglibProxiedSkipValidationAction" class="cglib-proxied-skip-validation-action">
+            <result name="success" type="null"/>
+            <result name="input" type="null"/>
+        </action>
+    </package>
+</struts>

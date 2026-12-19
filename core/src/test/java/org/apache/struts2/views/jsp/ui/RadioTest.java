@@ -36,6 +36,24 @@ import java.util.TreeMap;
  */
 public class RadioTest extends AbstractUITagTest {
 
+    public void testListElementsRenderWhenTopExpressionOverridden() throws Exception {
+        stack.getContext().put("items", List.of("a", "b"));
+        stack.setExprOverrides(Map.of("top", "'overridden'"));
+        RadioTag tag = new RadioTag();
+        tag.setPageContext(pageContext);
+        tag.setTheme("simple");
+        tag.setName("item");
+        tag.setList("#items");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        String output = writer.toString();
+        assertTrue(output, output.contains("value=\"a\""));
+        assertTrue(output, output.contains("value=\"b\""));
+        assertFalse(output, output.contains("overridden"));
+    }
+
     public void testMapWithBooleanAsKey() throws Exception {
         TestAction testAction = (TestAction) action;
 

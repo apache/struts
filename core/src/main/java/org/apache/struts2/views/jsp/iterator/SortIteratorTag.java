@@ -28,8 +28,6 @@ import org.apache.struts2.views.jsp.StrutsBodyTagSupport;
 import java.io.Serial;
 import java.util.Comparator;
 
-import static java.util.Objects.requireNonNullElse;
-
 /**
  * <!-- START SNIPPET: javadoc -->
  *
@@ -123,7 +121,7 @@ public class SortIteratorTag extends StrutsBodyTagSupport {
     public int doStartTag() throws JspException {
         // Source
         Object srcToSort;
-        srcToSort = findValue(requireNonNullElse(sourceAttr, "top"));
+        srcToSort = sourceAttr == null ? getStack().peek() : findValue(sourceAttr);
         if (! MakeIterator.isIterable(srcToSort)) { // see if source is Iteratable
             throw new JspException("source ["+srcToSort+"] is not iteratable");
         }

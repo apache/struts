@@ -49,6 +49,24 @@ public class CheckboxListTest extends AbstractUITagTest {
         return result;
     }
 
+    public void testListElementsRenderWhenTopExpressionOverridden() throws Exception {
+        stack.getContext().put("items", List.of("a", "b"));
+        stack.setExprOverrides(Map.of("top", "'overridden'"));
+        CheckboxListTag tag = new CheckboxListTag();
+        tag.setPageContext(pageContext);
+        tag.setTheme("simple");
+        tag.setName("item");
+        tag.setList("#items");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        String output = writer.toString();
+        assertTrue(output, output.contains("value=\"a\""));
+        assertTrue(output, output.contains("value=\"b\""));
+        assertFalse(output, output.contains("overridden"));
+    }
+
     public void testGenericSimple() throws Exception {
         CheckboxListTag tag = new CheckboxListTag();
         prepareTagGeneric(tag);

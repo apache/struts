@@ -506,6 +506,15 @@ public class OgnlValueStack implements Serializable, ValueStack, ClearableValueS
         return root.peek();
     }
 
+    @Override
+    public String peekString() {
+        Object top = peek();
+        if (top == null) {
+            return null;
+        }
+        return (String) converter.convertValue(getContext(), root, null, null, top, String.class);
+    }
+
     /**
      * @see org.apache.struts2.util.ValueStack#pop()
      */

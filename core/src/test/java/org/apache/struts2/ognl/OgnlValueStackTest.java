@@ -31,7 +31,9 @@ import org.apache.struts2.TestBean;
 import org.apache.struts2.XWorkTestCase;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.config.DefaultPropertiesProvider;
+import org.apache.struts2.conversion.TypeConverterHolder;
 import org.apache.struts2.conversion.impl.ConversionData;
+import org.apache.struts2.conversion.impl.DefaultTypeConverter;
 import org.apache.struts2.conversion.impl.XWorkConverter;
 import org.apache.struts2.inject.ContainerBuilder;
 import org.apache.struts2.ognl.accessor.RootAccessor;
@@ -53,11 +55,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.lang.reflect.Member;
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static org.apache.struts2.ognl.SecurityMemberAccessTest.reflectField;
@@ -129,6 +134,67 @@ public class OgnlValueStackTest extends XWorkTestCase {
         vs.setValue("#foo", "bar");
 
         assertEquals("bar", vs.getContext().get("foo"));
+    }
+
+    public void testPeekStringMatchesFindStringTop() {
+        vs.getActionContext().withLocale(Locale.GERMANY);
+        Object[] values = {
+                "abc",
+                1234.5d,
+                new BigDecimal("1234.50"),
+                Integer.valueOf(7),
+                new java.util.Date(0),
+                new java.sql.Date(0),
+                new java.sql.Timestamp(0),
+                new String[]{"a", "b"},
+                List.of(1, 2),
+                new Object(),
+                null
+        };
+
+        for (Object value : values) {
+            vs.push(value);
+            try {
+                assertEquals("value: " + value, vs.findString("top"), vs.peekString());
+            } finally {
+                vs.pop();
+            }
+        }
+    }
+
+    public void testPeekStringMatchesFindStringTopWithTargetAwareConverter() {
+        container.getInstance(TypeConverterHolder.class).addDefaultMapping(ConverterProbe.class.getName(), new DefaultTypeConverter() {
+            @Override
+            public Object convertValue(Map<String, Object> context, Object target, Member member, String propertyName, Object value, Class toType) {
+                return "target:" + (target == null ? null : target.getClass().getSimpleName());
+            }
+        });
+        vs.push(new ConverterProbe());
+
+        assertEquals(vs.findString("top"), vs.peekString());
+    }
+
+    public void testPeekStringMatchesFindStringTopWhenConverterFails() {
+        container.getInstance(TypeConverterHolder.class).addDefaultMapping(ConverterProbe.class.getName(), new DefaultTypeConverter() {
+            @Override
+            public Object convertValue(Map<String, Object> context, Object target, Member member, String propertyName, Object value, Class toType) {
+                throw new IllegalStateException("conversion failed");
+            }
+        });
+        vs.push(new ConverterProbe());
+
+        assertEquals(vs.findString("top"), vs.peekString());
+    }
+
+    public static class ConverterProbe {
+    }
+
+    public void testPeekStringIgnoresTopExpressionOverride() {
+        vs.push("real");
+        vs.setExprOverrides(Map.of("top", "'overridden'"));
+
+        assertEquals("overridden", vs.findString("top"));
+        assertEquals("real", vs.peekString());
     }
 
     public void testExpOverridesCanStackExpUp() throws Exception {

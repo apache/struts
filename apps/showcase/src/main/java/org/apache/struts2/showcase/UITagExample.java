@@ -135,7 +135,7 @@ public class UITagExample extends ActionSupport implements Validateable {
 
 	public List getVehicalSpecificList() {
 		ValueStack stack = ServletActionContext.getValueStack(ServletActionContext.getRequest());
-		Object vehicalType = stack.findValue("top");
+		Object vehicalType = stack.peek();
 		if (vehicalType != null && vehicalType instanceof VehicalType) {
 			List l = (List) vehicalSpecificMap.get(vehicalType);
 			return l;

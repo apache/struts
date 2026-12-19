@@ -142,16 +142,14 @@ public class Property extends Component {
         String actualValue;
 
         if (value == null) {
-            value = "top";
+            actualValue = getStack().peekString();
+        } else {
+            value = stripExpression(value);
+            // exception: don't call findString(), since we don't want the
+            //            expression parsed in this one case. it really
+            //            doesn't make sense, in fact.
+            actualValue = (String) getStack().findValue(value, String.class, throwExceptionOnELFailure);
         }
-        else {
-        	value = stripExpression(value);
-        }
-
-        // exception: don't call findString(), since we don't want the
-        //            expression parsed in this one case. it really
-        //            doesn't make sense, in fact.
-        actualValue = (String) getStack().findValue(value, String.class, throwExceptionOnELFailure);
 
         try {
             if (actualValue != null) {

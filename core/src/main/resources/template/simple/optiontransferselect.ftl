@@ -197,16 +197,16 @@
     <option value=""></option>
 	</#if><#t/>
 	<@s.iterator value="attributes.doubleList"><#t/>
-        <#if attributes.doubleListKey??><#t/>
+        <#if attributes.doubleListKey?? && attributes.doubleListKey != 'top'><#t/>
             <#assign doubleItemKey = stack.findValue(attributes.doubleListKey) /><#t/>
         <#else><#t/>
-            <#assign doubleItemKey = stack.findValue('top') /><#t/>
+            <#assign doubleItemKey = stack.peek() /><#t/>
         </#if><#t/>
         <#assign doubleItemKeyStr = doubleItemKey.toString() /><#t/>
-        <#if attributes.doubleListValue??><#t/>
+        <#if attributes.doubleListValue?? && attributes.doubleListValue != 'top'><#t/>
             <#assign doubleItemValue = stack.findString(attributes.doubleListValue)!"" /><#t/>
         <#else><#t/>
-            <#assign doubleItemValue = stack.findString('top') /><#t/>
+            <#assign doubleItemValue = stack.peekString()!"" /><#t/>
         </#if><#t/>
     	<option value="${doubleItemKeyStr}"<#rt/>
         <#if tag.contains(attributes.doubleNameValue, doubleItemKey)><#t/>

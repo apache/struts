@@ -19,10 +19,12 @@
 package org.apache.struts2.views.freemarker;
 
 import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.struts2.FileManager;
 import org.apache.struts2.FileManagerFactory;
 import org.apache.struts2.inject.Container;
 import org.apache.struts2.inject.Inject;
+import org.apache.struts2.ognl.SecurityMemberAccessConfig;
 import org.apache.struts2.util.ClassLoaderUtil;
 import org.apache.struts2.util.ValueStack;
 import freemarker.cache.ClassTemplateLoader;
@@ -32,6 +34,7 @@ import freemarker.cache.SoftCacheStorage;
 import freemarker.cache.TemplateLoader;
 import freemarker.core.HTMLOutputFormat;
 import freemarker.core.TemplateClassResolver;
+import freemarker.ext.beans.MemberAccessPolicy;
 import freemarker.ext.jakarta.jsp.TaglibFactory;
 import freemarker.ext.jakarta.servlet.HttpRequestHashModel;
 import freemarker.ext.jakarta.servlet.HttpRequestParametersHashModel;
@@ -179,10 +182,12 @@ public class FreemarkerManager {
     protected int mruMaxStrongSize;
     protected String templateUpdateDelay;
     protected boolean whitespaceStripping = true;
+    protected boolean memberAccessPolicyEnabled = true;
     protected Map<String, TagLibraryModelProvider> tagLibraries;
 
     private FileManager fileManager;
     private FreemarkerThemeTemplateLoader themeTemplateLoader;
+    private SecurityMemberAccessConfig securityMemberAccessConfig;
 
     @Inject(StrutsConstants.STRUTS_I18N_ENCODING)
     public void setEncoding(String encoding) {
@@ -212,6 +217,22 @@ public class FreemarkerManager {
     @Inject(value = StrutsConstants.STRUTS_FREEMARKER_WHITESPACE_STRIPPING, required = false)
     public void setWhitespaceStripping(String whitespaceStripping) {
         this.whitespaceStripping = BooleanUtils.toBoolean(whitespaceStripping);
+    }
+
+    /**
+     * @param memberAccessPolicyEnabled whether to install {@link StrutsFreemarkerMemberAccessPolicy}
+     *                                  on the FreeMarker {@link StrutsBeanWrapper} (defaults to {@code true})
+     * @since 7.6.0
+     */
+    @Inject(value = StrutsConstants.STRUTS_FREEMARKER_MEMBER_ACCESS_POLICY_ENABLE, required = false)
+    public void setMemberAccessPolicyEnabled(String memberAccessPolicyEnabled) {
+        this.memberAccessPolicyEnabled = StringUtils.isBlank(memberAccessPolicyEnabled)
+                || BooleanUtils.toBoolean(memberAccessPolicyEnabled);
+    }
+
+    @Inject(required = false)
+    public void setSecurityMemberAccessConfig(SecurityMemberAccessConfig securityMemberAccessConfig) {
+        this.securityMemberAccessConfig = securityMemberAccessConfig;
     }
 
     @Inject
@@ -432,7 +453,27 @@ public class FreemarkerManager {
         Version incompatibleImprovements = getFreemarkerVersion(servletContext);
         StrutsBeanWrapper wrapper = new StrutsBeanWrapper(altMapWrapper, incompatibleImprovements);
         wrapper.setUseCache(cacheBeanWrapper);
+        if (memberAccessPolicyEnabled) {
+            if (securityMemberAccessConfig != null) {
+                wrapper.setMemberAccessPolicy(createMemberAccessPolicy(incompatibleImprovements));
+            } else {
+                LOG.warn("FreeMarker MemberAccessPolicy is enabled, but SecurityMemberAccessConfig was not injected; "
+                        + "falling back to FreeMarker's default MemberAccessPolicy");
+            }
+        }
         return wrapper;
+    }
+
+    /**
+     * Creates the FreeMarker {@link MemberAccessPolicy} applied when
+     * {@link StrutsConstants#STRUTS_FREEMARKER_MEMBER_ACCESS_POLICY_ENABLE} is enabled.
+     *
+     * @param incompatibleImprovements the FreeMarker compatibility version
+     * @return the member access policy to install on {@link StrutsBeanWrapper}
+     * @since 7.6.0
+     */
+    protected MemberAccessPolicy createMemberAccessPolicy(Version incompatibleImprovements) {
+        return new StrutsFreemarkerMemberAccessPolicy(securityMemberAccessConfig, incompatibleImprovements);
     }
 
 

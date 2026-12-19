@@ -204,6 +204,32 @@ public class ContextNodeGuardTest {
     }
 
     @Test
+    public void reportLogsNothingForAnExpressionAnExcludedNodeTypeRefuses() throws Exception {
+        guard.useExcludedNodeTypes("ognl.ASTAdd");
+        guard.useGuardLevel("hardened");
+        guard.useGuardLevelReport("true");
+
+        try (LogCapture log = new LogCapture(ContextNodeGuard.class, Level.WARN)) {
+            askAboutEveryNode(parse("#sum = 1 + 1"));
+
+            assertThat(log.messages()).isEmpty();
+        }
+    }
+
+    @Test
+    public void reportLogsNothingForAnExpressionTheOgnlNodeGuardRefuses() throws Exception {
+        guard = new ContextNodeGuard(node -> !(node instanceof ASTSubtract));
+        guard.useGuardLevel("hardened");
+        guard.useGuardLevelReport("true");
+
+        try (LogCapture log = new LogCapture(ContextNodeGuard.class, Level.WARN)) {
+            askAboutEveryNode(parse("#difference = 1 - 1"));
+
+            assertThat(log.messages()).isEmpty();
+        }
+    }
+
+    @Test
     public void reportStillRefusesExcludedNodeTypes() throws Exception {
         guard.useExcludedNodeTypes("ognl.ASTCtor");
         guard.useGuardLevel("hardened");

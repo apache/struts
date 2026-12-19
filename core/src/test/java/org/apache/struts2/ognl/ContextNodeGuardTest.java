@@ -29,6 +29,9 @@ import org.apache.struts2.test.LogCapture;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -112,6 +115,17 @@ public class ContextNodeGuardTest {
 
         assertThat(guard.isAllowed(parse("new java.util.ArrayList()"))).isFalse();
         assertThat(guard.isAllowed(parse("1+1"))).isTrue();
+    }
+
+    @Test
+    public void doesNotAskTheOgnlNodeGuardAboutANodeTheGuardLevelRefuses() throws Exception {
+        List<Node> asked = new ArrayList<>();
+        guard = new ContextNodeGuard(asked::add);
+        guard.useGuardLevel("hardened");
+
+        guard.isAllowed(parse("new java.util.ArrayList()"));
+
+        assertThat(asked).isEmpty();
     }
 
     @Test

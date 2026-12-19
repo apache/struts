@@ -103,13 +103,14 @@ public class ContextNodeGuard implements NodeGuard {
 
     @Override
     public boolean isAllowed(Node node) {
-        if (isRefusedWhateverTheGuardLevel(node)) {
+        if (excludedNodeTypes.contains(node.getClass())) {
             return false;
         }
-        if (guardLevel.refuses(node)) {
-            if (!guardLevelReport) {
-                return false;
-            }
+        boolean refusedByGuardLevel = guardLevel.refuses(node);
+        if (refusedByGuardLevel && !guardLevelReport || !ognlNodeGuard.isAllowed(node)) {
+            return false;
+        }
+        if (refusedByGuardLevel) {
             report(node);
         }
         return true;

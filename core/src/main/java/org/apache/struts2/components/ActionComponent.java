@@ -34,6 +34,7 @@ import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.StrutsException;
 import org.apache.struts2.StrutsStatics;
 import org.apache.struts2.dispatcher.Dispatcher;
+import org.apache.struts2.dispatcher.DispatcherConstants;
 import org.apache.struts2.dispatcher.HttpParameters;
 import org.apache.struts2.dispatcher.RequestMap;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
@@ -158,8 +159,8 @@ public class ActionComponent extends ContextBean {
             }
             executeAction();
 
-            if ((getVar() != null) && (proxy != null)) {
-                getStack().setValue("#attr['" + getVar() + "']", proxy.getAction());
+            if (proxy != null) {
+                putInScope(DispatcherConstants.ATTRIBUTES, proxy.getAction());
             }
         } finally {
             popComponentStack();

@@ -22,6 +22,8 @@ import org.apache.struts2.util.ValueStack;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.struts2.views.annotations.StrutsTagAttribute;
 
+import java.util.Map;
+
 /**
  * Base class for control and data tags
  */
@@ -35,6 +37,19 @@ public abstract class ContextBean extends Component {
     protected void putInContext(Object value) {
         if (StringUtils.isNotBlank(var)) {
             stack.getContext().put(var, value);
+        }
+    }
+
+    /**
+     * Puts the value under the var name into the scope map the action context holds under {@code scopeKey}
+     * (for example {@code request} or {@code attr}) without evaluating an expression.
+     *
+     * @since 7.6.0
+     */
+    @SuppressWarnings("unchecked")
+    protected void putInScope(String scopeKey, Object value) {
+        if (StringUtils.isNotBlank(var) && stack.getContext().get(scopeKey) instanceof Map<?, ?> scope) {
+            ((Map<String, Object>) scope).put(var, value);
         }
     }
 

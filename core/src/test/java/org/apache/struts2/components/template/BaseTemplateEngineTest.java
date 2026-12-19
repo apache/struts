@@ -21,8 +21,15 @@ package org.apache.struts2.components.template;
 import java.io.File;
 import java.net.URL;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReferenceArray;
 
 import junit.framework.TestCase;
+import org.apache.struts2.ActionContext;
+
+import static org.junit.Assert.assertThrows;
 
 /**
  * Test case for BaseTemplateEngine
@@ -60,6 +67,137 @@ public void testGetThemePropsThroughFileSystem() throws Exception {
 
         assertNotNull(propertiesMap);
         assertTrue(propertiesMap.size() > 0);
+    }
+
+    public void testConcurrentGetThemePropsLoadsOnce() throws Exception {
+        AtomicInteger loadCount = new AtomicInteger();
+        CountDownLatch loadStarted = new CountDownLatch(1);
+        CountDownLatch releaseLoad = new CountDownLatch(1);
+
+        TemplateEngine templateEngine = new BaseTemplateEngine() {
+            @Override
+            protected String getSuffix() {
+                return "ftl";
+            }
+
+            @Override
+            public void renderTemplate(TemplateRenderingContext templateContext) {
+            }
+
+            @Override
+            protected String getThemePropertiesFileName() {
+                if (loadCount.incrementAndGet() == 1) {
+                    loadStarted.countDown();
+                    try {
+                        releaseLoad.await(10, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }
+                return "themeThroughClassPath.properties";
+            }
+        };
+
+        Template template = new Template("org/apache/struts2/components/template", "theme1", "template2");
+        int threadCount = 4;
+        AtomicReferenceArray<Map> results = new AtomicReferenceArray<>(threadCount);
+        AtomicReferenceArray<Throwable> errors = new AtomicReferenceArray<>(threadCount);
+        Thread[] threads = new Thread[threadCount];
+
+        try {
+            for (int i = 0; i < threadCount; i++) {
+                final int index = i;
+                threads[i] = new Thread(() -> {
+                    try {
+                        results.set(index, templateEngine.getThemeProps(template));
+                    } catch (Throwable t) {
+                        errors.set(index, t);
+                    }
+                });
+            }
+
+            threads[0].start();
+            assertTrue("First caller should enter theme properties load", loadStarted.await(10, TimeUnit.SECONDS));
+
+            for (int i = 1; i < threadCount; i++) {
+                threads[i].start();
+            }
+
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            for (int i = 1; i < threadCount; i++) {
+                while (threads[i].getState() != Thread.State.BLOCKED && System.nanoTime() < deadline) {
+                    Thread.yield();
+                }
+                assertEquals("Concurrent caller should block on cache lock after cache miss",
+                        Thread.State.BLOCKED, threads[i].getState());
+            }
+        } finally {
+            releaseLoad.countDown();
+        }
+
+        for (Thread thread : threads) {
+            thread.join(10_000);
+            assertFalse("Worker thread should have completed", thread.isAlive());
+        }
+
+        for (int i = 0; i < threadCount; i++) {
+            assertNull("Unexpected worker failure", errors.get(i));
+            assertNotNull("Expected cached theme properties map", results.get(i));
+        }
+
+        assertEquals("Theme properties should be loaded once despite concurrent cache misses", 1, loadCount.get());
+        for (int i = 1; i < threadCount; i++) {
+            assertSame("All concurrent callers should observe the same cached map", results.get(0), results.get(i));
+        }
+        assertEquals("xhtml", results.get(0).get("parent"));
+    }
+
+    @SuppressWarnings("unchecked")
+    public void testGetThemePropsReturnsUnmodifiableMap() {
+        Template template = new Template("org/apache/struts2/components/template", "theme1", "template2");
+        TemplateEngine templateEngine = new InnerBaseTemplateEngine("themeThroughClassPath.properties");
+
+        Map propertiesMap = templateEngine.getThemeProps(template);
+
+        assertEquals("xhtml", propertiesMap.get("parent"));
+        assertThrows(UnsupportedOperationException.class, () -> propertiesMap.put("parent", "mutated"));
+        assertThrows(UnsupportedOperationException.class, propertiesMap::clear);
+        assertEquals("xhtml", templateEngine.getThemeProps(template).get("parent"));
+    }
+
+    @SuppressWarnings("unchecked")
+    public void testGetThemePropsCachesEmptyUnmodifiableMapWhenMissing() {
+        AtomicInteger loadCount = new AtomicInteger();
+        TemplateEngine templateEngine = new BaseTemplateEngine() {
+            @Override
+            protected String getSuffix() {
+                return "ftl";
+            }
+
+            @Override
+            public void renderTemplate(TemplateRenderingContext templateContext) {
+            }
+
+            @Override
+            protected String getThemePropertiesFileName() {
+                loadCount.incrementAndGet();
+                return "nonexistent-theme.properties";
+            }
+        };
+
+        Template template = new Template("org/apache/struts2/components/template", "missingTheme", "template2");
+        ActionContext.of().bind();
+        try {
+            Map first = templateEngine.getThemeProps(template);
+            Map second = templateEngine.getThemeProps(template);
+
+            assertTrue(first.isEmpty());
+            assertSame(first, second);
+            assertEquals(1, loadCount.get());
+            assertThrows(UnsupportedOperationException.class, () -> first.put("parent", "injected"));
+        } finally {
+            ActionContext.clear();
+        }
     }
 
     public class InnerBaseTemplateEngine extends BaseTemplateEngine {

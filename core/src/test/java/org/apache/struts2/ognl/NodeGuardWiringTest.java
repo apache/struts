@@ -30,6 +30,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.util.ArrayList;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -106,5 +107,25 @@ public class NodeGuardWiringTest extends XWorkTestCase {
 
         assertThatThrownBy(() -> Ognl.getValue(tree, context, root))
                 .isInstanceOf(NodeNotAllowedException.class);
+    }
+
+    public void testConstructorCallIsEvaluatedAtTheDefaultGuardLevel() {
+        assertThat(newStack().findValue("new java.util.ArrayList()")).isInstanceOf(ArrayList.class);
+    }
+
+    public void testHardenedGuardLevelRefusesAConstructorCall() throws Exception {
+        loadButSet(Map.of(StrutsConstants.STRUTS_OGNL_GUARD_LEVEL, "hardened"));
+        ValueStack stack = newStack();
+        Object tree = Ognl.parseExpression("new java.util.ArrayList()");
+
+        assertThatThrownBy(() -> Ognl.getValue(tree, (OgnlContext) stack.getContext(), stack.getRoot()))
+                .isInstanceOf(NodeNotAllowedException.class);
+    }
+
+    public void testReportedGuardLevelEvaluatesAConstructorCall() {
+        loadButSet(Map.of(StrutsConstants.STRUTS_OGNL_GUARD_LEVEL, "hardened",
+                StrutsConstants.STRUTS_OGNL_GUARD_LEVEL_REPORT, "true"));
+
+        assertThat(newStack().findValue("new java.util.ArrayList()")).isInstanceOf(ArrayList.class);
     }
 }

@@ -463,6 +463,22 @@ public final class StrutsConstants {
     public static final String STRUTS_OGNL_NODE_GUARD = "struts.ognl.nodeGuard";
 
     /**
+     * Selects the {@link org.apache.struts2.ognl.OgnlGuardLevel} whose node types are refused in every OGNL
+     * expression, on top of {@link #STRUTS_OGNL_EXCLUDED_NODE_TYPES}
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_OGNL_GUARD_LEVEL = "struts.ognl.guardLevel";
+
+    /**
+     * Whether an expression the selected {@link #STRUTS_OGNL_GUARD_LEVEL} refuses is logged and evaluated instead of
+     * being refused
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_OGNL_GUARD_LEVEL_REPORT = "struts.ognl.guardLevel.report";
+
+    /**
      * Selects the {@link org.apache.struts2.ognl.ParameterNodeGuard} asked about each node of a parameter or cookie
      * name before it is bound; when not set, {@link org.apache.struts2.ognl.StrutsParameterNodeGuard} is used
      *

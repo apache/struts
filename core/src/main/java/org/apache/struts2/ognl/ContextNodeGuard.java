@@ -20,6 +20,10 @@ package org.apache.struts2.ognl;
 
 import ognl.Node;
 import ognl.NodeGuard;
+import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.inject.Inject;
@@ -36,16 +40,22 @@ import static org.apache.struts2.util.TextParseUtil.commaDelimitedStringToSet;
  * <p>
  * This is the {@link NodeGuard} Struts installs on the {@link ognl.OgnlContext} of the value stack and of
  * {@link OgnlUtil}. It refuses the node types listed in {@link StrutsConstants#STRUTS_OGNL_EXCLUDED_NODE_TYPES},
- * where a node matches only when it is an instance of exactly a listed class, and asks the selected
- * {@link OgnlNodeGuard} about every other node.
+ * where a node matches only when it is an instance of exactly a listed class, and the node types of the
+ * {@link OgnlGuardLevel} selected with {@link StrutsConstants#STRUTS_OGNL_GUARD_LEVEL}, and asks the selected
+ * {@link OgnlNodeGuard} about every other node. With {@link StrutsConstants#STRUTS_OGNL_GUARD_LEVEL_REPORT} on, a node
+ * the level refuses is logged and allowed.
  * </p>
  *
  * @since 7.6.0
  */
 public class ContextNodeGuard implements NodeGuard {
 
+    private static final Logger LOG = LogManager.getLogger(ContextNodeGuard.class);
+
     private final OgnlNodeGuard ognlNodeGuard;
     private Set<Class<?>> excludedNodeTypes = emptySet();
+    private OgnlGuardLevel guardLevel = OgnlGuardLevel.COMPATIBLE;
+    private boolean guardLevelReport;
 
     @Inject
     public ContextNodeGuard(OgnlNodeGuard ognlNodeGuard) {
@@ -59,6 +69,16 @@ public class ContextNodeGuard implements NodeGuard {
             merged.add(toNodeClass(nodeType));
         }
         this.excludedNodeTypes = unmodifiableSet(merged);
+    }
+
+    @Inject(value = StrutsConstants.STRUTS_OGNL_GUARD_LEVEL, required = false)
+    public void useGuardLevel(String guardLevel) {
+        this.guardLevel = OgnlGuardLevel.of(guardLevel);
+    }
+
+    @Inject(value = StrutsConstants.STRUTS_OGNL_GUARD_LEVEL_REPORT, required = false)
+    public void useGuardLevelReport(String guardLevelReport) {
+        this.guardLevelReport = BooleanUtils.toBoolean(guardLevelReport);
     }
 
     private static Class<?> toNodeClass(String nodeType) {
@@ -76,6 +96,31 @@ public class ContextNodeGuard implements NodeGuard {
 
     @Override
     public boolean isAllowed(Node node) {
-        return !excludedNodeTypes.contains(node.getClass()) && ognlNodeGuard.isAllowed(node);
+        if (excludedNodeTypes.contains(node.getClass())) {
+            return false;
+        }
+        if (guardLevel.refuses(node)) {
+            if (!guardLevelReport) {
+                return false;
+            }
+            report(node);
+        }
+        return ognlNodeGuard.isAllowed(node);
+    }
+
+    private void report(Node node) {
+        if (LOG.isWarnEnabled()) {
+            LOG.warn("Expression [{}] uses node type [{}], which guard level [{}] refuses",
+                    StringUtils.normalizeSpace(String.valueOf(expressionOf(node))), node.getClass().getName(),
+                    guardLevel.configuredName());
+        }
+    }
+
+    private static Node expressionOf(Node node) {
+        Node top = node;
+        while (top.jjtGetParent() != null) {
+            top = top.jjtGetParent();
+        }
+        return top;
     }
 }

@@ -26,7 +26,8 @@ import ognl.NodeGuard;
  * <p>
  * Implement it when a rule cannot be expressed as a list of node types in
  * {@link org.apache.struts2.StrutsConstants#STRUTS_OGNL_EXCLUDED_NODE_TYPES}, for example when it depends on the
- * content of a node. The rule is applied on top of that list, which stays in force. Extending
+ * content of a node. The rule is applied on top of that list and of
+ * {@link org.apache.struts2.StrutsConstants#STRUTS_OGNL_GUARD_LEVEL}, which stay in force. Extending
  * {@link ognl.NodeVisitorGuard} gives one method per node type:
  * </p>
  * <pre>

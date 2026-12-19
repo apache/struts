@@ -23,7 +23,8 @@ import ognl.Node;
 /**
  * The default {@link OgnlNodeGuard}, used when {@link org.apache.struts2.StrutsConstants#STRUTS_OGNL_NODE_GUARD}
  * is not set. It allows every node, so by default only
- * {@link org.apache.struts2.StrutsConstants#STRUTS_OGNL_EXCLUDED_NODE_TYPES} restricts node types.
+ * {@link org.apache.struts2.StrutsConstants#STRUTS_OGNL_EXCLUDED_NODE_TYPES} and
+ * {@link org.apache.struts2.StrutsConstants#STRUTS_OGNL_GUARD_LEVEL} restrict node types.
  *
  * @since 7.6.0
  */

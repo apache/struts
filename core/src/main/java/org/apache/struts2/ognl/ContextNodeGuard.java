@@ -28,8 +28,13 @@ import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.inject.Inject;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static java.util.Collections.emptySet;
 import static java.util.Collections.unmodifiableSet;
@@ -42,8 +47,8 @@ import static org.apache.struts2.util.TextParseUtil.commaDelimitedStringToSet;
  * {@link OgnlUtil}. It refuses the node types listed in {@link StrutsConstants#STRUTS_OGNL_EXCLUDED_NODE_TYPES},
  * where a node matches only when it is an instance of exactly a listed class, and the node types of the
  * {@link OgnlGuardLevel} selected with {@link StrutsConstants#STRUTS_OGNL_GUARD_LEVEL}, and asks the selected
- * {@link OgnlNodeGuard} about every other node. With {@link StrutsConstants#STRUTS_OGNL_GUARD_LEVEL_REPORT} on, a node
- * the level refuses is logged and allowed.
+ * {@link OgnlNodeGuard} about every other node. With {@link StrutsConstants#STRUTS_OGNL_GUARD_LEVEL_REPORT} on, an
+ * expression the level refuses is logged once and allowed.
  * </p>
  *
  * @since 7.6.0
@@ -51,6 +56,8 @@ import static org.apache.struts2.util.TextParseUtil.commaDelimitedStringToSet;
 public class ContextNodeGuard implements NodeGuard {
 
     private static final Logger LOG = LogManager.getLogger(ContextNodeGuard.class);
+    private static final Pattern NOT_PRINTABLE = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]");
+    private static final int REPORTED_EXPRESSION_LENGTH = 200;
 
     private final OgnlNodeGuard ognlNodeGuard;
     private Set<Class<?>> excludedNodeTypes = emptySet();
@@ -109,11 +116,31 @@ public class ContextNodeGuard implements NodeGuard {
     }
 
     private void report(Node node) {
-        if (LOG.isWarnEnabled()) {
-            LOG.warn("Expression [{}] uses node type [{}], which guard level [{}] refuses",
-                    StringUtils.normalizeSpace(String.valueOf(expressionOf(node))), node.getClass().getName(),
-                    guardLevel.configuredName());
+        Node expression = expressionOf(node);
+        List<Node> refused = new ArrayList<>();
+        collectRefusedByGuardLevel(expression, refused);
+        if (refused.get(0) != node || !LOG.isWarnEnabled()) {
+            return;
         }
+        String text = String.valueOf(expression);
+        LOG.warn("Expression [{}] of {} characters uses node types {}, which guard level [{}] refuses",
+                printable(text), text.length(),
+                refused.stream().map(each -> each.getClass().getName()).collect(Collectors.toCollection(TreeSet::new)),
+                guardLevel.configuredName());
+    }
+
+    private void collectRefusedByGuardLevel(Node node, List<Node> refused) {
+        if (guardLevel.refuses(node)) {
+            refused.add(node);
+        }
+        for (int i = 0; i < node.jjtGetNumChildren(); i++) {
+            collectRefusedByGuardLevel(node.jjtGetChild(i), refused);
+        }
+    }
+
+    private static String printable(String text) {
+        String withoutControlCharacters = NOT_PRINTABLE.matcher(text).replaceAll(" ");
+        return StringUtils.abbreviate(StringUtils.normalizeSpace(withoutControlCharacters), REPORTED_EXPRESSION_LENGTH);
     }
 
     private static Node expressionOf(Node node) {

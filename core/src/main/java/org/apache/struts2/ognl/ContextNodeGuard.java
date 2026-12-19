@@ -48,7 +48,7 @@ import static org.apache.struts2.util.TextParseUtil.commaDelimitedStringToSet;
  * where a node matches only when it is an instance of exactly a listed class, and the node types of the
  * {@link OgnlGuardLevel} selected with {@link StrutsConstants#STRUTS_OGNL_GUARD_LEVEL}, and asks the selected
  * {@link OgnlNodeGuard} about every other node. With {@link StrutsConstants#STRUTS_OGNL_GUARD_LEVEL_REPORT} on, an
- * expression the level refuses is logged once and allowed.
+ * expression only the level refuses is logged and allowed.
  * </p>
  *
  * @since 7.6.0
@@ -103,7 +103,7 @@ public class ContextNodeGuard implements NodeGuard {
 
     @Override
     public boolean isAllowed(Node node) {
-        if (excludedNodeTypes.contains(node.getClass())) {
+        if (isRefusedWhateverTheGuardLevel(node)) {
             return false;
         }
         if (guardLevel.refuses(node)) {
@@ -112,14 +112,17 @@ public class ContextNodeGuard implements NodeGuard {
             }
             report(node);
         }
-        return ognlNodeGuard.isAllowed(node);
+        return true;
+    }
+
+    private boolean isRefusedWhateverTheGuardLevel(Node node) {
+        return excludedNodeTypes.contains(node.getClass()) || !ognlNodeGuard.isAllowed(node);
     }
 
     private void report(Node node) {
         Node expression = expressionOf(node);
         List<Node> refused = new ArrayList<>();
-        collectRefusedByGuardLevel(expression, refused);
-        if (refused.get(0) != node || !LOG.isWarnEnabled()) {
+        if (!collectRefusedByGuardLevel(expression, refused) || refused.get(0) != node || !LOG.isWarnEnabled()) {
             return;
         }
         String text = String.valueOf(expression);
@@ -129,13 +132,22 @@ public class ContextNodeGuard implements NodeGuard {
                 guardLevel.configuredName());
     }
 
-    private void collectRefusedByGuardLevel(Node node, List<Node> refused) {
+    /**
+     * @return false when the expression is refused whatever the guard level, so there is nothing to report
+     */
+    private boolean collectRefusedByGuardLevel(Node node, List<Node> refused) {
+        if (isRefusedWhateverTheGuardLevel(node)) {
+            return false;
+        }
         if (guardLevel.refuses(node)) {
             refused.add(node);
         }
         for (int i = 0; i < node.jjtGetNumChildren(); i++) {
-            collectRefusedByGuardLevel(node.jjtGetChild(i), refused);
+            if (!collectRefusedByGuardLevel(node.jjtGetChild(i), refused)) {
+                return false;
+            }
         }
+        return true;
     }
 
     private static String printable(String text) {

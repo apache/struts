@@ -23,6 +23,7 @@ import org.apache.struts2.XWorkTestCase;
 import org.apache.struts2.inject.Container;
 import org.apache.struts2.inject.Scope;
 import org.apache.struts2.rest.handler.ContentTypeHandler;
+import jakarta.servlet.RequestDispatcher;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -73,6 +74,7 @@ public class DefaultContentTypeHandlerManagerTest extends XWorkTestCase {
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setContentType("application/json;charset=UTF-8");
+        request.setServletPath("/index.json");
         request.setRequestURI("/index.json");
 
         // when
@@ -91,6 +93,7 @@ public class DefaultContentTypeHandlerManagerTest extends XWorkTestCase {
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setContentType("application/json;charset=UTF-8");
+        request.setServletPath("/index");
         request.setRequestURI("/index");
 
         // when
@@ -111,6 +114,7 @@ public class DefaultContentTypeHandlerManagerTest extends XWorkTestCase {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setContentType("application/json;charset=UTF-8");
         request.addHeader("accept","application/json;charset=UTF-8");
+        request.setServletPath("/index");
         request.setRequestURI("/index");
 
         final MockHttpServletResponse response = new MockHttpServletResponse();
@@ -122,6 +126,78 @@ public class DefaultContentTypeHandlerManagerTest extends XWorkTestCase {
         // then
         assertNotNull(handler);
         assertEquals("application/json", handler.getContentType());
+        assertEquals("json", handler.getExtension());
+    }
+
+    public void testObtainingHandlerForRequestIgnoresPathParametersInRawUri() throws Exception {
+        // given
+        DefaultContentTypeHandlerManager handlerManager = new DefaultContentTypeHandlerManager();
+        handlerManager.setContainer(new DummyContainer("application/json", "json"));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setServletPath("/index.json");
+        request.setRequestURI("/index.json;v=1");
+
+        // when
+        ContentTypeHandler handler = handlerManager.getHandlerForRequest(request);
+
+        // then
+        assertNotNull(handler);
+        assertEquals("json", handler.getExtension());
+    }
+
+    public void testObtainingHandlerForResponseIgnoresPathParametersInRawUri() throws Exception {
+        // given
+        DefaultContentTypeHandlerManager handlerManager = new DefaultContentTypeHandlerManager();
+        handlerManager.setContainer(new DummyContainer("application/json", "json"));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setServletPath("/index.json");
+        request.setRequestURI("/index.json;v=1");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // when
+        ContentTypeHandler handler = handlerManager.getHandlerForResponse(request, response);
+
+        // then
+        assertNotNull(handler);
+        assertEquals("json", handler.getExtension());
+    }
+
+    public void testObtainingHandlerForResponseByAcceptHeaderIgnoresSessionIdInRawUri() throws Exception {
+        // given
+        DefaultContentTypeHandlerManager handlerManager = new DefaultContentTypeHandlerManager();
+        handlerManager.setContainer(new DummyContainer("application/json", "json"));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("accept", "application/json");
+        request.setServletPath("/index");
+        request.setRequestURI("/index;jsessionid=node01abc.node0");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // when
+        ContentTypeHandler handler = handlerManager.getHandlerForResponse(request, response);
+
+        // then
+        assertNotNull(handler);
+        assertEquals("application/json", handler.getContentType());
+    }
+
+    public void testObtainingHandlerForRequestUsesIncludedPath() throws Exception {
+        // given
+        DefaultContentTypeHandlerManager handlerManager = new DefaultContentTypeHandlerManager();
+        handlerManager.setContainer(new DummyContainer("application/json", "json"));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setServletPath("/original.html");
+        request.setRequestURI("/app/original.html");
+        request.setAttribute(RequestDispatcher.INCLUDE_SERVLET_PATH, "/included.json");
+
+        // when
+        ContentTypeHandler handler = handlerManager.getHandlerForRequest(request);
+
+        // then
+        assertNotNull(handler);
         assertEquals("json", handler.getExtension());
     }
 

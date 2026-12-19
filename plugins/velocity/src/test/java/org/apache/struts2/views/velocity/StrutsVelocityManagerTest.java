@@ -25,12 +25,18 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.junit.StrutsJUnit4TestCase;
+import org.apache.velocity.VelocityContext;
 import org.apache.velocity.context.Context;
+import org.apache.velocity.runtime.DeprecatedRuntimeConstants;
+import org.apache.velocity.runtime.RuntimeConstants;
 import org.apache.velocity.tools.ToolContext;
+import org.apache.velocity.util.introspection.SecureUberspector;
+import org.apache.velocity.util.introspection.UberspectImpl;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.io.StringWriter;
 import java.util.Properties;
 
 import static org.apache.struts2.views.velocity.StrutsVelocityManager.KEY_VELOCITY_STRUTS_CONTEXT;
@@ -154,5 +160,71 @@ public class StrutsVelocityManagerTest extends StrutsJUnit4TestCase {
         assertNotNull(context);
         assertThat(context).isInstanceOf(ToolContext.class);
         assertEquals(context, request.getAttribute(KEY_VELOCITY_STRUTS_CONTEXT));
+    }
+
+    @Test
+    public void secureIntrospectionEnabledByDefault() {
+        strutsVelocityManager.init(servletContext);
+
+        assertEquals(SecureUberspector.class.getName(),
+                strutsVelocityManager.getVelocityEngine().getProperty(RuntimeConstants.UBERSPECT_CLASSNAME));
+        assertEquals("HELLO", evaluate("$sample.toUpperCase()"));
+        assertEquals("$sample.class.forName('java.lang.Runtime')",
+                evaluate("$sample.class.forName('java.lang.Runtime')"));
+        assertEquals("$sample.class.classLoader", evaluate("$sample.class.classLoader"));
+    }
+
+    @Test
+    public void secureIntrospectionCanBeDisabled() {
+        strutsVelocityManager.setSecureIntrospection("false");
+        strutsVelocityManager.init(servletContext);
+
+        assertEquals(UberspectImpl.class.getName(),
+                strutsVelocityManager.getVelocityEngine().getProperty(RuntimeConstants.UBERSPECT_CLASSNAME));
+        assertEquals(Runtime.class.toString(), evaluate("$sample.class.forName('java.lang.Runtime')"));
+    }
+
+    @Test
+    public void explicitUberspectorPropertyOverridesSecureIntrospectionDefault() {
+        var props = new Properties();
+        props.setProperty(RuntimeConstants.UBERSPECT_CLASSNAME, UberspectImpl.class.getName());
+        strutsVelocityManager.setVelocityProperties(props);
+
+        strutsVelocityManager.init(servletContext);
+
+        assertEquals(UberspectImpl.class.getName(),
+                strutsVelocityManager.getVelocityEngine().getProperty(RuntimeConstants.UBERSPECT_CLASSNAME));
+    }
+
+    @Test
+    public void legacyUberspectorPropertyOverridesSecureIntrospectionDefault() {
+        var props = new Properties();
+        props.setProperty(DeprecatedRuntimeConstants.OLD_UBERSPECT_CLASSNAME, UberspectImpl.class.getName());
+        strutsVelocityManager.setVelocityProperties(props);
+
+        strutsVelocityManager.init(servletContext);
+
+        assertEquals(UberspectImpl.class.getName(),
+                strutsVelocityManager.getVelocityEngine().getProperty(DeprecatedRuntimeConstants.OLD_UBERSPECT_CLASSNAME));
+        assertEquals(Runtime.class.toString(), evaluate("$sample.class.forName('java.lang.Runtime')"));
+    }
+
+    @Test
+    public void blankSecureIntrospectionSettingKeepsDefaultEnabled() {
+        strutsVelocityManager.setSecureIntrospection("   ");
+        strutsVelocityManager.init(servletContext);
+
+        assertEquals(SecureUberspector.class.getName(),
+                strutsVelocityManager.getVelocityEngine().getProperty(RuntimeConstants.UBERSPECT_CLASSNAME));
+        assertEquals("$sample.class.forName('java.lang.Runtime')",
+                evaluate("$sample.class.forName('java.lang.Runtime')"));
+    }
+
+    private String evaluate(String template) {
+        VelocityContext context = new VelocityContext();
+        context.put("sample", "hello");
+        StringWriter writer = new StringWriter();
+        strutsVelocityManager.getVelocityEngine().evaluate(context, writer, "test", template);
+        return writer.toString();
     }
 }

@@ -25,6 +25,8 @@
 
 <struts>
 
+    <constant name="struts.velocity.secureIntrospection" value="true"/>
+
     <bean name="struts" type="org.apache.struts2.views.velocity.VelocityManager"
           class="org.apache.struts2.views.velocity.StrutsVelocityManager"/>
 

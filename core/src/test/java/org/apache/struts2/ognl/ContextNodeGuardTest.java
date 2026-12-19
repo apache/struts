@@ -18,10 +18,13 @@
  */
 package org.apache.struts2.ognl;
 
+import ognl.ASTCtor;
 import ognl.ASTSubtract;
 import ognl.Node;
 import ognl.Ognl;
+import org.apache.logging.log4j.Level;
 import org.apache.struts2.config.ConfigurationException;
+import org.apache.struts2.test.LogCapture;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -93,5 +96,87 @@ public class ContextNodeGuardTest {
         assertThatThrownBy(() -> guard.useExcludedNodeTypes("ognl.ElementsAccessor"))
                 .isInstanceOf(ConfigurationException.class)
                 .hasMessageContaining("is not a subclass of ognl.Node");
+    }
+
+    @Test
+    public void refusesWhatTheGuardLevelRefuses() throws Exception {
+        guard.useGuardLevel("hardened");
+
+        assertThat(guard.isAllowed(parse("new java.util.ArrayList()"))).isFalse();
+        assertThat(guard.isAllowed(parse("1+1"))).isTrue();
+    }
+
+    @Test
+    public void addsTheGuardLevelToTheExcludedNodeTypes() throws Exception {
+        guard.useExcludedNodeTypes("ognl.ASTAdd");
+        guard.useGuardLevel("hardened");
+
+        assertThat(guard.isAllowed(parse("1+1"))).isFalse();
+        assertThat(guard.isAllowed(parse("new java.util.ArrayList()"))).isFalse();
+        assertThat(guard.isAllowed(parse("1-1"))).isTrue();
+    }
+
+    @Test
+    public void rejectsUnknownGuardLevel() {
+        assertThatThrownBy(() -> guard.useGuardLevel("strict"))
+                .isInstanceOf(ConfigurationException.class);
+    }
+
+    @Test
+    public void reportAllowsWhatTheGuardLevelRefusesAndLogsIt() throws Exception {
+        guard.useGuardLevel("hardened");
+        guard.useGuardLevelReport("true");
+        Node constructorCall = parse("names.contains(new java.lang.String('a'))").jjtGetChild(1).jjtGetChild(0);
+
+        try (LogCapture log = new LogCapture(ContextNodeGuard.class, Level.WARN)) {
+            assertThat(guard.isAllowed(constructorCall)).isTrue();
+
+            assertThat(log.messages(Level.WARN)).singleElement().asString()
+                    .contains("ognl.ASTCtor")
+                    .contains("names.contains(new java.lang.String('a'))")
+                    .contains("hardened");
+        }
+    }
+
+    @Test
+    public void reportLogsNothingForAnExpressionTheGuardLevelAllows() throws Exception {
+        guard.useGuardLevel("hardened");
+        guard.useGuardLevelReport("true");
+
+        try (LogCapture log = new LogCapture(ContextNodeGuard.class, Level.WARN)) {
+            assertThat(guard.isAllowed(parse("1+1"))).isTrue();
+
+            assertThat(log.messages()).isEmpty();
+        }
+    }
+
+    @Test
+    public void reportLogsTheExpressionOnOneLine() throws Exception {
+        guard.useGuardLevel("hardened");
+        guard.useGuardLevelReport("true");
+
+        try (LogCapture log = new LogCapture(ContextNodeGuard.class, Level.WARN)) {
+            guard.isAllowed(parse("new java.lang.String('a\nb')"));
+
+            assertThat(log.messages(Level.WARN)).singleElement().asString().doesNotContain("\n");
+        }
+    }
+
+    @Test
+    public void reportStillRefusesExcludedNodeTypes() throws Exception {
+        guard.useExcludedNodeTypes("ognl.ASTCtor");
+        guard.useGuardLevel("hardened");
+        guard.useGuardLevelReport("true");
+
+        assertThat(guard.isAllowed(parse("new java.util.ArrayList()"))).isFalse();
+    }
+
+    @Test
+    public void reportStillAsksTheOgnlNodeGuard() throws Exception {
+        ContextNodeGuard noConstructors = new ContextNodeGuard(node -> !(node instanceof ASTCtor));
+        noConstructors.useGuardLevel("hardened");
+        noConstructors.useGuardLevelReport("true");
+
+        assertThat(noConstructors.isAllowed(parse("new java.util.ArrayList()"))).isFalse();
     }
 }

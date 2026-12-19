@@ -192,6 +192,24 @@ public class ActionTagTest extends AbstractTagTest {
 
     }
 
+    public void testVarNameWithQuote() throws JspException {
+        request.setServletPath("/foo.action");
+
+        ActionConfig config = configuration.getRuntimeConfiguration().getActionConfig("", "testAction");
+        container.inject(config.getInterceptors().get(0).getInterceptor());
+
+        String var = "a\"b']c";
+        ActionTag tag = new ActionTag();
+        tag.setPageContext(pageContext);
+        tag.setName("testAction");
+        tag.setVar(var);
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertTrue(pageContext.getAttribute(var) instanceof TestAction);
+    }
+
     public void testSimpleWithoutServletActionContext() {
         ServletActionContext.setRequest(null);
         ServletActionContext.setResponse(null);

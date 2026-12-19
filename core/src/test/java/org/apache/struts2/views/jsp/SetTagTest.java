@@ -440,6 +440,37 @@ public class SetTagTest extends AbstractUITagTest {
         assertEquals("chewie", servletContext.getAttribute("f"));
     }
 
+    public void testVarNameWithQuoteInEachScope() throws JspException {
+        String var = "a\"b']c";
+
+        setVar(var, "application");
+        assertEquals("chewie", servletContext.getAttribute(var));
+
+        setVar(var, "session");
+        assertEquals("chewie", session.get(var));
+
+        setVar(var, "request");
+        assertEquals("chewie", request.getAttribute(var));
+
+        setVar(var, "page");
+        assertEquals("chewie", pageContext.getAttribute(var));
+
+        pageContext.removeAttribute(var);
+        setVar(var, null);
+        assertEquals("chewie", stack.getContext().get(var));
+        assertEquals("chewie", pageContext.getAttribute(var));
+    }
+
+    private void setVar(String var, String scope) throws JspException {
+        SetTag setTag = new SetTag();
+        setTag.setPageContext(pageContext);
+        setTag.setName(var);
+        setTag.setValue("name");
+        setTag.setScope(scope);
+        setTag.doStartTag();
+        setTag.doEndTag();
+    }
+
     @Override
     protected void setUp() throws Exception {
         super.setUp();

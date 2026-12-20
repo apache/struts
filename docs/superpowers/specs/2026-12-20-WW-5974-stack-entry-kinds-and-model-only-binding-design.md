@@ -69,11 +69,17 @@ To make that a property of the stack and not of position, each stack entry recor
 - `CompoundRoot` is a `CopyOnWriteArrayList<Object>`. `CompoundRootAccessor` walks it top to bottom and uses the first object that has the property, for reads and for writes.
 - `ModelDrivenInterceptor` pushes the model on top of the action. `StrutsParameterAuthorizer.resolveTarget`, `JSONResult.findRootObject` and `JSONInterceptor` (its "model overrides action" `peek()`) take the top entry to be the model. `RefreshModelBeforeResult` finds the old model by identity but puts the new one back on top.
 - The REST `ContentTypeInterceptor` does not use the stack for this; it calls `getModel()` on the action.
-- `ParametersInterceptor.toNewStack` already builds a separate stack for binding with the context values cleared, but with the same root.
-- For a `ModelDriven` action, `StrutsParameterAuthorizer.isAuthorizedOnModelDrivenAction` applies a three-way rule: the model declares the name, it binds; the action declares it, the annotation is required; neither declares it, it is allowed.
-- `StaticParametersInterceptor`, `AliasInterceptor` and `ScopeInterceptor` write with `stack.setValue(name, value)` and let the scan find the target.
+- `ParametersInterceptor.toNewStack` already builds a separate stack for binding with the context values cleared. Its root is a new list holding the same objects.
+- For a `ModelDriven` action, `StrutsParameterAuthorizer.isAuthorizedOnModelDrivenAction` walks the root in the order the accessor does and judges the object that takes the name:
+  - `class` is refused first.
+  - The model takes it: it binds without an annotation.
+  - The action takes it: the annotation is required.
+  - An object below the action takes it: the annotation is required on that object.
+  - No object in the root takes it: it is passed on, on the assumption that a custom property accessor on the model handles it.
+- `StaticParametersInterceptor` and `AliasInterceptor` write with `setValue(name, value)` on a copy of the stack, and `ScopeInterceptor` on the stack itself; all three let the scan find the target.
+- `StaticParametersInterceptor` also adds the static parameters to the request parameters by default (`merge`), so they reach `ParametersInterceptor` a second time as request input.
 - A parameter name is parsed by the full OGNL grammar, and node types that are not wanted are refused afterwards by `ParameterNodeGuard`, which `OgnlUtil.setParameter` applies to the parsed tree.
-- With `struts.parameters.requireAnnotations.enforceOnResolvedMember` on, `ParametersInterceptor.applyParametersOnStack` also installs a `ParameterMemberGuard` for each parameter, which checks `@StrutsParameter` on each member OGNL resolves; the model is exempt by identity.
+- With `struts.parameters.requireAnnotations` and `struts.parameters.requireAnnotations.enforceOnResolvedMember` both on, `ParametersInterceptor.applyParametersOnStack` also installs a `ParameterMemberGuard` for each parameter, which checks `@StrutsParameter` on each member OGNL resolves; the model is exempt by identity.
 
 ## 5. Stage one, 7.7.0
 
@@ -91,7 +97,7 @@ No behaviour change.
   - `StrutsParameterAuthorizer.resolveTarget`
   - `JSONResult.findRootObject`
   - `JSONInterceptor`, where it falls back to `peek()`
-  - `ModelDrivenInterceptor.RefreshModelBeforeResult`, which replaces the model entry where it sits
+  - `ModelDrivenInterceptor.RefreshModelBeforeResult`, which keeps what it does today (remove the old model, push the new one on top) and pushes the new one with the model role
 
 ### 5.2 WW-5975: model-only binding, opt-in
 
@@ -117,15 +123,15 @@ Offering `modelOnly` already in 7.7.0 lets an application try the 8.0.0 behaviou
 
 **Interaction with the existing settings (proposal)**
 
-- For a `ModelDriven` action, `model` and `modelOnly` hold whatever `struts.parameters.requireAnnotations` and its transition mode are set to.
+- For a `ModelDriven` action under `model` and `modelOnly`, `struts.parameters.requireAnnotations` and its transition mode do not change what binds on request-origin routes: the model is the only target either way.
 - For another action under `model`, today's rules apply unchanged, including `requireAnnotations` off and the transition-mode exemption.
-- Under `modelOnly` those settings have no effect on request-origin routes.
+- For another action under `modelOnly`, nothing binds, so those settings do not change what binds there either.
 
 **Request-origin routes under `model` and `modelOnly`, for a `ModelDriven` action**
 
 - The target is the object of the model entry. A name the model does not declare is not bound and is not resolved against the action.
 - `@StrutsParameter` on the action's own members has no effect on these routes.
-- The three-way rule becomes: the model declares the name, it binds; otherwise it does not.
+- The rule from section 4 becomes: the model takes the name, it binds; otherwise it does not. A model that relies on a custom property accessor for names introspection cannot see is the case to test.
 - If there is no model entry, because `getModel()` returned `null` or the `modelDriven` interceptor has not run, nothing binds, and devMode logs why. **(proposal)**
 - Routes covered: `ParametersInterceptor` and its subclass `ActionMappingParametersInterceptor`, `CookieInterceptor`, `AliasInterceptor`, `JSONInterceptor`, the REST `ContentTypeInterceptor`. The last two bind by reflection and by Jackson, not through OGNL. Under the mode both take the object of the model entry as their target, in place of `peek()` in `JSONInterceptor` and the direct `getModel()` call in `ContentTypeInterceptor`.
 - JSON and REST request bodies behave the same way as form parameters. Under `modelOnly`, a body sent to an action that is not `ModelDriven` binds nothing.
@@ -152,7 +158,7 @@ Grammar of a parameter name:
 - The grammar is fixed by the framework. An application that widened the accepted-name patterns does not widen the grammar.
 - The built tree is evaluated through `OgnlUtil`, with a new entry point that takes a tree, so the route does not call `Ognl.setValue` directly. **(proposal)**
 - `ParameterNodeGuard` is applied to the built tree at that entry point, as it is to a parsed one today. The node type from #781 has to be one it accepts.
-- The `ParameterMemberGuard` keeps being installed when `enforceOnResolvedMember` is on. With the model as the only root and exempt by identity, it has nothing to refuse on this route, and it stays as a second check. **(proposal)**
+- The `ParameterMemberGuard` is installed under the same conditions as today. With the model as the only root and exempt by identity, it has nothing to refuse on this route, and it stays as a second check. **(proposal)**
 - `SecurityMemberAccess`, the allowlist and the existing allowlist priming for the model's class hierarchy keep applying.
 
 **Config-origin routes under `model` and `modelOnly` (proposal)**
@@ -160,7 +166,8 @@ Grammar of a parameter name:
 - Static parameter: set on the action when the action declares the first property of the name, otherwise on the model. The `ModelDrivenInterceptor` Javadoc tells users today that static parameters can reach the model, so that stays possible.
 - Scope interceptor: writes to the action.
 - Action chaining: unchanged.
-- These writers address their target directly and no longer rely on the stack scan.
+- These writers address their target object directly and no longer rely on the stack scan. They do not write through the stack at all, so the rule in section 6.3 does not apply to them.
+- The copy of each static parameter that `merge` adds to the request parameters follows the request-origin rules like any other parameter. A static parameter meant for the action is therefore set once, by `StaticParametersInterceptor`, and its merged copy is not bound. Report mode would list such a copy unless the builder marks it.
 
 **Read side under `model` and `modelOnly`**
 
@@ -190,7 +197,7 @@ Grammar of a parameter name:
 - `CompoundRootAccessor` unwraps an entry to find out whether it has a property, and applies the kind itself. See section 7 for why.
 - Inside an expression, `top` and indexed stack access return entries. The value stack unwraps a result before returning it to Java code or to a template.
 - Identity of an entry is the identity of the wrapped object, for `contains`, `remove` and the lookups in section 5.1. **(proposal)**
-- All framework writes through the stack use a built path on a writable entry.
+- Every framework write that goes through the stack uses a built path on a writable entry. Static parameters and the scope interceptor do not go through the stack; they set the property on the action object they already hold (section 5.2).
 
 ### 6.2 WW-5977: the default
 
@@ -200,9 +207,9 @@ Grammar of a parameter name:
 
 ### 6.3 The rule that carries the design
 
-**Writes only ever start at a writable entry, on a built path.**
+**A write made through the stack only ever starts at a writable entry, on a built path.**
 
-A check inside the entry's accessor is not enough on its own. For `address.street`, the first step is a read of `address`, which a viewable entry allows, and the write then lands on the object below. So a viewable entry that is offered as the root of a write is written through. The design avoids that case by construction: a viewable entry is never the root of a write. The accessor's own refusal of a direct write stays as a second check.
+In the proposed wrapper, a check inside the entry's accessor is not enough on its own. For `address.street`, the first step is a read of `address`, which a viewable entry allows, and the write then lands on the object below. So a viewable entry that is offered as the root of a write is written through. The design avoids that case by construction: a viewable entry is never the root of a write. The accessor's own refusal of a direct write stays as a second check.
 
 [#782](https://github.com/orphan-oss/ognl/issues/782) would let an accessor recognise that case itself. It is optional and undecided.
 

@@ -33,32 +33,18 @@ Apache Struts has a history of security vulnerabilities (OGNL injection, temp fi
 
 ## Security Reports & Scans
 
-For any security-related activity — vulnerability scans, security analysis, drafting security reports — **[`SECURITY.md`](SECURITY.md) is the source of truth**.
-Read it first and follow its pre-reporting checks, assessment checklist, and reporting requirements. Reports must be sent privately to
-`security@struts.apache.org`; do not open a public GitHub issue, Jira issue, pull request, or mailing list thread for a suspected vulnerability before private
-triage. [`AGENTS.md`](AGENTS.md) is a shorter LLM-facing wrapper around the same process, and holds the tool-neutral pre-PR security workflow.
-[`THREAT_MODEL.md`](THREAT_MODEL.md) is where the scope lives — trust boundaries, the security properties the framework does and does not provide, the
-recurring non-findings (§11a), and the triage dispositions (§13). [`SECURITY.md` § Threat Model › When to read it](SECURITY.md#when-to-read-it) says when it is needed and
-which section answers which question; read those sections before judging whether a finding is real: on Struts most candidate findings are closed as
-application responsibility or non-default configuration rather than as framework bugs.
+For any security-related activity, **[`SECURITY.md`](SECURITY.md) is the source of truth** — read it first. Reports go privately to
+`security@struts.apache.org`; never open a public GitHub issue, Jira issue, pull request, or mailing list thread for a suspected vulnerability
+before private triage. [`AGENTS.md`](AGENTS.md) holds the pre-PR security workflow. Before judging whether a finding is real, read the
+[`THREAT_MODEL.md`](THREAT_MODEL.md) sections that [`SECURITY.md` › When to read it](SECURITY.md#when-to-read-it) names: most candidate
+findings close as application responsibility or non-default configuration, not framework bugs.
 
 ## Testing
 
-**Tests are JUnit 4 — there is no JUnit 5 anywhere in this repo.** `parent/pom.xml` declares
-`junit:junit:4.13.2`; there are zero `org.junit.jupiter` imports. Two styles coexist:
-
-- **JUnit 3 style** — classes extending `XWorkTestCase` (which extends `junit.framework.TestCase`).
-  Methods must be named `testXxx()`. A Jupiter `@Test` annotation added to one of these **silently
-  never runs** — it does not fail, it is simply not collected.
-- **JUnit 4 style** — classes using `import org.junit.Test`.
-
-Both styles are widespread. New test classes are JUnit 4; JUnit 3 classes move to JUnit 4 through
-follow-up tickets, never as a side effect of an unrelated change. `grep -rl` for either marker gives
-the current split.
-
-Before adding a test, open the target file and match the style already there. AssertJ assertions and
-Mockito mocks are both available and widely used. Introducing Jupiter is a build-infrastructure change
-that needs its own `WW-` ticket, never a side effect of a feature.
+**Tests are JUnit 3 or 4, never JUnit 5.** Classes extending `XWorkTestCase` are JUnit 3: only `testXxx()`
+methods run, and a Jupiter `@Test` there **silently never runs**. New test classes are JUnit 4; a test added to
+an existing class matches its style. JUnit 3 → 4 migration and introducing Jupiter each need their own `WW-`
+ticket. Details: [`GOOD_PRACTICES.md` › Match the test class's style](GOOD_PRACTICES.md#match-the-test-classs-style-new-test-classes-are-junit-4).
 
 ## Code Quality
 

@@ -22,6 +22,7 @@ import org.apache.struts2.util.ValueStack;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.components.escape.EscapeConfig;
+import org.apache.struts2.components.escape.EscapeMode;
 import org.apache.struts2.components.escape.EscapeTarget;
 import org.apache.struts2.components.escape.TagEscaper;
 import org.apache.struts2.components.escape.TagOrigin;
@@ -75,8 +76,9 @@ import java.util.List;
  *      <li>escapeJavaScript (Boolean) - Escape for a JavaScript string literal, applied after HTML escaping and before XML escaping when those are set (escapeXml replaces HTML escaping). Escapes / as \/, so &lt;/b&gt; becomes &lt;\/b&gt;. Defaults to false</li>
  *      <li>escapeXml (Boolean) - Escape XML, replacing HTML escaping. Defaults to false</li>
  *      <li>escapeCsv (Boolean) - Escape CSV. Defaults to false</li>
+ *      <li>escapeMode (String) - Ordered, comma-separated chain of escapers to apply from left to right: html, js, xml, csv. Replaces the other escape attributes of the value. For a value inside JavaScript in a double-quoted HTML attribute use js,html. A chain without html or xml emits HTML markup unescaped, an XSS risk outside a script. The value is not evaluated as an expression</li>
  *      <li>escapeHtmlParams (Boolean) - HTML-escape the values of nested param tags before they are formatted into
- *      the message (numbers and dates are left for the message format); the message itself is not escaped. Skipped when escapeHtml or escapeXml is set. Defaults to the
+ *      the message (numbers and dates are left for the message format); the message itself is not escaped. Skipped when the message is HTML- or XML-escaped. Defaults to the
  *      struts.ui.escapeHtmlParams setting (false)</li>
  * </ul>
  *
@@ -142,6 +144,7 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
     private boolean escapeJavaScript = false;
     private boolean escapeXml = false;
     private boolean escapeCsv = false;
+    private String escapeMode;
     private boolean escapeHtmlParams = false;
 
     private TagEscaper tagEscaper;
@@ -178,7 +181,15 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
     /**
      * @since 7.6.0
      */
-    @StrutsTagAttribute(description="Whether to HTML-escape the values of nested param tags before they are formatted into the message; the message itself is not escaped. Skipped when escapeHtml or escapeXml is set. Defaults to the struts.ui.escapeHtmlParams setting", type="Boolean", defaultValue="false")
+    @StrutsTagAttribute(description="Ordered, comma-separated chain of escapers to apply from left to right: html, js, xml, csv. Replaces the other escape attributes of the value. For a value inside JavaScript in a double-quoted HTML attribute use js,html. A chain without html or xml emits HTML markup unescaped, an XSS risk outside a script. The value is not evaluated as an expression")
+    public void setEscapeMode(String escapeMode) {
+        this.escapeMode = escapeMode;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    @StrutsTagAttribute(description="Whether to HTML-escape the values of nested param tags before they are formatted into the message; the message itself is not escaped. Skipped when the message is HTML- or XML-escaped. Defaults to the struts.ui.escapeHtmlParams setting", type="Boolean", defaultValue="false")
     public void setEscapeHtmlParams(boolean escapeHtmlParams) {
         this.escapeHtmlParams = escapeHtmlParams;
     }
@@ -258,7 +269,11 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
     }
 
     private List<Object> prepareParams() {
-        if (!escapeHtmlParams || escapeHtml || escapeXml || values.isEmpty()) {
+        if (!escapeHtmlParams || values.isEmpty()) {
+            return values;
+        }
+        EscapeConfig messageConfig = messageConfig();
+        if (messageConfig.html() || messageConfig.xml()) {
             return values;
         }
         EscapeConfig config = EscapeConfig.builder(TagOrigin.TEXT)
@@ -277,12 +292,19 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
     }
 
     private String prepare(String value) {
-        EscapeConfig config = EscapeConfig.builder(TagOrigin.TEXT)
+        if (devMode && StringUtils.isNotBlank(escapeMode) && (escapeHtml || escapeJavaScript || escapeXml || escapeCsv)) {
+            LOG.warn("The text tag has escapeMode [{}], its other escape attributes are ignored", escapeMode);
+        }
+        return tagEscaper.escape(messageConfig(), value);
+    }
+
+    private EscapeConfig messageConfig() {
+        return EscapeConfig.builder(TagOrigin.TEXT)
                 .html(escapeHtml)
                 .javaScript(escapeJavaScript)
                 .xml(escapeXml)
                 .csv(escapeCsv)
+                .modes(EscapeMode.parseChain(escapeMode))
                 .build();
-        return tagEscaper.escape(config, value);
     }
 }

@@ -426,7 +426,8 @@ Struts' security work.)*
    the context it lands in, under every bundled theme and rendering engine: HTML-escaped
    in markup, and escaped as a string literal where the tag places it in a script it
    generates, unless the tag's own documented attribute turns escaping off (`escape`,
-   `escapeHtml`). A tag body is the application's own markup and is written as is, unless
+   `escapeHtml`, or an `escapeMode` chain without `html` or `xml`). A tag body is the
+   application's own markup and is written as is, unless
    the application turns body escaping on with `escapeHtmlBody` or
    `struts.ui.escapeHtmlBody`. So is a message the text tag reads from the application's
    resource bundle; the values of param tags nested in the text tag are HTML-escaped only
@@ -551,7 +552,7 @@ authoritative list; §14 Q12.)*
 - **"Raw `${}` EL / forced OGNL eval on my request parameter is exploitable."** The
   application fed untrusted input to expression evaluation — documented anti-pattern,
   not a framework flaw.
-- **"A tag with `escape="false"` / `escapeHtml="false"` writes my HTML unescaped."**
+- **"A tag with `escape="false"` / `escapeHtml="false"` / `escapeMode="js"` writes my HTML unescaped."**
   That is the documented opt-out of §8.8, chosen in the application's own template —
   `BY-DESIGN`. In-model only when a tag writes a value unescaped with escaping left on.
 - **"A tag writes its body as markup."** The body is the application's own template
@@ -733,7 +734,7 @@ sections:
 | HTTP method annotations / `http-method` attribute / `httpMethod` interceptor | §8.9 |
 | Action mapping and `struts.action.excludePattern` use the container's servlet path | §8.10 |
 | Token / Token Session Interceptor (transaction tokens) | §8.11, §9 |
-| Tags escape what they render (`escape` / `escapeHtml` opt out); tag bodies are escaped only on opt-in (`escapeHtmlBody`, `struts.ui.escapeHtmlBody`); text tag messages are application markup and text tag params are escaped only on opt-in (`escapeHtmlParams`, `struts.ui.escapeHtmlParams`) | §8.8, §9, §11a |
+| Tags escape what they render (`escape` / `escapeHtml` / `escapeMode` opt out); tag bodies are escaped only on opt-in (`escapeHtmlBody`, `struts.ui.escapeHtmlBody`); text tag messages are application markup and text tag params are escaped only on opt-in (`escapeHtmlParams`, `struts.ui.escapeHtmlParams`) | §8.8, §9, §11a |
 | OGNL JSM sandbox (modern-JDK limitation) | §5a, §9 |
 | Generic DoS not accepted; non-linear-in-input philosophy | §3, §9 |
 | Unbounded reads/state are in scope even when linear | §3, §8.7, §11a |

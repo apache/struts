@@ -895,4 +895,22 @@ public class TextTagTest extends AbstractTagTest {
     protected void tearDown() throws Exception {
         super.tearDown();
     }
+
+    public void testEscapeMode_clearTagStateSet() throws Exception {
+        tag.setPerformClearTagStateForTagPoolingServers(true);  // Explicitly request tag state clearing.
+        tag.setName("foo.escape.params");
+        tag.setEscapeMode("js,html");
+        tag.doStartTag();
+        setComponentTagClearTagState(tag, true);  // Ensure component tag state clearing is set true (to match tag).
+        ((Text) tag.component).addParameter("\"");
+        ((Text) tag.component).addParameter(5);
+        tag.doEndTag();
+
+        assertEquals("&lt;b&gt;\\&quot;&lt;\\/b&gt; 5", writer.toString());
+
+        TextTag freshTag = new TextTag();
+        freshTag.setPerformClearTagStateForTagPoolingServers(true);
+        freshTag.setPageContext(pageContext);
+        assertTrue(objectsAreReflectionEqual(tag, freshTag));
+    }
 }

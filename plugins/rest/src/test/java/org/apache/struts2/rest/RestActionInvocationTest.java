@@ -49,6 +49,7 @@ import static jakarta.servlet.http.HttpServletResponse.SC_NOT_MODIFIED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class RestActionInvocationTest {
 
@@ -110,6 +111,14 @@ public class RestActionInvocationTest {
 
         // Exception
         Exception e = new Exception();
+        restActionInvocation.getStack().set("exception", e);
+        restActionInvocation.selectTarget();
+        assertEquals(null, restActionInvocation.target);
+        assertTrue(restActionInvocation.hasErrors);
+
+        // Exception in devMode
+        setUp();
+        restActionInvocation.setDevMode("true");
         restActionInvocation.getStack().set("exception", e);
         restActionInvocation.selectTarget();
         assertEquals(e, restActionInvocation.target);
@@ -251,6 +260,39 @@ public class RestActionInvocationTest {
         restActionInvocation.processResult();
         assertEquals(123, response.getStatus());
 
+    }
+
+    @Test
+    public void testExceptionIsNotSerializedIntoTheResponse() throws Exception {
+        String body = renderException();
+
+        assertThat(body).doesNotContain("db.internal");
+        assertThat(body).doesNotContain("stackTrace");
+        assertThat(body).doesNotContain("java.sql.SQLException");
+        assertThat(body).doesNotContain(RestActionInvocationTest.class.getName());
+    }
+
+    @Test
+    public void testExceptionIsSerializedIntoTheResponseInDevMode() throws Exception {
+        restActionInvocation.setDevMode("true");
+
+        String body = renderException();
+
+        assertThat(body).contains("db.internal");
+    }
+
+    private String renderException() throws Exception {
+        DefaultContentTypeHandlerManager handlerManager = new DefaultContentTypeHandlerManager();
+        handlerManager.handlersByExtension.put("json", new JacksonJsonHandler());
+        restActionInvocation.setMimeTypeHandlerSelector(handlerManager);
+        request.setMethod("GET");
+        request.setRequestURI("/dogs.json");
+        Exception e = new IllegalStateException("Could not load dog",
+                new java.sql.SQLException("Connection refused: db.internal:5432 user app_rw"));
+        restActionInvocation.getStack().set("exception", e);
+
+        restActionInvocation.processResult();
+        return response.getContentAsString();
     }
 
     /**

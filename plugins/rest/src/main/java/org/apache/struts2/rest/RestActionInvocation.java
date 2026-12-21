@@ -28,6 +28,7 @@ import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.DefaultActionInvocation;
 import org.apache.struts2.ModelDriven;
 import org.apache.struts2.ServletActionContext;
+import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.entities.ResultConfig;
@@ -55,6 +56,7 @@ public class RestActionInvocation extends DefaultActionInvocation {
     private boolean logger;
     private String defaultErrorResultName;
     private boolean restrictToGet = true;
+    private boolean devMode;
 
     protected HttpHeaders httpHeaders;
     protected Object target;
@@ -68,6 +70,18 @@ public class RestActionInvocation extends DefaultActionInvocation {
     @Inject(RestConstants.REST_LOGGER)
     public void setLogger(String logger) {
         this.logger = BooleanUtils.toBoolean(logger);
+    }
+
+    /**
+     * In devMode an exception thrown while processing the result is serialized into the response, otherwise only the
+     * error status is sent.
+     *
+     * @param devMode the value of {@link StrutsConstants#STRUTS_DEVMODE}
+     * @since 7.6.0
+     */
+    @Inject(value = StrutsConstants.STRUTS_DEVMODE, required = false)
+    public void setDevMode(String devMode) {
+        this.devMode = BooleanUtils.toBoolean(devMode);
     }
 
     @Inject(RestConstants.REST_DEFAULT_ERROR_RESULT_NAME)
@@ -297,8 +311,8 @@ public class RestActionInvocation extends DefaultActionInvocation {
         Throwable e = (Throwable)stack.findValue("exception");
         if (e != null) {
 
-            // Exception
-            target = e;
+            // Exception: its message, cause and stack trace are internal details, so only send them in devMode
+            target = devMode ? e : null;
             hasErrors = true;
 
         } else if (action instanceof ValidationAware && ((ValidationAware)action).hasErrors()) {

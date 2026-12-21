@@ -251,9 +251,6 @@
             <!-- Sample execute and wait stack.
                  Note: execAndWait should always be the *last* interceptor. -->
             <interceptor-stack name="executeAndWaitStack">
-                <interceptor-ref name="execAndWait">
-                    <param name="excludeMethods">input,back,cancel</param>
-                </interceptor-ref>
                 <interceptor-ref name="defaultStack"/>
                 <interceptor-ref name="execAndWait">
                     <param name="excludeMethods">input,back,cancel</param>

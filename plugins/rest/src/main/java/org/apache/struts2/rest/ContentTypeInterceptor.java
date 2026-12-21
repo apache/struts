@@ -120,7 +120,7 @@ public class ContentTypeInterceptor extends AbstractInterceptor {
             target = ((ModelDriven<?>) target).getModel();
         }
 
-        if (request.getContentLength() > 0) {
+        if (hasRequestBody(request)) {
             BoundedReader reader = new BoundedReader(openBodyReader(request), maxLength);
             try {
                 applyRequestBody(invocation, handler, target, reader);
@@ -135,6 +135,19 @@ public class ContentTypeInterceptor extends AbstractInterceptor {
             }
         }
         return invocation.invoke();
+    }
+
+    /**
+     * A request carries a body when it declares a positive {@code Content-Length} or, without one, a
+     * {@code Transfer-Encoding} such as {@code chunked} (RFC 9112, section 6.3). A chunked body has no declared
+     * length, so it is bounded only by {@link #maxLength} through the {@link BoundedReader}.
+     */
+    private static boolean hasRequestBody(HttpServletRequest request) {
+        long contentLength = request.getContentLengthLong();
+        if (contentLength > 0) {
+            return true;
+        }
+        return contentLength == -1 && StringUtils.isNotBlank(request.getHeader("Transfer-Encoding"));
     }
 
     private RequestBodyTooLargeException requestBodyTooLarge() {

@@ -21,10 +21,17 @@ package org.apache.struts2.util;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
+import java.io.StringWriter;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 
 import junit.framework.TestCase;
+import jakarta.servlet.jsp.JspWriter;
+import org.springframework.mock.web.MockJspWriter;
 
 
 /**
@@ -235,4 +242,83 @@ public class FastByteArrayOutputStreamTest extends TestCase {
         }
     }
 
+
+    public void testWriteToJspWriterPassesTheFailureOnWithoutWritingATempFile() throws Exception {
+        FastByteArrayOutputStream fbaos = new FastByteArrayOutputStream();
+        fbaos.write("rendered page with private data".getBytes(StandardCharsets.UTF_8));
+        Path tempDir = Paths.get(System.getProperty("java.io.tmpdir"));
+        int dumpsBefore = countBufferDumps(tempDir);
+
+        try {
+            fbaos.writeTo(new FailingJspWriter(), "UTF-8");
+            fail("Expected the IOException of the JSP writer");
+        } catch (IOException e) {
+            assertEquals("client went away", e.getMessage());
+        }
+
+        assertEquals(dumpsBefore, countBufferDumps(tempDir));
+    }
+
+    public void testWriteToJspWriterWritesTheBuffer() throws Exception {
+        FastByteArrayOutputStream fbaos = new FastByteArrayOutputStream();
+        fbaos.write(utf8_String.getBytes(StandardCharsets.UTF_8));
+        StringWriter target = new StringWriter();
+        MockJspWriter jspWriter = new MockJspWriter(target);
+
+        fbaos.writeTo(jspWriter, "UTF-8");
+        jspWriter.flush();
+
+        assertEquals(utf8_String, target.toString());
+    }
+
+    /**
+     * A JSP writer whose client has gone away: every write fails.
+     */
+    private static final class FailingJspWriter extends JspWriter {
+
+        FailingJspWriter() {
+            super(0, false);
+        }
+
+        private static IOException clientGone() {
+            return new IOException("client went away");
+        }
+
+        @Override public void newLine() throws IOException { throw clientGone(); }
+        @Override public void print(boolean b) throws IOException { throw clientGone(); }
+        @Override public void print(char c) throws IOException { throw clientGone(); }
+        @Override public void print(int i) throws IOException { throw clientGone(); }
+        @Override public void print(long l) throws IOException { throw clientGone(); }
+        @Override public void print(float f) throws IOException { throw clientGone(); }
+        @Override public void print(double d) throws IOException { throw clientGone(); }
+        @Override public void print(char[] s) throws IOException { throw clientGone(); }
+        @Override public void print(String s) throws IOException { throw clientGone(); }
+        @Override public void print(Object obj) throws IOException { throw clientGone(); }
+        @Override public void println() throws IOException { throw clientGone(); }
+        @Override public void println(boolean x) throws IOException { throw clientGone(); }
+        @Override public void println(char x) throws IOException { throw clientGone(); }
+        @Override public void println(int x) throws IOException { throw clientGone(); }
+        @Override public void println(long x) throws IOException { throw clientGone(); }
+        @Override public void println(float x) throws IOException { throw clientGone(); }
+        @Override public void println(double x) throws IOException { throw clientGone(); }
+        @Override public void println(char[] x) throws IOException { throw clientGone(); }
+        @Override public void println(String x) throws IOException { throw clientGone(); }
+        @Override public void println(Object x) throws IOException { throw clientGone(); }
+        @Override public void clear() throws IOException { throw clientGone(); }
+        @Override public void clearBuffer() throws IOException { throw clientGone(); }
+        @Override public void write(char[] cbuf, int off, int len) throws IOException { throw clientGone(); }
+        @Override public void flush() throws IOException { throw clientGone(); }
+        @Override public void close() { }
+        @Override public int getRemaining() { return 0; }
+    }
+
+    private static int countBufferDumps(Path dir) throws IOException {
+        int count = 0;
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(dir, FastByteArrayOutputStream.class.getName() + "*.log")) {
+            for (Path ignored : files) {
+                count++;
+            }
+        }
+        return count;
+    }
 }

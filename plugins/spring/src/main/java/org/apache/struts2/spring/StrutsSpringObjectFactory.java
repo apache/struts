@@ -104,17 +104,18 @@ public class StrutsSpringObjectFactory extends SpringObjectFactory {
             //prevent class caching
             useClassCache = false;
 
-            try (ClassReloadingXMLWebApplicationContext reloadingContext = (ClassReloadingXMLWebApplicationContext) appContext) {
-                reloadingContext.setupReloading(watchList.split(","), acceptClasses, servletContext,
-                        "true".equals(reloadConfig));
-                LOG.info("Class reloading is enabled. Make sure this is not used on a production environment!\n{}",
-                        watchList);
+            // the context is owned by Spring's ContextLoaderListener, which closes it when the
+            // servlet context is destroyed; closing it here would also stop the reloading monitor
+            ClassReloadingXMLWebApplicationContext reloadingContext = (ClassReloadingXMLWebApplicationContext) appContext;
+            reloadingContext.setupReloading(watchList.split(","), acceptClasses, servletContext,
+                    "true".equals(reloadConfig));
+            LOG.info("Class reloading is enabled. Make sure this is not used on a production environment!\n{}",
+                    watchList);
 
-                setClassLoader(reloadingContext.getReloadingClassLoader());
+            setClassLoader(reloadingContext.getReloadingClassLoader());
 
-                // we need to reload the context, so our isntance of the factory is picked up
-                reloadingContext.refresh();
-            }
+            // we need to reload the context, so our isntance of the factory is picked up
+            reloadingContext.refresh();
         }
 
         this.setApplicationContext(appContext);

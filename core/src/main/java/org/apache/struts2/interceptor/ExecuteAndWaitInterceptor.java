@@ -97,6 +97,7 @@ import java.util.Map;
  * <li>threadPriority (optional) - the priority to assign the thread. Default is <code>Thread.NORM_PRIORITY</code>.</li>
  * <li>delay (optional) - an initial delay in millis to wait before the wait page is shown (returning <code>wait</code> as result code). Default is no initial delay.</li>
  * <li>delaySleepInterval (optional) - only used with delay. Used for waking up at certain intervals to check if the background process is already done. Default is 100 millis.</li>
+ * <li>executeAfterValidationPass (optional) - set to <code>true</code> only in a stack that references this interceptor twice: the first reference passes the request through and the second starts the background process. Set to <code>true</code> with a single reference, the action runs on the request thread instead. Default is <code>false</code>.</li>
  *
  * </ul>
  * <p>

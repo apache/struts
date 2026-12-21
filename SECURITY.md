@@ -108,6 +108,10 @@ setting, a limit, a filter, or one of the security properties in [`THREAT_MODEL.
   responsibility.
   A control that does not hold is a vulnerability however specific the application has to be.
 
+As an exception, the embedded-container defaults of the experimental Struts Boot starter
+([`THREAT_MODEL.md`](THREAT_MODEL.md) §5) are not claimed controls: the starter is not meant for production
+use, and any of its defaults that does not hold is handled as public hardening.
+
 A consequence worth stating: **adding a control moves the line.** The same request that was a hardening
 report before a limit existed becomes a vulnerability report if the limit, once added, can be bypassed.
 The JSON plugin's input limits were added as hardening in

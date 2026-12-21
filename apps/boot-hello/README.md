@@ -2,7 +2,8 @@
 
 The smallest Struts Boot application: one action, one FreeMarker template, no `web.xml`, no `struts.xml`.
 
-Struts Boot is experimental: its API and defaults may change between minor releases.
+Struts Boot is experimental: it is not meant for production use, and its API and defaults may change between minor
+releases.
 
 ## Three steps
 
@@ -52,7 +53,7 @@ Settings are read from `struts.properties` on the classpath. A `--key=value` arg
 ## Defaults worth knowing
 
 - Tomcat listens on all interfaces, not only on localhost; set `struts.boot.address` to restrict it.
-- Error pages show the status only, without stack traces or the Tomcat version.
+- Tomcat's error pages show the status only, without stack traces or the Tomcat version.
 - `struts.devMode` stays off.
 - Each start uses a fresh temporary base directory (`struts-boot-<uuid>`) that is deleted on shutdown.
 - Views are FreeMarker only; a result path such as `hello.ftl` resolves to `/templates/hello.ftl` on the classpath.

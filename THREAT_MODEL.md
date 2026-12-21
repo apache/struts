@@ -111,6 +111,9 @@ Actions come from a Java `ActionRegistry` instead of (or alongside) `struts.xml`
 request pipeline behind the filter is unchanged, so everything in §4–§9 applies as-is.
 What moves is the **container's defaults** (§5, §5a): with Boot they are chosen by the
 framework, not by the operator. *(documented — `boot/`, `apps/boot-hello/README.md`.)*
+The starter is **experimental**: its module is named `Struts 2 Boot Starter
+[EXPERIMENTAL]`, it is not meant for production use, and its API and defaults may change
+between minor releases. *(documented — `boot/pom.xml`, `apps/boot-hello/README.md`.)*
 
 **Caller roles.**
 
@@ -189,9 +192,9 @@ links to them and assigns each a triage disposition (§13):
   (`devMode=true`, Config Browser Plugin exposed in production, DMI enabled, or a
   §5a hardening knob turned off) → `OUT-OF-MODEL: non-default-config`. *(documented.)*
 - **The servlet container, JVM, JDK, and OS** — except the embedded-container defaults
-  the Boot starter itself applies (§5), which are in model — and the application's own
-  authentication, authorization, session management, CSRF token storage, and
-  transport (TLS). Struts is "a pure web framework," not a security framework.
+  the Boot starter itself applies (§5), which are Struts' (hardening only) — and the
+  application's own authentication, authorization, session management, CSRF token
+  storage, and transport (TLS). Struts is "a pure web framework," not a security framework.
   *(documented / inferred — §14 Q-env.)*
 - **Generic denial of service** — flooding, bandwidth exhaustion, or repeating a URL:
   cases where the cost to the server stays proportionate and no framework limit is
@@ -254,8 +257,8 @@ documented anti-pattern is `OUT-OF-MODEL`. *(documented/inferred — §14 Q-defa
   application's. In the WAR shape it opens no sockets. The Boot starter opens exactly
   one inbound HTTP listener (§2); it makes no outbound connections either.
   *(inferred — §14 Q-egress, Q-boot.)*
-- **Boot container defaults are in model.** When `struts2-boot-starter` starts Tomcat,
-  the framework owns these defaults:
+- **Boot container defaults are Struts' (hardening only).** When `struts2-boot-starter`
+  starts Tomcat, the framework owns these defaults:
   - listens on all interfaces, port 8080 (override `struts.boot.address` /
     `struts.boot.port`)
   - error responses render without exception report or server version
@@ -265,8 +268,13 @@ documented anti-pattern is `OUT-OF-MODEL`. *(documented/inferred — §14 Q-defa
   - the session cookie carries `SameSite=Lax`
   - `devMode` is never switched on
 
-  A deviation from these defaults is a Struts finding. Anything the developer adds on
-  top (TLS, proxies, a different container) is theirs. *(documented — §14 Q-boot.)*
+  The starter is experimental and not meant for production use (§2), so these defaults
+  are not claimed controls in the sense of [`SECURITY.md`](SECURITY.md)'s control test. A
+  default that does not hold, or that leaks or exposes more than listed here, is a Struts
+  finding handled as public hardening (`VALID-HARDENING`), not as a vulnerability. The
+  request pipeline behind the filter is the same code as in a WAR, and §4–§9 apply to it
+  unchanged (§2). Anything the developer adds on top (TLS, proxies, a different
+  container) is theirs. *(documented — §14 Q-boot.)*
 
 ## §5a Build-time and configuration variants — **the central knob set**
 
@@ -599,6 +607,8 @@ authoritative list; §14 Q12.)*
   integration with its own trust surface.
 - A change to how OGNL evaluation, the allowlist, or parameter binding works.
 - A report that cannot be routed to a §13 disposition → revise §8/§9.
+- The Boot starter leaves experimental status — re-baseline the Boot defaults in §5 and
+  their §13 disposition.
 - **A published bulletin whose vulnerability class is not already a §8 property** — the
   clearest signal that the model under-describes what the framework actually guarantees,
   and the strongest one, because the PMC has already decided the question by issuing the
@@ -611,7 +621,7 @@ authoritative list; §14 Q12.)*
 | --- | --- | --- |
 | `VALID` | A §8 property breaks via an untrusted HTTP client on a current-version, default-hardened app. How specific the application must be affects the rating, not the disposition (§2). | §8, §6, §7 |
 | `VALID: control-not-enforced` | A documented framework limit, filter, or policy does not hold for the inputs it targets. Independent of default-config arguments — the control's own documentation is the claim being broken. | §8 (esp. §8.4, §8.5, §8.7, §8.9, §8.11) |
-| `VALID-HARDENING` | A §11 misuse is too easy, a default could be tightened, or no §8 property or documented control breaks, every framework step works as designed, and a framework mechanism carries a value a request can influence further than the application wrote (§2). | §11/§5a/§2 |
+| `VALID-HARDENING` | A §11 misuse is too easy; a default could be tightened; a container default of the experimental Boot starter does not hold (§5); or no §8 property or documented control breaks, every framework step works as designed, and a framework mechanism carries a value a request can influence further than the application wrote (§2). | §11/§5/§5a/§2 |
 | `OUT-OF-MODEL: application-responsibility` | Requires a developer anti-pattern (unsafe setter, raw EL, forced eval, direct JSP) or the app's own authn/authz, or the application itself hands a value a request can influence over and nothing in the framework changes it (§2). | §3/§10/§2 |
 | `OUT-OF-MODEL: non-default-config` | Only manifests with `devMode`, a dev-only plugin, DMI, or a disabled default protection — i.e. a setting the project documents as *unsafe*. **Not** a feature the project documents as optional and an application has enabled (§2). | §5a, §2 |
 | `OUT-OF-MODEL: adversary-not-in-scope` | Requires container/host/JVM/developer control. | §7 |
@@ -659,10 +669,11 @@ so what remains is ratifying the *wording*, not the substance.
 - **Q-egress.** Confirm Struts opens no sockets and makes no outbound connections of
   its own, so any network egress (and the SSRF surface it implies) is the
   application's. (§5/§7.)
-- **Q-boot.** Confirm the Boot starter's embedded-container defaults (§5) are in model
+- **Q-boot.** Confirm the Boot starter's embedded-container defaults (§5) are Struts'
   — a framework-shipped container default that leaks or exposes is a Struts finding,
-  not `OUT-OF-MODEL: environment` — and that the example app `apps/boot-hello` stays
-  out of scope like the other showcase apps. (§2/§3/§5.)
+  not `OUT-OF-MODEL: environment`, handled as hardening while the starter is
+  experimental — and that the example app `apps/boot-hello` stays out of scope like the
+  other showcase apps. (§2/§3/§5.)
 
 **Wave 2 — mechanism confirmations**
 

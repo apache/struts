@@ -155,33 +155,47 @@ public class CachingLocaleUrlDefinitionDAO extends BaseLocaleUrlDefinitionDAO im
      */
     public Definition getDefinition(String name, Locale customizationKey) {
         Locale locale = customizationKey == null ? Locale.ROOT : customizationKey;
-        for (;;) {
-            Map<String, Definition> definitions = getDefinitions(locale);
-            if (definitions == null) {
-                return null;
-            }
-            Definition cached = definitions.get(name);
-            if (cached != null) {
-                return cached;
-            }
-            LocaleCache cache = localeCaches.get(locale);
-            if (cache == null || cache.definitions != definitions) {
-                continue;
-            }
+        Map<String, Definition> definitions = getDefinitions(locale);
+        if (definitions == null) {
+            return null;
+        }
+        Definition cached = definitions.get(name);
+        if (cached != null) {
+            return cached;
+        }
+        LocaleCache cache = localeCaches.get(locale);
+        if (cache != null && cache.definitions == definitions) {
             Definition resolved = getDefinitionFromResolver(name, locale);
             synchronized (cache) {
-                if (localeCaches.get(locale) != cache || locale2definitionMap.get(locale) != definitions) {
-                    continue;
+                if (localeCaches.get(locale) == cache && locale2definitionMap.get(locale) == definitions) {
+                    return cache.cacheResolved(name, resolved, maxCachedDefinitionsPerLocale);
                 }
-                cached = definitions.get(name);
-                if (cached != null) {
-                    return cached;
-                }
-                if (resolved != null) {
-                    cache.putDynamic(name, resolved, maxCachedDefinitionsPerLocale);
-                }
-                return resolved;
             }
+        }
+        return getDefinitionUnderLock(name, locale);
+    }
+
+    /**
+     * Looks up a definition while no other thread can load, refresh or evict. If there is still no matching
+     * {@link LocaleCache}, the cause is not a race: a subclass published the definitions itself. The resolved
+     * definition is then returned without caching it.
+     */
+    private synchronized Definition getDefinitionUnderLock(String name, Locale locale) {
+        Map<String, Definition> definitions = getDefinitions(locale);
+        if (definitions == null) {
+            return null;
+        }
+        Definition cached = definitions.get(name);
+        if (cached != null) {
+            return cached;
+        }
+        Definition resolved = getDefinitionFromResolver(name, locale);
+        LocaleCache cache = localeCaches.get(locale);
+        if (cache == null || cache.definitions != definitions) {
+            return resolved;
+        }
+        synchronized (cache) {
+            return cache.cacheResolved(name, resolved, maxCachedDefinitionsPerLocale);
         }
     }
 
@@ -342,14 +356,14 @@ public class CachingLocaleUrlDefinitionDAO extends BaseLocaleUrlDefinitionDAO im
 
     /**
      * Publishes a loaded locale and evicts the oldest locale when the cache is full.
-     * Called while loading under the DAO lock.
      *
      * @param locale the loaded locale
      * @param definitions its static definitions
      * @return the concurrent definitions map
      * @since 7.6.0
      */
-    protected Map<String, Definition> cacheDefinitions(Locale locale, Map<String, Definition> definitions) {
+    protected synchronized Map<String, Definition> cacheDefinitions(Locale locale,
+                                                                    Map<String, Definition> definitions) {
         LocaleCache cache = new LocaleCache(definitions);
         localeCaches.put(locale, cache);
         locale2definitionMap.put(locale, cache.definitions);
@@ -379,12 +393,17 @@ public class CachingLocaleUrlDefinitionDAO extends BaseLocaleUrlDefinitionDAO im
             definitions = new ConcurrentHashMap<>(staticDefinitions);
         }
 
-        void putDynamic(String name, Definition definition, int maxDynamicEntries) {
+        Definition cacheResolved(String name, Definition resolved, int maxDynamicEntries) {
+            Definition cached = definitions.get(name);
+            if (cached != null || resolved == null) {
+                return cached;
+            }
             while (dynamicKeyOrder.size() >= maxDynamicEntries) {
                 definitions.remove(dynamicKeyOrder.removeFirst());
             }
             dynamicKeyOrder.addLast(name);
-            definitions.put(name, definition);
+            definitions.put(name, resolved);
+            return resolved;
         }
     }
 }

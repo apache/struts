@@ -20,9 +20,11 @@ package org.apache.struts2.interceptor.annotations;
 
 import org.apache.commons.lang3.reflect.MethodUtils;
 import org.apache.struts2.ActionInvocation;
+import org.apache.struts2.inject.Inject;
 import org.apache.struts2.StrutsException;
 import org.apache.struts2.interceptor.AbstractInterceptor;
 import org.apache.struts2.interceptor.PreResultListener;
+import org.apache.struts2.util.ProxyService;
 
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -105,6 +107,16 @@ import java.util.List;
  */
 public class AnnotationWorkflowInterceptor extends AbstractInterceptor implements PreResultListener {
 
+    private ProxyService proxyService;
+
+    /**
+     * @since 7.6.0
+     */
+    @Inject
+    public void setProxyService(ProxyService proxyService) {
+        this.proxyService = proxyService;
+    }
+
     /**
      * Discovers annotated methods on the action and calls them according to the workflow
      *
@@ -112,8 +124,9 @@ public class AnnotationWorkflowInterceptor extends AbstractInterceptor implement
      */
     public String intercept(ActionInvocation invocation) throws Exception {
         final Object action = invocation.getAction();
+        final Class<?> actionClass = proxyService.ultimateTargetClass(action);
         invocation.addPreResultListener(this);
-        List<Method> methods = new ArrayList<>(MethodUtils.getMethodsListWithAnnotation(action.getClass(), Before.class,
+        List<Method> methods = new ArrayList<>(MethodUtils.getMethodsListWithAnnotation(actionClass, Before.class,
                 true, true));
         if (!methods.isEmpty()) {
             // methods are only sorted by priority
@@ -132,7 +145,7 @@ public class AnnotationWorkflowInterceptor extends AbstractInterceptor implement
         String invocationResult = invocation.invoke();
 
         // invoke any @After methods
-        methods = new ArrayList<>(MethodUtils.getMethodsListWithAnnotation(action.getClass(), After.class, true, true));
+        methods = new ArrayList<>(MethodUtils.getMethodsListWithAnnotation(actionClass, After.class, true, true));
 
         if (!methods.isEmpty()) {
             // methods are only sorted by priority
@@ -158,7 +171,7 @@ public class AnnotationWorkflowInterceptor extends AbstractInterceptor implement
      */
     public void beforeResult(ActionInvocation invocation, String resultCode) {
         Object action = invocation.getAction();
-        List<Method> methods = new ArrayList<>(MethodUtils.getMethodsListWithAnnotation(action.getClass(),
+        List<Method> methods = new ArrayList<>(MethodUtils.getMethodsListWithAnnotation(proxyService.ultimateTargetClass(action),
                 BeforeResult.class, true, true));
 
         if (!methods.isEmpty()) {

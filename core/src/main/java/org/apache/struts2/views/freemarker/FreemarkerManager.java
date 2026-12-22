@@ -183,6 +183,11 @@ public class FreemarkerManager {
 
     private FileManager fileManager;
     private FreemarkerThemeTemplateLoader themeTemplateLoader;
+    private boolean devMode;
+
+    private static final TemplateExceptionHandler RETHROW_WITHOUT_DETAILS = (te, env, out) -> {
+        throw te;
+    };
 
     @Inject(StrutsConstants.STRUTS_I18N_ENCODING)
     public void setEncoding(String encoding) {
@@ -212,6 +217,18 @@ public class FreemarkerManager {
     @Inject(value = StrutsConstants.STRUTS_FREEMARKER_WHITESPACE_STRIPPING, required = false)
     public void setWhitespaceStripping(String whitespaceStripping) {
         this.whitespaceStripping = BooleanUtils.toBoolean(whitespaceStripping);
+    }
+
+    /**
+     * In devMode a template error is written into the page with its details and stack traces, otherwise it is only
+     * reported to the caller.
+     *
+     * @param devMode the value of {@link StrutsConstants#STRUTS_DEVMODE}
+     * @since 7.6.0
+     */
+    @Inject(value = StrutsConstants.STRUTS_DEVMODE, required = false)
+    public void setDevMode(String devMode) {
+        this.devMode = BooleanUtils.toBoolean(devMode);
     }
 
     @Inject
@@ -279,7 +296,7 @@ public class FreemarkerManager {
         config = createConfiguration(servletContext);
 
         // Set defaults:
-        config.setTemplateExceptionHandler(TemplateExceptionHandler.HTML_DEBUG_HANDLER);
+        config.setTemplateExceptionHandler(getDefaultTemplateExceptionHandler());
         contentType = DEFAULT_CONTENT_TYPE;
 
         // Process object_wrapper init-param out of order:
@@ -332,7 +349,7 @@ public class FreemarkerManager {
 
         Configuration configuration = new Configuration(incompatibleImprovements);
 
-        configuration.setTemplateExceptionHandler(TemplateExceptionHandler.HTML_DEBUG_HANDLER);
+        configuration.setTemplateExceptionHandler(getDefaultTemplateExceptionHandler());
 
         if (mruMaxStrongSize > 0) {
             LOG.debug("Sets Configuration.CACHE_STORAGE_KEY to strong:{}", mruMaxStrongSize);
@@ -360,6 +377,20 @@ public class FreemarkerManager {
         configuration.setOutputFormat(HTMLOutputFormat.INSTANCE);
 
         return configuration;
+    }
+
+    /**
+     * The template exception handler used unless template_exception_handler is configured: FreeMarker's HTML debug
+     * handler in devMode, which writes the error, the template source and the Java stack trace into the page, and a
+     * handler that only rethrows otherwise, as FreeMarker recommends for production. It is not
+     * {@link TemplateExceptionHandler#RETHROW_HANDLER} itself, so {@link FreemarkerResult} keeps writing the output as
+     * it is produced unless writeIfCompleted is set.
+     *
+     * @return the default template exception handler
+     * @since 7.6.0
+     */
+    protected TemplateExceptionHandler getDefaultTemplateExceptionHandler() {
+        return devMode ? TemplateExceptionHandler.HTML_DEBUG_HANDLER : RETHROW_WITHOUT_DETAILS;
     }
 
     protected Version getFreemarkerVersion(ServletContext servletContext) {

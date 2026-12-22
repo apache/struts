@@ -40,6 +40,67 @@ import java.util.Map;
  */
 public class FreemarkerManagerTest extends StrutsInternalTestCase {
 
+    public void testTemplateErrorDetailsAreNotWrittenToTheResponseOutsideDevMode() throws Exception {
+        Configuration conf = createConfiguration(false);
+
+        String out = processBrokenTemplate(conf);
+
+        assertFalse(out, out.contains("FreeMarker template error"));
+        assertFalse(out, out.contains("Java stack trace"));
+        assertEquals("before ", out);
+    }
+
+    public void testTemplateErrorDetailsAreWrittenToTheResponseInDevMode() throws Exception {
+        Configuration conf = createConfiguration(true);
+        assertSame(freemarker.template.TemplateExceptionHandler.HTML_DEBUG_HANDLER, conf.getTemplateExceptionHandler());
+
+        String out = processBrokenTemplate(conf);
+
+        assertTrue(out, out.contains("FreeMarker template error"));
+    }
+
+    public void testTemplateExceptionHandlerCanStillBeConfigured() throws Exception {
+        FreemarkerManager mgr = new FreemarkerManager() {
+            @Override
+            protected void loadSettings(ServletContext servletContext) {
+                try {
+                    config.setSetting(Configuration.TEMPLATE_EXCEPTION_HANDLER_KEY, "html_debug");
+                } catch (freemarker.template.TemplateException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+        container.inject(mgr);
+        mgr.setDevMode("false");
+        StrutsMockServletContext servletContext = new StrutsMockServletContext();
+        servletContext.setAttribute(FreemarkerManager.CONFIG_SERVLET_CONTEXT_KEY, null);
+
+        Configuration conf = mgr.getConfiguration(servletContext);
+
+        assertSame(freemarker.template.TemplateExceptionHandler.HTML_DEBUG_HANDLER, conf.getTemplateExceptionHandler());
+    }
+
+    private Configuration createConfiguration(boolean devMode) {
+        FreemarkerManager mgr = new FreemarkerManager();
+        container.inject(mgr);
+        mgr.setDevMode(String.valueOf(devMode));
+        StrutsMockServletContext servletContext = new StrutsMockServletContext();
+        servletContext.setAttribute(FreemarkerManager.CONFIG_SERVLET_CONTEXT_KEY, null);
+        return mgr.getConfiguration(servletContext);
+    }
+
+    private String processBrokenTemplate(Configuration conf) throws Exception {
+        Template template = new Template("broken.ftl", "before ${missing.value} after", conf);
+        StringWriter out = new StringWriter();
+        try {
+            template.process(new HashMap<String, Object>(), out);
+            fail("A template error should be reported to the caller");
+        } catch (freemarker.template.TemplateException expected) {
+            // the error is reported to the caller in every mode
+        }
+        return out.toString();
+    }
+
     public void testIfStrutsEncodingIsSetProperty() throws Exception {
         FreemarkerManager mgr = new FreemarkerManager();
         mgr.setEncoding("UTF-8");

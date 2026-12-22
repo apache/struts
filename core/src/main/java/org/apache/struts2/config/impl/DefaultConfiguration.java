@@ -464,32 +464,23 @@ public class DefaultConfiguration implements Configuration {
     protected synchronized RuntimeConfiguration buildRuntimeConfiguration() throws ConfigurationException {
         validateScopedConstants();
 
-        Map<String, Map<String, ActionConfig>> namespaceActionConfigs = new LinkedHashMap<>();
+        Map<String, NamespaceActionConfigs> actionConfigsByNamespace = new LinkedHashMap<>();
         Map<String, String> namespaceConfigs = new LinkedHashMap<>();
 
         for (PackageConfig packageConfig : packageContexts.values()) {
 
             if (!packageConfig.isAbstract()) {
                 String namespace = packageConfig.getNamespace();
-                Map<String, ActionConfig> configs = namespaceActionConfigs.get(namespace);
-
-                if (configs == null) {
-                    configs = new LinkedHashMap<>();
-                }
-
-                Map<String, ActionConfig> actionConfigs = packageConfig.getAllActionConfigs();
-
-                for (Map.Entry<String, ActionConfig> entry : actionConfigs.entrySet()) {
-                    ActionConfig baseConfig = entry.getValue();
-                    configs.put(entry.getKey(), buildFullActionConfig(packageConfig, baseConfig));
-                }
-
-                namespaceActionConfigs.put(namespace, configs);
+                actionConfigsByNamespace.computeIfAbsent(namespace, key -> new NamespaceActionConfigs())
+                        .add(packageConfig, baseConfig -> buildFullActionConfig(packageConfig, baseConfig));
                 if (packageConfig.getFullDefaultActionRef() != null) {
                     namespaceConfigs.put(namespace, packageConfig.getFullDefaultActionRef());
                 }
             }
         }
+
+        Map<String, Map<String, ActionConfig>> namespaceActionConfigs = new LinkedHashMap<>();
+        actionConfigsByNamespace.forEach((namespace, configs) -> namespaceActionConfigs.put(namespace, configs.inMatchOrder()));
 
         PatternMatcher<int[]> matcher = container.getInstance(PatternMatcher.class);
         boolean appendNamedParameters = Boolean.parseBoolean(

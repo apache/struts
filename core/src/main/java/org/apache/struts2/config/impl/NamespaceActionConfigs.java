@@ -25,14 +25,13 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 
 /**
- * Collects the actions of all packages sharing a namespace and lists them in match order: actions in declaration
- * order first, then the own actions of packages with a {@link PackageConfig#getActionNameComparator() comparator},
- * sorted together across those packages.
+ * Collects the actions of all packages sharing a namespace and lists them in match order: inherited actions and
+ * actions in declaration order first, then the own actions of packages with a
+ * {@link PackageConfig#getActionNameComparator() comparator}, sorted together across those packages.
  *
  * @since 7.6.0
  */
@@ -43,10 +42,9 @@ final class NamespaceActionConfigs {
     private final Map<Comparator<String>, Set<String>> sortedNames = new LinkedHashMap<>();
 
     void add(PackageConfig packageConfig, UnaryOperator<ActionConfig> toFullConfig) {
-        packageConfig.getAllActionConfigs().forEach((name, config) -> {
-            namesOrderedWith(comparatorFor(packageConfig, name)).add(name);
-            configs.put(name, toFullConfig.apply(config));
-        });
+        packageConfig.getParents().forEach(parent -> declaredNames.addAll(parent.getAllActionConfigs().keySet()));
+        ownNames(packageConfig).addAll(packageConfig.getActionConfigs().keySet());
+        packageConfig.getAllActionConfigs().forEach((name, config) -> configs.put(name, toFullConfig.apply(config)));
     }
 
     Map<String, ActionConfig> inMatchOrder() {
@@ -58,18 +56,9 @@ final class NamespaceActionConfigs {
         return ordered;
     }
 
-    private Set<String> namesOrderedWith(Optional<Comparator<String>> comparator) {
-        return comparator
-                .map(key -> sortedNames.computeIfAbsent(key, unused -> new LinkedHashSet<>()))
+    private Set<String> ownNames(PackageConfig packageConfig) {
+        return packageConfig.getActionNameComparator()
+                .map(comparator -> sortedNames.computeIfAbsent(comparator, key -> new LinkedHashSet<>()))
                 .orElse(declaredNames);
-    }
-
-    private static Optional<Comparator<String>> comparatorFor(PackageConfig packageConfig, String actionName) {
-        return isInherited(packageConfig, actionName) ? Optional.empty() : packageConfig.getActionNameComparator();
-    }
-
-    private static boolean isInherited(PackageConfig packageConfig, String actionName) {
-        return packageConfig.getParents().stream()
-                .anyMatch(parent -> parent.getAllActionConfigs().containsKey(actionName));
     }
 }

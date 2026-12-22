@@ -79,6 +79,15 @@ public class NamespaceActionConfigsTest {
     }
 
     @Test
+    public void actionsInheritedFromDifferentParentsComeBeforeSortedOnes() {
+        NamespaceActionConfigs merged = merge(
+                pkg("x", SORT, pkg("p", null, null, "a"), "c"),
+                pkg("y", SORT, pkg("q", null, null, "b"), "d"));
+
+        assertEquals(List.of("a", "b", "d", "c"), names(merged));
+    }
+
+    @Test
     public void overriddenActionKeepsItsPlace() {
         NamespaceActionConfigs merged = merge(
                 pkg("x", null, null, "a", "b"),

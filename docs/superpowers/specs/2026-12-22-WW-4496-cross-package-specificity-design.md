@@ -40,6 +40,9 @@ six of them to the general action.
 
 ## Consequences
 
+- A wildcard inherited through `@ParentPackage` is matched before every Convention action in the namespace, including
+  those of other Java packages. Until now the hash decided, so some URLs that reached the Convention action will reach
+  the inherited wildcard instead. The Breaking changes line must say this too.
 - XML packages load before Convention, so XML patterns still match first.
 - A third-party `PackageProvider` loaded after Convention now has its patterns matched before Convention's in a shared
   namespace. Nothing in this repository does that.

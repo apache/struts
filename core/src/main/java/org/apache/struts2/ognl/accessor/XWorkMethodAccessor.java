@@ -38,8 +38,8 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * Allows methods to be executed under normal cirumstances, except when {@link ReflectionContextState#DENY_METHOD_EXECUTION}
- * is in the action context with a value of true.
+ * Allows methods to be executed under normal circumstances, except when {@link ReflectionContextState#DENY_METHOD_EXECUTION}
+ * is in the action context with a value of true. {@link ObjectAccessor} applies the same flag to property names.
  *
  * @author Patrick Lightbody
  * @author tmjee

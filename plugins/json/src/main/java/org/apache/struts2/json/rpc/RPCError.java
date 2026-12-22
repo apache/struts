@@ -30,6 +30,11 @@ import org.apache.logging.log4j.LogManager;
 public class RPCError {
     private static final Logger LOG = LogManager.getLogger(RPCError.class);
 
+    /**
+     * The message sent instead of the exception's own message when debug is off.
+     */
+    public static final String GENERIC_MESSAGE = "An error occurred while invoking the method";
+
     private int code;
     private String name;
     private String message;
@@ -55,15 +60,19 @@ public class RPCError {
         }
 
         this.code = code;
-        this.message = t.getMessage();
-        this.name = t.getClass().getName();
 
         if (debug) {
+            this.message = t.getMessage();
+            this.name = t.getClass().getName();
+
             StringWriter s = new StringWriter();
             PrintWriter w = new PrintWriter(s);
             t.printStackTrace(w);
             w.flush();
             this.stack = s.toString();
+        } else {
+            // the exception's message and class can reveal internals, like the stack trace above
+            this.message = GENERIC_MESSAGE;
         }
 
         LOG.error(t.getMessage(), t);

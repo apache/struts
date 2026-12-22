@@ -37,9 +37,11 @@ import org.apache.struts2.ognl.OgnlUtil;
 import org.apache.struts2.ognl.ThreadAllowlist;
 import org.apache.struts2.test.LogCapture;
 import org.apache.struts2.util.ValueStack;
+import org.apache.struts2.util.reflection.ReflectionContextState;
 import org.apache.logging.log4j.Level;
 import org.springframework.mock.web.MockHttpServletRequest;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -54,7 +56,7 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
 
     @Override
     protected Class<?>[] allowlistedFixtureClasses() {
-        return new Class<?>[]{MockActionWithCookieAware.class, ModelDrivenActionWithNestedMember.class};
+        return new Class<?>[]{MockActionWithCookieAware.class, ModelDrivenActionWithNestedMember.class, ActionWithUser.class};
     }
 
     /**
@@ -618,6 +620,162 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
             threadAllowlist.clearAllowlist();
         }
         verify(invocation);
+    }
+
+    public void testCookieBindsThroughSetter() throws Exception {
+        ActionWithUser action = new ActionWithUser();
+
+        interceptCookie(createCookieInterceptor(), action, new Cookie("name", "Anna"));
+
+        assertEquals("Anna", action.name);
+    }
+
+    public void testCookieBindsThroughNestedSetter() throws Exception {
+        ActionWithUser action = new ActionWithUser();
+
+        interceptCookie(createCookieInterceptor(), action, new Cookie("user.city", "Rome"));
+
+        assertEquals("Rome", action.user.city);
+    }
+
+    public void testCookieDoesNotCallMethodNamedLikeThePropertyOnWrite() throws Exception {
+        ActionWithUser action = new ActionWithUser();
+
+        interceptCookie(createCookieInterceptor(), action, new Cookie("user.addTags", "a"));
+
+        assertEquals(List.of(), action.user.calls);
+    }
+
+    public void testCookieDoesNotCallMethodNamedLikeThePropertyOnRead() throws Exception {
+        ActionWithUser action = new ActionWithUser();
+
+        interceptCookie(createCookieInterceptor(), action, new Cookie("user.deactivate.x", "1"));
+
+        assertEquals(List.of(), action.user.calls);
+    }
+
+    public void testMethodExecutionIsDeniedWhileCookiesAreBound() throws Exception {
+        List<Boolean> denied = new ArrayList<>();
+        CookieInterceptor interceptor = configure(new CookieInterceptor() {
+            @Override
+            protected void populateCookieValueIntoStack(String cookieName, String cookieValue, Map<String, String> cookiesMap, ValueStack stack) {
+                denied.add(isMethodExecutionDenied());
+            }
+        });
+
+        interceptCookie(interceptor, new ActionWithUser(), new Cookie("name", "Anna"));
+
+        assertEquals(List.of(true), denied);
+    }
+
+    public void testMethodExecutionIsAllowedAgainWhenCookiesAreInjectedAndActionInvoked() throws Exception {
+        ActionWithUser action = new ActionWithUser();
+
+        boolean deniedInInvoke = interceptCookie(createCookieInterceptor(), action, new Cookie("name", "Anna"));
+
+        assertEquals(List.of(false), action.deniedInWithCookies);
+        assertFalse(deniedInInvoke);
+    }
+
+    public void testMethodExecutionStaysDeniedWhenItWasDeniedBefore() throws Exception {
+        setMethodExecutionDenied(true);
+
+        interceptCookie(createCookieInterceptor(), new ActionWithUser(), new Cookie("name", "Anna"));
+
+        assertTrue(isMethodExecutionDenied());
+    }
+
+    public void testMethodExecutionStateIsRestoredWhenBindingFails() throws Exception {
+        CookieInterceptor interceptor = createCookieInterceptor();
+        interceptor.setParameterAuthorizer((name, target, action) -> {
+            throw new IllegalStateException(name);
+        });
+
+        for (boolean deniedBefore : new boolean[]{false, true}) {
+            setMethodExecutionDenied(deniedBefore);
+            try {
+                interceptCookie(interceptor, new ActionWithUser(), new Cookie("name", "Anna"));
+                fail("binding should have failed");
+            } catch (IllegalStateException e) {
+                assertEquals(deniedBefore, isMethodExecutionDenied());
+            }
+        }
+    }
+
+    private CookieInterceptor createCookieInterceptor() {
+        return configure(new CookieInterceptor());
+    }
+
+    private CookieInterceptor configure(CookieInterceptor interceptor) {
+        interceptor.setCookiesName("*");
+        interceptor.setExcludedPatternsChecker(new DefaultExcludedPatternsChecker());
+        interceptor.setAcceptedPatternsChecker(new DefaultAcceptedPatternsChecker());
+        interceptor.setOgnlUtil(container.getInstance(OgnlUtil.class));
+        interceptor.setParameterAuthorizer(container.getInstance(ParameterAuthorizer.class));
+        interceptor.setParameterAllowlister(container.getInstance(ParameterAllowlister.class));
+        return interceptor;
+    }
+
+    /**
+     * @return whether method execution was denied when the action was invoked
+     */
+    private boolean interceptCookie(CookieInterceptor interceptor, ActionWithUser action, Cookie cookie) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(cookie);
+        ServletActionContext.setRequest(request);
+        ActionContext.getContext().getValueStack().push(action);
+
+        List<Boolean> deniedInInvoke = new ArrayList<>();
+        ActionInvocation invocation = createMock(ActionInvocation.class);
+        expect(invocation.getAction()).andReturn(action);
+        expect(invocation.invoke()).andAnswer(() -> {
+            deniedInInvoke.add(isMethodExecutionDenied());
+            return Action.SUCCESS;
+        });
+        replay(invocation);
+
+        try {
+            interceptor.intercept(invocation);
+        } finally {
+            container.getInstance(ThreadAllowlist.class).clearAllowlist();
+        }
+        verify(invocation);
+        return deniedInInvoke.get(0);
+    }
+
+    private static boolean isMethodExecutionDenied() {
+        return ReflectionContextState.isDenyMethodExecution(ActionContext.getContext().getValueStack().getContext());
+    }
+
+    private static void setMethodExecutionDenied(boolean denied) {
+        ReflectionContextState.setDenyMethodExecution(ActionContext.getContext().getValueStack().getContext(), denied);
+    }
+
+    public static class ActionWithUser extends ActionSupport implements CookiesAware {
+        private final User user = new User();
+        private final List<Boolean> deniedInWithCookies = new ArrayList<>();
+        private String name;
+
+        @StrutsParameter
+        public void setName(String name) { this.name = name; }
+
+        @StrutsParameter(depth = 3)
+        public User getUser() { return user; }
+
+        @Override
+        public void withCookies(Map<String, String> cookies) {
+            deniedInWithCookies.add(isMethodExecutionDenied());
+        }
+    }
+
+    public static class User {
+        private final List<String> calls = new ArrayList<>();
+        private String city;
+
+        public String getCity() { return city; }
+        public void setCity(String city) { this.city = city; }
+        public void addTags(Object tags) { calls.add("addTags"); }
+        public void deactivate() { calls.add("deactivate"); }
     }
 
     public static class ModelDrivenActionWithNestedMember extends ActionSupport implements ModelDriven<Object> {

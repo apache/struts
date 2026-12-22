@@ -34,6 +34,7 @@ import org.apache.struts2.security.AcceptedPatternsChecker;
 import org.apache.struts2.security.ExcludedPatternsChecker;
 import org.apache.struts2.util.TextParseUtil;
 import org.apache.struts2.util.ValueStack;
+import org.apache.struts2.util.reflection.ReflectionContextState;
 
 import java.io.Serial;
 import java.util.Collections;
@@ -282,23 +283,31 @@ public class CookieInterceptor extends AbstractInterceptor {
         if (cookies != null) {
             final ValueStack stack = ActionContext.getContext().getValueStack();
 
-            for (Cookie cookie : cookies) {
-                String name = cookie.getName();
-                String value = cookie.getValue();
+            final Map<String, Object> stackContext = stack.getContext();
+            final boolean methodExecutionDenied = ReflectionContextState.isDenyMethodExecution(stackContext);
 
-                if (isAcceptableName(name)) {
-                    if (cookiesNameSet.contains("*")) {
-                        if (LOG.isDebugEnabled()) {
-                            LOG.debug("Contains cookie name [*] in configured cookies name set, cookie with name [{}] with value [{}] will be injected",
-                                    normalizeSpace(name), normalizeSpace(value));
+            ReflectionContextState.setDenyMethodExecution(stackContext, true);
+            try {
+                for (Cookie cookie : cookies) {
+                    String name = cookie.getName();
+                    String value = cookie.getValue();
+
+                    if (isAcceptableName(name)) {
+                        if (cookiesNameSet.contains("*")) {
+                            if (LOG.isDebugEnabled()) {
+                                LOG.debug("Contains cookie name [*] in configured cookies name set, cookie with name [{}] with value [{}] will be injected",
+                                        normalizeSpace(name), normalizeSpace(value));
+                            }
+                            populateCookieValueIntoStack(name, value, cookiesMap, stack, action);
+                        } else if (cookiesNameSet.contains(cookie.getName())) {
+                            populateCookieValueIntoStack(name, value, cookiesMap, stack, action);
                         }
-                        populateCookieValueIntoStack(name, value, cookiesMap, stack, action);
-                    } else if (cookiesNameSet.contains(cookie.getName())) {
-                        populateCookieValueIntoStack(name, value, cookiesMap, stack, action);
+                    } else {
+                        LOG.warn("Cookie name [{}] was rejected!", normalizeSpace(name));
                     }
-                } else {
-                    LOG.warn("Cookie name [{}] was rejected!", normalizeSpace(name));
                 }
+            } finally {
+                ReflectionContextState.setDenyMethodExecution(stackContext, methodExecutionDenied);
             }
         }
 

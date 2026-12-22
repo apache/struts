@@ -20,18 +20,69 @@ package org.apache.struts2.ognl.accessor;
 
 import org.apache.struts2.conversion.impl.XWorkConverter;
 import org.apache.struts2.util.reflection.ReflectionContextState;
+import ognl.NoSuchPropertyException;
 import ognl.ObjectPropertyAccessor;
 import ognl.OgnlContext;
 import ognl.OgnlException;
+import ognl.OgnlRuntime;
 
+/**
+ * Resolves a name only to a getter, a setter or a public field while {@link ReflectionContextState#DENY_METHOD_EXECUTION}
+ * is set. OGNL on its own also tries any method that has the same name as the property.
+ */
 public class ObjectAccessor extends ObjectPropertyAccessor {
     @Override
-    public Object getProperty(OgnlContext map, Object o, Object o1) throws OgnlException {
-        Object obj = super.getProperty(map, o, o1);
+    public Object getProperty(OgnlContext context, Object target, Object name) throws OgnlException {
+        Object obj = ReflectionContextState.isDenyMethodExecution(context)
+                ? readGetterOrField(context, target, name)
+                : super.getProperty(context, target, name);
 
-        map.put(XWorkConverter.LAST_BEAN_CLASS_ACCESSED, o.getClass());
-        map.put(XWorkConverter.LAST_BEAN_PROPERTY_ACCESSED, o1.toString());
-        ReflectionContextState.updateCurrentPropertyPath(map, o1);
+        context.put(XWorkConverter.LAST_BEAN_CLASS_ACCESSED, target.getClass());
+        context.put(XWorkConverter.LAST_BEAN_PROPERTY_ACCESSED, name.toString());
+        ReflectionContextState.updateCurrentPropertyPath(context, name);
         return obj;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    @Override
+    public void setProperty(OgnlContext context, Object target, Object name, Object value) throws OgnlException {
+        if (ReflectionContextState.isDenyMethodExecution(context)) {
+            writeSetterOrField(context, target, name, value);
+        } else {
+            super.setProperty(context, target, name, value);
+        }
+    }
+
+    private Object readGetterOrField(OgnlContext context, Object target, Object name) throws OgnlException {
+        if (OgnlRuntime.hasGetMethod(context, target, target.getClass(), name.toString())) {
+            return super.getProperty(context, target, name);
+        }
+        try {
+            Object value = OgnlRuntime.getFieldValue(context, target, name.toString(), true);
+            if (value != OgnlRuntime.NotFound) {
+                return value;
+            }
+        } catch (NoSuchFieldException e) {
+            throw new NoSuchPropertyException(target, name, e);
+        }
+        throw new NoSuchPropertyException(target, name);
+    }
+
+    private void writeSetterOrField(OgnlContext context, Object target, Object name, Object value) throws OgnlException {
+        if (OgnlRuntime.hasSetMethod(context, target, target.getClass(), name.toString())) {
+            super.setProperty(context, target, name, value);
+        } else if (!writeField(context, target, name.toString(), value)) {
+            throw new NoSuchPropertyException(target, name);
+        }
+    }
+
+    private static boolean writeField(OgnlContext context, Object target, String name, Object value) throws OgnlException {
+        try {
+            return OgnlRuntime.setFieldValue(context, target, name, value, true);
+        } catch (IllegalArgumentException e) {
+            throw new OgnlException(name, e);
+        }
     }
 }

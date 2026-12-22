@@ -19,8 +19,8 @@
 package org.apache.struts2.ognl;
 
 import org.apache.struts2.ActionContext;
+import org.apache.struts2.StrutsJUnit4InternalTestCase;
 import org.apache.struts2.TestBean;
-import org.apache.struts2.XWorkJUnit4TestCase;
 import org.apache.struts2.components.Component;
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.validator.validators.ExpressionValidator;
@@ -28,7 +28,12 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 
-public class ExpressionProvenanceCharacterizationTest extends XWorkJUnit4TestCase {
+public class ExpressionProvenanceCharacterizationTest extends StrutsJUnit4InternalTestCase {
+
+    @Override
+    protected Class<?>[] allowlistedFixtureClasses() {
+        return new Class<?>[]{TestBean.class};
+    }
 
     @Test
     public void validationMessageInterpolatesTemplateButNotSubstitutedText() {

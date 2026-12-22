@@ -282,30 +282,12 @@ public class CookieInterceptor extends AbstractInterceptor {
         Cookie[] cookies = ServletActionContext.getRequest().getCookies();
         if (cookies != null) {
             final ValueStack stack = ActionContext.getContext().getValueStack();
-
             final Map<String, Object> stackContext = stack.getContext();
             final boolean methodExecutionDenied = ReflectionContextState.isDenyMethodExecution(stackContext);
 
             ReflectionContextState.setDenyMethodExecution(stackContext, true);
             try {
-                for (Cookie cookie : cookies) {
-                    String name = cookie.getName();
-                    String value = cookie.getValue();
-
-                    if (isAcceptableName(name)) {
-                        if (cookiesNameSet.contains("*")) {
-                            if (LOG.isDebugEnabled()) {
-                                LOG.debug("Contains cookie name [*] in configured cookies name set, cookie with name [{}] with value [{}] will be injected",
-                                        normalizeSpace(name), normalizeSpace(value));
-                            }
-                            populateCookieValueIntoStack(name, value, cookiesMap, stack, action);
-                        } else if (cookiesNameSet.contains(cookie.getName())) {
-                            populateCookieValueIntoStack(name, value, cookiesMap, stack, action);
-                        }
-                    } else {
-                        LOG.warn("Cookie name [{}] was rejected!", normalizeSpace(name));
-                    }
-                }
+                bindCookies(cookies, cookiesMap, stack, action);
             } finally {
                 ReflectionContextState.setDenyMethodExecution(stackContext, methodExecutionDenied);
             }
@@ -315,6 +297,27 @@ public class CookieInterceptor extends AbstractInterceptor {
         injectIntoCookiesAwareAction(action, cookiesMap);
 
         return invocation.invoke();
+    }
+
+    private void bindCookies(Cookie[] cookies, Map<String, String> cookiesMap, ValueStack stack, Object action) {
+        for (Cookie cookie : cookies) {
+            String name = cookie.getName();
+            String value = cookie.getValue();
+
+            if (isAcceptableName(name)) {
+                if (cookiesNameSet.contains("*")) {
+                    if (LOG.isDebugEnabled()) {
+                        LOG.debug("Contains cookie name [*] in configured cookies name set, cookie with name [{}] with value [{}] will be injected",
+                                normalizeSpace(name), normalizeSpace(value));
+                    }
+                    populateCookieValueIntoStack(name, value, cookiesMap, stack, action);
+                } else if (cookiesNameSet.contains(cookie.getName())) {
+                    populateCookieValueIntoStack(name, value, cookiesMap, stack, action);
+                }
+            } else {
+                LOG.warn("Cookie name [{}] was rejected!", normalizeSpace(name));
+            }
+        }
     }
 
     /**

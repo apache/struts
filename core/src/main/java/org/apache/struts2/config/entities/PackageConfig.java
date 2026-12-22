@@ -120,6 +120,7 @@ public class PackageConfig extends Located implements Comparable<PackageConfig>,
      *
      * @return the comparator over action names, or empty when the actions are in declaration order
      * @see Builder#reorderActionConfigs(Comparator)
+     * @since 7.6.0
      */
     public Optional<Comparator<String>> getActionNameComparator() {
         return Optional.ofNullable(actionNameComparator);
@@ -588,7 +589,8 @@ public class PackageConfig extends Located implements Comparable<PackageConfig>,
          * Re-inserts this package's action configs into a new insertion-ordered map,
          * ordered by the supplied comparator over the action-name keys. Must be called
          * before {@link #build()}. Packages given the same comparator instance are also
-         * ordered together when they share a namespace.
+         * ordered together when they share a namespace, and are matched after that namespace's
+         * inherited actions and the actions of packages without a comparator.
          *
          * @param byActionName comparator over action names determining match precedence
          * @return this builder

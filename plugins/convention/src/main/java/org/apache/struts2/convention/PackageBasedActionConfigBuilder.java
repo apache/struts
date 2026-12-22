@@ -809,6 +809,7 @@ public class PackageBasedActionConfigBuilder implements ActionConfigBuilder {
     /**
      * Reorders each package's action configs most-specific-first so that annotated wildcard
      * patterns follow specific-before-general precedence under first-match-wins matching.
+     * All packages get the same comparator instance, so those sharing a namespace are ordered together.
      * XML-defined packages are untouched: only packages built by this convention builder pass
      * through here.
      *

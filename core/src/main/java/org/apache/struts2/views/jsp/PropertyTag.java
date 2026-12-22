@@ -38,6 +38,7 @@ public class PropertyTag extends ComponentTagSupport {
 
     private String defaultValue;
     private String value;
+    private String escaper;
     private boolean escapeHtml = true;
     private boolean escapeJavaScript = false;
     private boolean escapeXml = false;
@@ -55,6 +56,7 @@ public class PropertyTag extends ComponentTagSupport {
         Property tag = (Property) component;
         tag.setDefault(defaultValue);
         tag.setValue(value);
+        tag.setEscaper(escaper);
         tag.setEscapeHtml(escapeHtml);
         tag.setEscapeJavaScript(escapeJavaScript);
         tag.setEscapeXml(escapeXml);
@@ -63,6 +65,11 @@ public class PropertyTag extends ComponentTagSupport {
 
     public void setDefault(String defaultValue) {
         this.defaultValue = defaultValue;
+    }
+
+    /** @since 7.6.0 */
+    public void setEscaper(String escaper) {
+        this.escaper = escaper;
     }
 
     public void setEscapeHtml(boolean escapeHtml) {
@@ -105,6 +112,7 @@ public class PropertyTag extends ComponentTagSupport {
         super.clearTagStateForTagPoolingServers();
         this.defaultValue = null;
         this.value = null;
+        this.escaper = null;
         this.escapeHtml = true;
         this.escapeJavaScript = false;
         this.escapeXml = false;

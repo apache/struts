@@ -176,6 +176,45 @@ public class TextTest extends StrutsInternalTestCase {
         assertEquals("<b><i></b> 5", render(text, ""));
     }
 
+    public void testNamedEscaperHandlesParamsBeforeStoringVar() {
+        Text text = newParamsText("<i>", 5);
+        text.setTagEscaper(new PropertyTest.RecordingTagEscaper());
+        text.setEscapeHtmlParams(true);
+        text.setEscaper("struts");
+        text.setVar("namedMessage");
+
+        assertEquals("", render(text, ""));
+        assertEquals("<b>&lt;i&gt;</b> 5", ActionContext.getContext().getValueStack().findValue("#namedMessage"));
+    }
+
+    public void testUnknownNameDoesNotUseDefaultForText() {
+        Component parent = new Component(ActionContext.getContext().getValueStack());
+        int depth = parent.getComponentStack().size();
+        Text text = newText("unknown.text.key");
+        text.setEscaper("unregistered-escaper");
+        StringWriter out = new StringWriter();
+        text.start(out);
+        try {
+            text.end(out, "message");
+            fail("Expected an unknown escaper to be rejected");
+        } catch (IllegalArgumentException expected) {
+            assertEquals("", out.toString());
+        }
+        assertEquals(depth, parent.getComponentStack().size());
+        assertSame(parent, parent.getComponentStack().peek());
+        parent.end(out, "");
+    }
+
+    public void testNamedEscaperHandlesMessage() {
+        ActionContext.getContext().getValueStack().push(new TestAction());
+        Text text = newText("foo.escape.html");
+        text.setTagEscaper(new PropertyTest.RecordingTagEscaper());
+        text.setEscaper("struts");
+        text.setEscapeHtml(true);
+
+        assertEquals("1 &lt; 2", render(text, ""));
+    }
+
     private Text newParamsText(Object first, Object second) {
         ActionContext.getContext().getValueStack().push(new TestAction());
         Text text = newText("foo.escape.params");

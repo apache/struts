@@ -309,6 +309,16 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         assertEquals(1, action.notifications);
     }
 
+    public void testRefusalNamesTheSettingInDevMode() {
+        authorizer.setDevMode(Boolean.TRUE.toString());
+        var action = new CountingAction();
+        container.inject(action);
+
+        bindOn(action, "secret");
+
+        assertTrue(action.lastNotification.contains("struts.parameters.requireAnnotations.enforceOnResolvedMember"));
+    }
+
     public void testRefusedRootGetterIsReportedOnceAndNotCreatedInDevMode() {
         authorizer.setDevMode(Boolean.TRUE.toString());
         var action = new CountingAction();
@@ -398,6 +408,17 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         bind(upper, upper, "nested.name");
 
         assertEquals("value", upper.nested.name);
+    }
+
+    public void testCreatedRootIsStoredThroughAnUnannotatedSetterOfTheModel() {
+        var action = new LowerModelAction();
+        stack.push(action);
+        stack.push(action.getModel());
+
+        bind(action.getModel(), action, "nested.name");
+
+        assertEquals("value", action.getModel().nested.name);
+        assertNull(action.getNested());
     }
 
     public void testRepeatedPropertyNameBindsThroughANestedObjectAlsoInTheRoot() {
@@ -580,6 +601,7 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         private String secret;
         private Nested unannotated;
         private int notifications;
+        private String lastNotification;
 
         public void setSecret(String secret) {
             this.secret = secret;
@@ -596,6 +618,7 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         @Override
         public void addActionMessage(String message) {
             notifications++;
+            lastNotification = message;
         }
     }
 
@@ -629,6 +652,15 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
 
         public void setNested(Nested nested) {
             this.nested = nested;
+        }
+    }
+
+    public static class LowerModelAction extends LowerAction implements ModelDriven<UpperAction> {
+        private final UpperAction model = new UpperAction();
+
+        @Override
+        public UpperAction getModel() {
+            return model;
         }
     }
 

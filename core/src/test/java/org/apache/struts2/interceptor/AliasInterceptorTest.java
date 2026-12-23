@@ -23,6 +23,7 @@ import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionProxy;
 import org.apache.struts2.ActionSupport;
 import org.apache.struts2.AliasAuthorizationTestAction;
+import org.apache.struts2.ModelDriven;
 import org.apache.struts2.SimpleAction;
 import org.apache.struts2.SimpleFooAction;
 import org.apache.struts2.StrutsConstants;
@@ -252,12 +253,20 @@ public class AliasInterceptorTest extends XWorkTestCase {
         assertEquals("other", action.bottom.getTitle());
     }
 
+    public void testAliasFromARequestParameterBindsToAnUnannotatedModelProperty() throws Exception {
+        OrderAction action = executeAlias("aliasToModelTest", Map.of("customerParameter", "anna"), Map.of());
+
+        assertEquals("anna", action.getModel().customer);
+        assertEquals("guest", action.customer);
+    }
+
     public void testFailingAliasFromARequestParameterIsReportedInDevMode() throws Exception {
         DashboardAction action = executeDashboard("aliasFromRequestTest", Map.of("failingParameter", "other"),
                 Map.of(StrutsConstants.STRUTS_DEVMODE, "true"));
 
         assertEquals(1, action.getActionMessages().size());
         assertTrue(action.getActionMessages().iterator().next().contains("failingParameter"));
+        assertEquals(1, action.failures);
     }
 
     public void testFailingAliasFromAStackValueIsReportedInDevMode() throws Exception {
@@ -269,6 +278,12 @@ public class AliasInterceptorTest extends XWorkTestCase {
     }
 
     private DashboardAction executeDashboard(String actionName, Map<String, String> request, Map<String, String> settings)
+            throws Exception {
+        return executeAlias(actionName, request, settings);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T executeAlias(String actionName, Map<String, String> request, Map<String, String> settings)
             throws Exception {
         XmlConfigurationProvider provider = new StrutsXmlConfigurationProvider("struts-alias-authorization.xml");
         container.inject(provider);
@@ -284,7 +299,7 @@ public class AliasInterceptorTest extends XWorkTestCase {
 
         ActionProxy proxy = actionProxyFactory.createActionProxy("", actionName, null, extraContext.getContextMap());
         proxy.execute();
-        return (DashboardAction) proxy.getAction();
+        return (T) proxy.getAction();
     }
 
     public void testAdditionalExcludeParamsKeepExcludedPatternsOfTheFramework() {
@@ -526,6 +541,7 @@ public class AliasInterceptorTest extends XWorkTestCase {
         private final Panel top = new Panel();
         private final Panel bottom = new Panel();
         private String owner = "alice";
+        private int failures;
 
         @StrutsParameter(depth = 1)
         public Panel getTop() {
@@ -555,7 +571,26 @@ public class AliasInterceptorTest extends XWorkTestCase {
 
         @StrutsParameter
         public void setFailing(String failing) {
+            failures++;
             throw new IllegalStateException("cannot set " + failing);
+        }
+    }
+
+    public static class Order {
+        public String customer;
+    }
+
+    public static class OrderAction extends ActionSupport implements ModelDriven<Order> {
+        private final Order model = new Order();
+        private String customer = "guest";
+
+        public void setCustomer(String customer) {
+            this.customer = customer;
+        }
+
+        @Override
+        public Order getModel() {
+            return model;
         }
     }
 

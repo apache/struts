@@ -20,6 +20,7 @@ package org.apache.struts2.interceptor.parameter;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.ognl.ParameterMemberGuard;
 
 import java.beans.Introspector;
@@ -131,9 +132,10 @@ final class StrutsParameterMemberGuard implements ParameterMemberGuard {
     private boolean refuse(Object owner, Member member) {
         refused = true;
         String logMessage = format(
-                "Parameter injection through member [%s] on target [%s] rejected. Ensure it is annotated with @StrutsParameter with an appropriate 'depth'.",
+                "Parameter injection through member [%s] on target [%s] rejected. Ensure it is annotated with @StrutsParameter with an appropriate 'depth'. This check is controlled by [%s].",
                 member.getName(),
-                member.getDeclaringClass().getName());
+                member.getDeclaringClass().getName(),
+                StrutsConstants.STRUTS_PARAMETERS_REQUIRE_ANNOTATIONS_RESOLVED_MEMBER);
         if (devMode) {
             notifyDeveloperOfError(LOG, owner, logMessage);
         } else {

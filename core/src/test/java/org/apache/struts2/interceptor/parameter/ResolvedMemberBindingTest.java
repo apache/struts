@@ -69,7 +69,7 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
         return new Class<?>[]{SanityAction.class, Person.class, PageAction.class, PersonPageAction.class,
                 MapPageAction.class, Order.class, OrderAction.class, Invoice.class, InvoiceAction.class,
                 PlainOrderAction.class, AccountAction.class, Seat.class, BookingAction.class, Panel.class,
-                DashboardAction.class, Contact.class, ContactsAction.class};
+                DashboardAction.class, Contact.class, ContactsAction.class, LabelsAction.class};
     }
 
     @Test
@@ -215,6 +215,29 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
     }
 
     @Test
+    public void setterOnlyCollectionBindsAsAWhole() {
+        var action = new LabelsAction();
+
+        apply(action, "labels", "new");
+
+        assertEquals(List.of("new"), action.labels);
+    }
+
+    @Test
+    public void setterOnlyCollectionCannotBeReadByKeyProperty() {
+        var withoutAnnotations = interceptor();
+        withoutAnnotations.setRequireAnnotations("false");
+        for (var interceptor : List.of(withoutAnnotations, interceptor())) {
+            var action = new ContactsAction();
+
+            apply(action, Map.of("setterOnlyContactList(1).name", "other", "sanity", "bound"), interceptor);
+
+            assertEquals(Map.of(1, "existing"), action.namesById("setterOnlyContactList"));
+            assertEquals("bound", action.sanity);
+        }
+    }
+
+    @Test
     public void flagOffBindsAsBefore() {
         var action = new PersonPageAction();
 
@@ -281,9 +304,7 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
 
     private ParametersInterceptor interceptorWithoutResolvedMemberCheck() {
         var interceptor = interceptor();
-        var binding = container.inject(StrutsGuardedParameterBinding.class);
-        binding.setEnforceOnResolvedMember("false");
-        interceptor.setGuardedParameterBinding(binding);
+        interceptor.setGuardedParameterBinding(MemberBindingFixtures.bindingWithoutResolvedMemberCheck(container));
         return interceptor;
     }
 
@@ -404,10 +425,20 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
         }
     }
 
+    public static class LabelsAction extends SanityAction {
+        private List<String> labels = List.of("existing");
+
+        @StrutsParameter
+        public void setLabels(List<String> labels) {
+            this.labels = labels;
+        }
+    }
+
     public static class ContactsAction extends SanityAction {
         private List<Contact> contactList = new ArrayList<>(List.of(existingContact()));
         private Set<Contact> contactSet = new HashSet<>(Set.of(existingContact()));
         private List<Contact> plainContactList = new ArrayList<>(List.of(existingContact()));
+        private List<Contact> setterOnlyContactList = new ArrayList<>(List.of(existingContact()));
 
         @StrutsParameter(depth = 2)
         @KeyProperty("id")
@@ -441,9 +472,15 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
             this.plainContactList = plainContactList;
         }
 
+        @StrutsParameter(depth = 2)
+        @KeyProperty("id")
+        public void setSetterOnlyContactList(List<Contact> setterOnlyContactList) {
+            this.setterOnlyContactList = setterOnlyContactList;
+        }
+
         Map<Integer, String> namesById(String property) {
             var contacts = Map.of("contactList", contactList, "contactSet", contactSet,
-                    "plainContactList", plainContactList).get(property);
+                    "plainContactList", plainContactList, "setterOnlyContactList", setterOnlyContactList).get(property);
             return contacts.stream().collect(Collectors.toMap(Contact::getId, Contact::getName));
         }
 

@@ -20,6 +20,7 @@ package org.apache.struts2.interceptor.parameter;
 
 import org.apache.struts2.ActionSupport;
 import org.apache.struts2.ModelDriven;
+import org.apache.struts2.inject.Container;
 import org.springframework.aop.framework.ProxyFactory;
 
 import java.util.Map;
@@ -30,6 +31,12 @@ import java.util.Map;
 public final class MemberBindingFixtures {
 
     private MemberBindingFixtures() {
+    }
+
+    static GuardedParameterBinding bindingWithoutResolvedMemberCheck(Container container) {
+        var binding = container.inject(StrutsGuardedParameterBinding.class);
+        binding.setEnforceOnResolvedMember("false");
+        return binding;
     }
 
     public static Invoice proxyOf(Invoice invoice) {

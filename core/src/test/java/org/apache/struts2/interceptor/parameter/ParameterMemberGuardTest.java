@@ -211,8 +211,7 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
     }
 
     public void testInterceptorFailsClosedWhenThePredictionHasDrifted() {
-        var interceptor = driftedInterceptor();
-        interceptor.setRequireAnnotationsOnResolvedMember(Boolean.TRUE.toString());
+        var interceptor = driftedInterceptor(Boolean.TRUE.toString());
         var action = new GuardedAction();
         stack.push(action);
 
@@ -222,7 +221,7 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
     }
 
     public void testInterceptorBindsAsBeforeWhileTheFlagIsOff() {
-        var interceptor = driftedInterceptor();
+        var interceptor = driftedInterceptor(Boolean.FALSE.toString());
         var action = new GuardedAction();
         stack.push(action);
 
@@ -232,9 +231,8 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
     }
 
     public void testFlagNeedsRequireAnnotations() {
-        var interceptor = driftedInterceptor();
+        var interceptor = driftedInterceptor(Boolean.TRUE.toString());
         interceptor.setRequireAnnotations(Boolean.FALSE.toString());
-        interceptor.setRequireAnnotationsOnResolvedMember(Boolean.TRUE.toString());
         var action = new GuardedAction();
         stack.push(action);
 
@@ -382,11 +380,16 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         return guard.permits(action, candidate, "nested");
     }
 
-    private ParametersInterceptor driftedInterceptor() {
+    private ParametersInterceptor driftedInterceptor(String enforceOnResolvedMember) {
         var interceptor = new ParametersInterceptor();
         container.inject(interceptor);
         interceptor.setRequireAnnotations(Boolean.TRUE.toString());
-        interceptor.setParameterAuthorizer(new DriftedAuthorizer(authorizer));
+        var drifted = new DriftedAuthorizer(authorizer);
+        interceptor.setParameterAuthorizer(drifted);
+        var binding = new GuardedParameterBinding();
+        binding.setParameterAuthorizer(drifted);
+        binding.setEnforceOnResolvedMember(enforceOnResolvedMember);
+        interceptor.setGuardedParameterBinding(binding);
         return interceptor;
     }
 

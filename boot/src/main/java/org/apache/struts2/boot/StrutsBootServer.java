@@ -27,6 +27,8 @@ import org.apache.catalina.connector.Connector;
 import org.apache.catalina.servlets.DefaultServlet;
 import org.apache.catalina.startup.Tomcat;
 import org.apache.catalina.valves.ErrorReportValve;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.dispatcher.filter.StrutsPrepareAndExecuteFilter;
 import org.apache.tomcat.util.descriptor.web.FilterDef;
@@ -35,19 +37,23 @@ import org.apache.tomcat.util.http.Rfc6265CookieProcessor;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.FileSystems;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
-import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Stream;
 
 public final class StrutsBootServer implements AutoCloseable {
+
+    private static final Logger LOG = LogManager.getLogger(StrutsBootServer.class);
 
     private static final String FILTER_NAME = "struts";
 
@@ -55,7 +61,7 @@ public final class StrutsBootServer implements AutoCloseable {
     private final Path baseDir;
     private final BootSettings settings;
     private final AtomicBoolean closed = new AtomicBoolean();
-    private final Thread shutdownHook = new Thread(this::close, "struts-boot-shutdown");
+    private final Thread shutdownHook = new Thread(this::closeOnShutdown, "struts-boot-shutdown");
     private Connector connector;
 
     private StrutsBootServer(Tomcat tomcat, Path baseDir, BootSettings settings) {
@@ -120,14 +126,26 @@ public final class StrutsBootServer implements AutoCloseable {
         if (!closed.compareAndSet(false, true)) {
             return;
         }
+        try (Cleanup hook = this::removeShutdownHook;
+             Cleanup files = () -> deleteRecursively(baseDir)) {
+            stopTomcat();
+        }
+    }
+
+    private void closeOnShutdown() {
+        try {
+            close();
+        } catch (RuntimeException e) {
+            LOG.error("Struts Boot failed to shut down cleanly", e);
+        }
+    }
+
+    private void stopTomcat() {
         try {
             tomcat.stop();
             tomcat.destroy();
         } catch (Exception e) {
             throw new ConfigurationException("Struts Boot failed to stop Tomcat", e);
-        } finally {
-            deleteRecursively(baseDir);
-            removeShutdownHook();
         }
     }
 
@@ -233,19 +251,16 @@ public final class StrutsBootServer implements AutoCloseable {
     }
 
     private static void deleteRecursively(Path dir) {
-        if (!Files.exists(dir)) {
-            return;
-        }
-        try (Stream<Path> paths = Files.walk(dir)) {
-            paths.sorted(Comparator.reverseOrder()).forEach(path -> {
-                try {
-                    Files.delete(path);
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
-                }
-            });
+        DeletingVisitor visitor = new DeletingVisitor();
+        try {
+            Files.walkFileTree(dir, visitor);
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            visitor.failures.add(e);
+        }
+        if (!visitor.failures.isEmpty()) {
+            ConfigurationException failure = new ConfigurationException("Cannot delete the Tomcat base directory: " + dir);
+            visitor.failures.forEach(failure::addSuppressed);
+            throw failure;
         }
     }
 
@@ -255,6 +270,44 @@ public final class StrutsBootServer implements AutoCloseable {
             root = root.getCause();
         }
         return root.getMessage();
+    }
+
+    @FunctionalInterface
+    private interface Cleanup extends AutoCloseable {
+        @Override
+        void close();
+    }
+
+    private static final class DeletingVisitor extends SimpleFileVisitor<Path> {
+
+        private final List<IOException> failures = new ArrayList<>();
+
+        @Override
+        public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
+            return delete(file, null);
+        }
+
+        @Override
+        public FileVisitResult visitFileFailed(Path file, IOException failure) {
+            return delete(file, failure);
+        }
+
+        @Override
+        public FileVisitResult postVisitDirectory(Path dir, IOException failure) {
+            return delete(dir, failure);
+        }
+
+        private FileVisitResult delete(Path path, IOException visitFailure) {
+            try {
+                Files.deleteIfExists(path);
+            } catch (IOException e) {
+                if (visitFailure != null) {
+                    e.addSuppressed(visitFailure);
+                }
+                failures.add(e);
+            }
+            return FileVisitResult.CONTINUE;
+        }
     }
 
     private static final class CapturingStrutsFilter extends StrutsPrepareAndExecuteFilter {

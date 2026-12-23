@@ -33,6 +33,9 @@ import static org.apache.struts2.util.DebugUtils.logWarningForFirstOccurrence;
  * Binds one parameter under the {@link ParameterAuthorizer#memberGuard guard} of the authorizer, so that
  * {@link StrutsParameter} is also checked on the member OGNL actually resolves. Shared by the interceptors that bind
  * request values through a value stack.
+ * <p>
+ * This class is internal. To customise the check, provide a {@link ParameterAuthorizer} with its own
+ * {@link ParameterAuthorizer#memberGuard memberGuard}.
  *
  * @since 7.6.0
  */
@@ -55,6 +58,7 @@ public class GuardedParameterBinding {
 
     /**
      * Runs {@code binding} exactly once. The guard applies to {@code stack} only while it runs, also when it throws.
+     * Afterwards the guard is cleared, an earlier one is not restored, so do not nest bindings on one stack.
      * A stack that cannot apply the guard is reported once and the parameter is bound without it.
      *
      * @param stack         the value stack {@code binding} binds against

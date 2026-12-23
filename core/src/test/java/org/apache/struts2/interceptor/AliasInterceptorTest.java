@@ -21,9 +21,7 @@ package org.apache.struts2.interceptor;
 import org.apache.struts2.action.Action;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionProxy;
-import org.apache.struts2.ActionSupport;
 import org.apache.struts2.AliasAuthorizationTestAction;
-import org.apache.struts2.ModelDriven;
 import org.apache.struts2.SimpleAction;
 import org.apache.struts2.SimpleFooAction;
 import org.apache.struts2.StrutsConstants;
@@ -32,6 +30,8 @@ import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.config.providers.XmlConfigurationProvider;
 import org.apache.struts2.inject.ContainerBuilder;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.DashboardAction;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.OrderAction;
 import org.apache.struts2.interceptor.parameter.StrutsParameter;
 import org.apache.struts2.mock.MockActionInvocation;
 import org.apache.struts2.mock.MockActionProxy;
@@ -218,50 +218,50 @@ public class AliasInterceptorTest extends XWorkTestCase {
     }
 
     public void testAliasFromARequestParameterIsCheckedOnTheBoundMember() throws Exception {
-        DashboardAction action = executeDashboard("aliasFromRequestTest",
+        AliasedDashboardAction action = executeDashboard("aliasFromRequestTest",
                 Map.of("ownerParameter", "other", "titleParameter", "other"), Map.of());
 
-        assertEquals("alice", action.owner);
-        assertEquals("other", action.bottom.getTitle());
+        assertEquals("alice", action.getOwner());
+        assertEquals("other", action.getBottom().getTitle());
     }
 
     public void testAliasFromARequestParameterBindsAsBeforeWithoutTheResolvedMemberCheck() throws Exception {
-        DashboardAction action = executeDashboard("aliasFromRequestTest", Map.of("ownerParameter", "other"),
+        AliasedDashboardAction action = executeDashboard("aliasFromRequestTest", Map.of("ownerParameter", "other"),
                 Map.of(StrutsConstants.STRUTS_PARAMETERS_REQUIRE_ANNOTATIONS_RESOLVED_MEMBER, "false"));
 
-        assertEquals("other", action.owner);
+        assertEquals("other", action.getOwner());
     }
 
     public void testAliasFromAStackValueBindsAsBefore() throws Exception {
-        DashboardAction action = executeDashboard("aliasFromStackTest", Map.of(), Map.of());
+        AliasedDashboardAction action = executeDashboard("aliasFromStackTest", Map.of(), Map.of());
 
-        assertEquals("other", action.owner);
-        assertEquals("other", action.bottom.getTitle());
+        assertEquals("other", action.getOwner());
+        assertEquals("other", action.getBottom().getTitle());
     }
 
     public void testAliasFromAStackValueIsCheckedWithChainingAnnotations() throws Exception {
-        DashboardAction action = executeDashboard("aliasFromStackTest", Map.of(),
+        AliasedDashboardAction action = executeDashboard("aliasFromStackTest", Map.of(),
                 Map.of(StrutsConstants.STRUTS_CHAINING_REQUIRE_ANNOTATIONS, "true"));
 
-        assertEquals("alice", action.owner);
-        assertEquals("other", action.bottom.getTitle());
+        assertEquals("alice", action.getOwner());
+        assertEquals("other", action.getBottom().getTitle());
     }
 
     public void testAnnotatedAliasBinds() throws Exception {
-        DashboardAction action = executeDashboard("aliasFromRequestTest", Map.of("titleParameter", "other"), Map.of());
+        AliasedDashboardAction action = executeDashboard("aliasFromRequestTest", Map.of("titleParameter", "other"), Map.of());
 
-        assertEquals("other", action.bottom.getTitle());
+        assertEquals("other", action.getBottom().getTitle());
     }
 
     public void testAliasFromARequestParameterBindsToAnUnannotatedModelProperty() throws Exception {
         OrderAction action = executeAlias("aliasToModelTest", Map.of("customerParameter", "anna"), Map.of());
 
         assertEquals("anna", action.getModel().customer);
-        assertEquals("guest", action.customer);
+        assertEquals("guest", action.getCustomer());
     }
 
     public void testFailingAliasFromARequestParameterIsReportedInDevMode() throws Exception {
-        DashboardAction action = executeDashboard("aliasFromRequestTest", Map.of("failingParameter", "other"),
+        AliasedDashboardAction action = executeDashboard("aliasFromRequestTest", Map.of("failingParameter", "other"),
                 Map.of(StrutsConstants.STRUTS_DEVMODE, "true"));
 
         assertEquals(1, action.getActionMessages().size());
@@ -270,14 +270,14 @@ public class AliasInterceptorTest extends XWorkTestCase {
     }
 
     public void testFailingAliasFromAStackValueIsReportedInDevMode() throws Exception {
-        DashboardAction action = executeDashboard("failingAliasFromStackTest", Map.of(),
+        AliasedDashboardAction action = executeDashboard("failingAliasFromStackTest", Map.of(),
                 Map.of(StrutsConstants.STRUTS_DEVMODE, "true"));
 
         assertEquals(1, action.getActionMessages().size());
         assertTrue(action.getActionMessages().iterator().next().contains("source"));
     }
 
-    private DashboardAction executeDashboard(String actionName, Map<String, String> request, Map<String, String> settings)
+    private AliasedDashboardAction executeDashboard(String actionName, Map<String, String> request, Map<String, String> settings)
             throws Exception {
         return executeAlias(actionName, request, settings);
     }
@@ -525,41 +525,8 @@ public class AliasInterceptorTest extends XWorkTestCase {
         ai.destroy();
     }
 
-    public static class Panel {
-        private String title = "title";
-
-        public String getTitle() {
-            return title;
-        }
-
-        public void setTitle(String title) {
-            this.title = title;
-        }
-    }
-
-    public static class DashboardAction extends ActionSupport {
-        private final Panel top = new Panel();
-        private final Panel bottom = new Panel();
-        private String owner = "alice";
+    public static class AliasedDashboardAction extends DashboardAction {
         private int failures;
-
-        @StrutsParameter(depth = 1)
-        public Panel getTop() {
-            return top;
-        }
-
-        @StrutsParameter(depth = 1)
-        public Panel getBottom() {
-            return bottom;
-        }
-
-        public String getOwner() {
-            return owner;
-        }
-
-        public void setOwner(String owner) {
-            this.owner = owner;
-        }
 
         public String getSource() {
             return "other";
@@ -573,24 +540,6 @@ public class AliasInterceptorTest extends XWorkTestCase {
         public void setFailing(String failing) {
             failures++;
             throw new IllegalStateException("cannot set " + failing);
-        }
-    }
-
-    public static class Order {
-        public String customer;
-    }
-
-    public static class OrderAction extends ActionSupport implements ModelDriven<Order> {
-        private final Order model = new Order();
-        private String customer = "guest";
-
-        public void setCustomer(String customer) {
-            this.customer = customer;
-        }
-
-        @Override
-        public Order getModel() {
-            return model;
         }
     }
 

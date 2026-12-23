@@ -327,6 +327,55 @@ public class ServletRedirectResultTest extends StrutsInternalTestCase implements
         control.verify();
     }
 
+    public void testParametersAreComputedFromConfigurationOnEachExecution() throws Exception {
+        ResultConfig resultConfig = new ResultConfig.Builder("myResult", "")
+            .addParam("filter", "${#filter}")
+            .addParam("page", "1")
+            .build();
+        ServletRedirectResult result = createResultSuppressingEmptyParameters();
+        result.addParameter("added", "kept");
+
+        assertEquals("/myNamespace/myAction.action?added=kept&filter=open&page=1", redirectWithFilter("open", result, resultConfig));
+        assertEquals("/myNamespace/myAction.action?added=kept&page=1", redirectWithFilter("", result, resultConfig));
+    }
+
+    public void testConfiguredParameterReplacesTheAddedOneOnlyForThatExecution() throws Exception {
+        ResultConfig resultConfig = new ResultConfig.Builder("myResult", "").addParam("filter", "${#filter}").build();
+        ServletRedirectResult result = createResultSuppressingEmptyParameters();
+        result.addParameter("filter", "all");
+
+        assertEquals("/myNamespace/myAction.action?filter=open", redirectWithFilter("open", result, resultConfig));
+        assertEquals("/myNamespace/myAction.action?filter=all", redirectWithFilter("", result, resultConfig));
+    }
+
+    private ServletRedirectResult createResultSuppressingEmptyParameters() {
+        ServletRedirectResult result = new ServletRedirectResult("/myNamespace/myAction.action");
+        container.inject(result);
+        result.setPrependServletContext(false);
+        result.setSuppressEmptyParameters(true);
+        return result;
+    }
+
+    private String redirectWithFilter(String filter, ServletRedirectResult result, ResultConfig resultConfig) throws Exception {
+        ActionContext context = ActionContext.getContext();
+        context.getContextMap().put("filter", filter);
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        context.put(ServletActionContext.HTTP_REQUEST, new MockHttpServletRequest());
+        context.put(ServletActionContext.HTTP_RESPONSE, res);
+
+        ActionProxy actionProxy = createNiceMock(ActionProxy.class);
+        expect(actionProxy.getConfig()).andReturn(new ActionConfig.Builder("", "", "").addResultConfig(resultConfig).build());
+        replay(actionProxy);
+        MockActionInvocation invocation = new MockActionInvocation();
+        invocation.setInvocationContext(context);
+        invocation.setStack(context.getValueStack());
+        invocation.setResultCode(resultConfig.getName());
+        invocation.setProxy(actionProxy);
+
+        result.execute(invocation);
+        return res.getRedirectedUrl();
+    }
+
     public void testIncludeCollectionParameterInResult() throws Exception {
         List<String> paramValues = new ArrayList<>();
         paramValues.add("value 1");

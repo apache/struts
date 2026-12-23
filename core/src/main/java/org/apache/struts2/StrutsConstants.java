@@ -788,6 +788,14 @@ public final class StrutsConstants {
      * Default action name to use when action didn't match the whitelist
      */
     public static final String STRUTS_DEFAULT_ACTION_NAME = "struts.default.action.name";
+    /**
+     * When true, a request whose action name does not match {@link #STRUTS_ALLOWED_ACTION_NAMES} gets no action
+     * mapping, as a request whose namespace is not allowed, instead of being mapped to
+     * {@link #STRUTS_DEFAULT_ACTION_NAME}; false by default
+     *
+     * @since 7.7.0
+     */
+    public static final String STRUTS_MAPPER_REFUSE_NOT_ALLOWED_ACTION_NAMES = "struts.mapper.refuseNotAllowedActionNames";
 
     /**
      * Method names' whitelist

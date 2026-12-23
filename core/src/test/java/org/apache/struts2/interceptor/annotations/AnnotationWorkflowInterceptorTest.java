@@ -19,6 +19,7 @@
 package org.apache.struts2.interceptor.annotations;
 
 import org.apache.struts2.action.Action;
+import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.ActionProxy;
 import org.apache.struts2.ActionProxyFactory;
 import org.apache.struts2.DefaultActionProxyFactory;
@@ -36,8 +37,15 @@ import org.apache.struts2.inject.ContainerBuilder;
 import org.apache.struts2.mock.MockResult;
 import org.apache.struts2.util.location.LocatableProperties;
 import org.apache.struts2.config.StrutsXmlConfigurationProvider;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.aop.support.DelegatingIntroductionInterceptor;
 
 import java.util.Collections;
+
+import static org.easymock.EasyMock.createMock;
+import static org.easymock.EasyMock.expect;
+import static org.easymock.EasyMock.replay;
+import static org.easymock.EasyMock.verify;
 
 /**
  * @author Zsolt Szasz, zsolt at lorecraft dot com
@@ -54,6 +62,7 @@ public class AnnotationWorkflowInterceptorTest extends XWorkTestCase {
         XmlConfigurationProvider provider = new StrutsXmlConfigurationProvider("struts-tests-default.xml");
         container.inject(provider);
         loadConfigurationProviders(provider, new MockConfigurationProvider());
+        container.inject(annotationWorkflow);
     }
 
     public void testInterceptsBeforeAndAfter() throws Exception {
@@ -68,6 +77,45 @@ public class AnnotationWorkflowInterceptorTest extends XWorkTestCase {
         assertEquals("shortcircuit", proxy.execute());
         ShortcircuitedAction action = (ShortcircuitedAction) proxy.getInvocation().getAction();
         assertEquals("interfaceBefore-baseBefore-basePrivateBefore-before-basePrivateBeforeResult-interfaceBeforeResult", action.log);
+    }
+
+    public void testInterceptsJdkProxiedActionInSameOrder() throws Exception {
+        AnnotatedAction target = new AnnotatedAction();
+        Object proxiedAction = new ProxyFactory(target).getProxy();
+
+        ActionInvocation invocation = createMock(ActionInvocation.class);
+        expect(invocation.getAction()).andStubReturn(proxiedAction);
+        invocation.addPreResultListener(annotationWorkflow);
+        expect(invocation.invoke()).andAnswer(() -> {
+            String resultCode = target.execute();
+            annotationWorkflow.beforeResult(invocation, resultCode);
+            return resultCode;
+        });
+        replay(invocation);
+
+        assertEquals(Action.SUCCESS, annotationWorkflow.intercept(invocation));
+        assertEquals("interfaceBefore-baseBefore-basePrivateBefore-before-execute-beforeResult-basePrivateBeforeResult-interfaceBeforeResult-after-basePrivateAfter-interfaceAfter", target.log);
+        verify(invocation);
+    }
+
+    public void testInterceptsAnnotatedMethodThatOnlyTheProxyHas() throws Exception {
+        AnnotatedAction target = new AnnotatedAction();
+        ProxyFactory proxyFactory = new ProxyFactory(target);
+        proxyFactory.addAdvice(new DelegatingIntroductionInterceptor((IntroducedWorkflow) () -> "introduced"));
+
+        ActionInvocation invocation = createMock(ActionInvocation.class);
+        expect(invocation.getAction()).andStubReturn(proxyFactory.getProxy());
+        invocation.addPreResultListener(annotationWorkflow);
+        replay(invocation);
+
+        assertEquals("introduced", annotationWorkflow.intercept(invocation));
+        assertEquals("interfaceBefore-baseBefore-basePrivateBefore-before", target.log);
+        verify(invocation);
+    }
+
+    public interface IntroducedWorkflow {
+        @Before(priority = 4)
+        String introducedBefore();
     }
 
     private class MockConfigurationProvider implements ConfigurationProvider {

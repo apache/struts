@@ -18,6 +18,8 @@
  */
 package org.apache.struts2.util;
 
+import org.aopalliance.intercept.MethodInterceptor;
+import org.apache.commons.lang3.reflect.MethodUtils;
 import org.apache.struts2.ognl.StrutsProxyCacheFactory;
 import org.junit.Before;
 import org.junit.Test;
@@ -25,10 +27,17 @@ import org.springframework.aop.MethodBeforeAdvice;
 import org.springframework.aop.framework.Advised;
 import org.springframework.aop.framework.ProxyFactory;
 import org.springframework.aop.SpringProxy;
+import org.springframework.aop.support.DelegatingIntroductionInterceptor;
+import org.springframework.aop.TargetSource;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Integration tests for {@link StrutsProxyService} with Spring AOP proxies.
@@ -227,6 +236,181 @@ public class StrutsProxyServiceSpringIntegrationTest {
         assertThat(proxyService.isProxyMember(getValue, nonProxy)).isFalse();
     }
 
+    @Test
+    public void testMethodLookupClassOfJdkDynamicProxyIsTargetClass() {
+        SimpleService proxy = createJdkDynamicProxy(new SimpleServiceImpl());
+
+        assertThat(proxyService.methodLookupClass(proxy)).isEqualTo(SimpleServiceImpl.class);
+        assertThat(proxyService.methodLookupClass(createJdkDynamicProxy(proxy))).isEqualTo(SimpleServiceImpl.class);
+        assertThat(proxyService.methodLookupClass(createJdkDynamicProxy(createCglibProxy(new SimpleServiceImpl()))))
+                .isEqualTo(SimpleServiceImpl.class);
+    }
+
+    @Test
+    public void testMethodLookupClassOfProxyWithIntroductionIsTargetClass() {
+        ProxyFactory proxyFactory = new ProxyFactory(new SimpleServiceImpl());
+        proxyFactory.addAdvice(new DelegatingIntroductionInterceptor(new MultiInterfaceServiceImpl()));
+        Object proxy = proxyFactory.getProxy();
+
+        assertThat(proxy).isInstanceOf(FirstInterface.class);
+        assertThat(proxyService.methodLookupClass(proxy)).isEqualTo(SimpleServiceImpl.class);
+    }
+
+    @Test
+    public void testMethodLookupClassOfOpaqueProxyIsOwnClass() {
+        Object opaqueProxy = createOpaqueProxy(new SimpleServiceImpl());
+        Object opaqueProxyOfProxy = createOpaqueProxy(createJdkDynamicProxy(new SimpleServiceImpl()));
+
+        assertThat(proxyService.methodLookupClass(opaqueProxy)).isEqualTo(opaqueProxy.getClass());
+        assertThat(opaqueProxyOfProxy).isInstanceOf(Advised.class);
+        assertThat(proxyService.methodLookupClass(opaqueProxyOfProxy)).isEqualTo(opaqueProxyOfProxy.getClass());
+    }
+
+    @Test
+    public void testMethodLookupClassOfOpaqueProxyThatRefusesToTellConfigurationIsOwnClass() {
+        ProxyFactory proxyFactory = new ProxyFactory(createJdkDynamicProxy(new SimpleServiceImpl()));
+        proxyFactory.setOpaque(true);
+        proxyFactory.addAdvice((MethodBeforeAdvice) (method, args, target) -> {
+            if (method.getName().equals("getTargetSource")) {
+                throw new SecurityException("refused");
+            }
+        });
+        Object proxy = proxyFactory.getProxy();
+
+        assertThatThrownBy(((Advised) proxy)::getTargetSource).isInstanceOf(SecurityException.class);
+        assertThat(proxyService.methodLookupClass(proxy)).isEqualTo(proxy.getClass());
+    }
+
+    @Test
+    public void testMethodLookupClassIsOwnClassUnlessSpringJdkDynamicProxy() {
+        SimpleServiceImpl nonProxy = new SimpleServiceImpl();
+        SimpleServiceImpl cglibProxy = createCglibProxy(nonProxy);
+        Object otherProxy = createForwardingProxy(nonProxy);
+        Object otherProxyOfSpringProxy = createForwardingProxy(createJdkDynamicProxy(nonProxy));
+        Object proxyWithoutTarget = ProxyFactory.getProxy(SimpleService.class, (MethodInterceptor) invocation -> "advice");
+
+        assertThat(proxyService.methodLookupClass(nonProxy)).isEqualTo(SimpleServiceImpl.class);
+        assertThat(proxyService.methodLookupClass(cglibProxy)).isEqualTo(cglibProxy.getClass());
+        assertThat(proxyService.methodLookupClass(otherProxy)).isEqualTo(otherProxy.getClass());
+        assertThat(proxyService.methodLookupClass(otherProxyOfSpringProxy)).isEqualTo(otherProxyOfSpringProxy.getClass());
+        assertThat(proxyService.methodLookupClass(proxyWithoutTarget)).isEqualTo(proxyWithoutTarget.getClass());
+    }
+
+    @Test
+    public void testInvokeTargetMethodAppliesAdviceOnceToMethodHiddenByJdkDynamicProxy() throws Exception {
+        List<String> advised = new ArrayList<>();
+        Object proxy = createRecordingProxy(new HiddenMethodsServiceImpl(), "advice", advised);
+
+        assertThat(invokeTargetMethod(proxy, "getHidden")).isEqualTo("hidden");
+        assertThat(advised).containsExactly("advice:getHidden");
+    }
+
+    @Test
+    public void testInvokeTargetMethodReachesPackagePrivateMethodBehindJdkDynamicProxy() throws Exception {
+        List<String> advised = new ArrayList<>();
+        Object proxy = createRecordingProxy(new HiddenMethodsServiceImpl(), "advice", advised);
+
+        assertThat(invokeTargetMethod(proxy, "getPackagePrivate")).isEqualTo("package-private");
+        assertThat(advised).containsExactly("advice:getPackagePrivate");
+    }
+
+    @Test
+    public void testInvokeTargetMethodAppliesAllAdviceToMethodExposedByNestedProxies() throws Exception {
+        List<String> advised = new ArrayList<>();
+        Object innerProxy = createRecordingProxy(new HiddenMethodsServiceImpl(), "inner", advised);
+        Object outerProxy = createRecordingProxy(innerProxy, "outer", advised);
+
+        assertThat(invokeTargetMethod(outerProxy, "getValue")).isEqualTo("value");
+        assertThat(advised).containsExactly("outer:getValue", "inner:getValue");
+    }
+
+    @Test
+    public void testInvokeTargetMethodAppliesInnermostAdviceToMethodHiddenByNestedProxies() throws Exception {
+        List<String> advised = new ArrayList<>();
+        Object innerProxy = createRecordingProxy(new HiddenMethodsServiceImpl(), "inner", advised);
+        Object outerProxy = createRecordingProxy(innerProxy, "outer", advised);
+
+        assertThat(invokeTargetMethod(outerProxy, "getHidden")).isEqualTo("hidden");
+        assertThat(advised).containsExactly("inner:getHidden");
+    }
+
+    @Test
+    public void testInvokeTargetMethodCallsMethodExposedByOtherProxyBehindProxy() throws Exception {
+        List<String> advised = new ArrayList<>();
+        Object otherProxy = createForwardingProxy(new MultiInterfaceServiceImpl());
+        Object outerProxy = createRecordingFirstInterfaceProxy(otherProxy, "outer", advised);
+
+        assertThat(invokeTargetMethod(outerProxy, "getSecond")).isEqualTo("second");
+        assertThat(advised).containsExactly("outer:getSecond");
+    }
+
+    @Test
+    public void testInvokeTargetMethodCallsMethodExposedByOpaqueProxyBehindProxy() throws Exception {
+        List<String> advised = new ArrayList<>();
+        ProxyFactory opaqueProxyFactory = new ProxyFactory(new MultiInterfaceServiceImpl());
+        opaqueProxyFactory.setOpaque(true);
+        opaqueProxyFactory.addAdvice(createRecordingAdvice("inner", advised));
+        Object outerProxy = createRecordingFirstInterfaceProxy(opaqueProxyFactory.getProxy(), "outer", advised);
+
+        assertThat(invokeTargetMethod(outerProxy, "getSecond")).isEqualTo("second");
+        assertThat(advised).containsExactly("outer:getSecond", "inner:getSecond");
+    }
+
+    @Test
+    public void testInvokeTargetMethodWrapsExceptionOfMethod() {
+        Object proxy = createRecordingProxy(new HiddenMethodsServiceImpl(), "advice", new ArrayList<>());
+
+        assertThatThrownBy(() -> invokeTargetMethod(proxy, "failHidden"))
+                .isExactlyInstanceOf(InvocationTargetException.class)
+                .cause().isExactlyInstanceOf(Exception.class).hasMessage("hidden failure");
+    }
+
+    @Test
+    public void testInvokeTargetMethodReleasesTargetOfTargetSource() throws Exception {
+        CountingTargetSource targetSource = new CountingTargetSource();
+        ProxyFactory proxyFactory = new ProxyFactory(SimpleService.class, targetSource);
+        Object proxy = proxyFactory.getProxy();
+
+        assertThat(invokeTargetMethod(proxy, "getHidden")).isEqualTo("hidden");
+        assertThat(targetSource.created).isEqualTo(1);
+        assertThat(targetSource.released).isEqualTo(1);
+    }
+
+    private Object invokeTargetMethod(Object proxy, String methodName) throws Exception {
+        return proxyService.invokeTargetMethod(proxy, MethodUtils.getMatchingMethod(proxyService.methodLookupClass(proxy), methodName));
+    }
+
+    private Object createRecordingProxy(Object target, String name, List<String> advised) {
+        ProxyFactory proxyFactory = new ProxyFactory(target);
+        proxyFactory.addAdvice(createRecordingAdvice(name, advised));
+        return proxyFactory.getProxy();
+    }
+
+    private Object createRecordingFirstInterfaceProxy(Object target, String name, List<String> advised) {
+        ProxyFactory proxyFactory = new ProxyFactory(FirstInterface.class);
+        proxyFactory.setTarget(target);
+        proxyFactory.addAdvice(createRecordingAdvice(name, advised));
+        return proxyFactory.getProxy();
+    }
+
+    private MethodBeforeAdvice createRecordingAdvice(String name, List<String> advised) {
+        return (method, args, target) -> advised.add(name + ":" + method.getName());
+    }
+
+    private Object createOpaqueProxy(Object target) {
+        ProxyFactory proxyFactory = new ProxyFactory(target);
+        proxyFactory.setOpaque(true);
+        return proxyFactory.getProxy();
+    }
+
+    /**
+     * A JDK dynamic proxy that is not of Spring.
+     */
+    private Object createForwardingProxy(Object target) {
+        return Proxy.newProxyInstance(getClass().getClassLoader(), target.getClass().getInterfaces(),
+                (proxy, method, args) -> method.invoke(target, args));
+    }
+
     private SimpleService createJdkDynamicProxy(SimpleService target) {
         ProxyFactory proxyFactory = new ProxyFactory(target);
         proxyFactory.addAdvice(createNoOpAdvice());
@@ -262,6 +446,46 @@ public class StrutsProxyServiceSpringIntegrationTest {
         @Override
         public String getValue() {
             return "value";
+        }
+    }
+
+    public static class HiddenMethodsServiceImpl extends SimpleServiceImpl {
+        public String getHidden() {
+            return "hidden";
+        }
+
+        String getPackagePrivate() {
+            return "package-private";
+        }
+
+        public void failHidden() throws Exception {
+            throw new Exception("hidden failure");
+        }
+    }
+
+    private static class CountingTargetSource implements TargetSource {
+        private int created;
+        private int released;
+
+        @Override
+        public Class<?> getTargetClass() {
+            return HiddenMethodsServiceImpl.class;
+        }
+
+        @Override
+        public boolean isStatic() {
+            return false;
+        }
+
+        @Override
+        public Object getTarget() {
+            created++;
+            return new HiddenMethodsServiceImpl();
+        }
+
+        @Override
+        public void releaseTarget(Object target) {
+            released++;
         }
     }
 

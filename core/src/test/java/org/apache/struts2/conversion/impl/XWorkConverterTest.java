@@ -33,6 +33,7 @@ import org.apache.struts2.test.ModelDrivenAction2;
 import org.apache.struts2.test.User;
 import org.apache.struts2.util.Bar;
 import org.apache.struts2.util.Cat;
+import org.apache.struts2.util.CompoundRoot;
 import org.apache.struts2.util.Foo;
 import org.apache.struts2.util.FurColor;
 import org.apache.struts2.util.ValueStack;
@@ -1476,6 +1477,146 @@ public class XWorkConverterTest extends XWorkTestCase {
         ActionContext ac = ActionContext.getContext().withLocale(Locale.US);
         context = ac.getContextMap();
         stack = (OgnlValueStack) ac.getValueStack();
+    }
+
+    public static class LookupRecordingConverter extends XWorkConverter {
+        final Map<String, TypeConverter> converters = new HashMap<>();
+        final List<String> lookups = new ArrayList<>();
+
+        public LookupRecordingConverter() {
+            super();
+        }
+
+        @Override
+        protected Object getConverter(Class clazz, String property) {
+            String lookup = clazz.getSimpleName() + "#" + property;
+            lookups.add(lookup);
+            return converters.get(lookup);
+        }
+    }
+
+    private LookupRecordingConverter lookupRecordingConverter() {
+        LookupRecordingConverter recording = container.inject(LookupRecordingConverter.class);
+        recording.setTypeConverterHolder(new StrutsTypeConverterHolder());
+        return recording;
+    }
+
+    public void testCompoundRootTargetUsesTheLastAccessedBeanAndProperty() {
+        LookupRecordingConverter recording = lookupRecordingConverter();
+        recording.converters.put("User#name", (ctx, target, member, property, value, toClass) -> "converted " + property);
+        context.put(XWorkConverter.LAST_BEAN_CLASS_ACCESSED, User.class);
+        context.put(XWorkConverter.LAST_BEAN_PROPERTY_ACCESSED, "name");
+
+        Object result = recording.convertValue(context, new CompoundRoot(), null, "argument", 1, String.class);
+
+        assertEquals("converted name", result);
+        assertEquals(List.of("User#name"), recording.lookups);
+    }
+
+    public void testCompoundRootTargetReportsTheErrorUnderTheLastAccessedProperty() {
+        LookupRecordingConverter recording = lookupRecordingConverter();
+        recording.converters.put("User#name", (ctx, target, member, property, value, toClass) -> {
+            throw new IllegalArgumentException("expected");
+        });
+        context.put(XWorkConverter.LAST_BEAN_CLASS_ACCESSED, User.class);
+        context.put(XWorkConverter.LAST_BEAN_PROPERTY_ACCESSED, "name");
+        context.put(XWorkConverter.REPORT_CONVERSION_ERRORS, Boolean.TRUE);
+
+        Object result = recording.convertValue(context, new CompoundRoot(), null, "argument", 1, String.class);
+
+        assertEquals(TypeConverter.NO_CONVERSION_POSSIBLE, result);
+        assertEquals(Set.of("name"), ActionContext.of(context).getConversionErrors().keySet());
+    }
+
+    public void testCompoundRootTargetWithoutALastPropertyUsesTheArguments() {
+        LookupRecordingConverter recording = lookupRecordingConverter();
+        context.put(XWorkConverter.LAST_BEAN_CLASS_ACCESSED, User.class);
+        context.remove(XWorkConverter.LAST_BEAN_PROPERTY_ACCESSED);
+
+        recording.convertValue(context, new CompoundRoot(), null, "argument", "1", Integer.class);
+
+        assertEquals(List.of("CompoundRoot#argument"), recording.lookups);
+    }
+
+    public void testPropertyPathLookupFollowsThePropertyLookup() {
+        LookupRecordingConverter recording = lookupRecordingConverter();
+        recording.converters.put("User#cat.name", (ctx, target, member, property, value, toClass) -> "by path");
+        context.put(XWorkConverter.LAST_BEAN_CLASS_ACCESSED, User.class);
+        context.put(ReflectionContextState.CURRENT_PROPERTY_PATH, "cat");
+
+        assertEquals("by path", recording.convertValue(context, new Cat(), null, "name", 1, String.class));
+        assertEquals(List.of("Cat#name", "User#cat.name"), recording.lookups);
+    }
+
+    public void testPropertyLookupWinsOverThePropertyPathLookup() {
+        LookupRecordingConverter recording = lookupRecordingConverter();
+        recording.converters.put("Cat#name", (ctx, target, member, property, value, toClass) -> "by property");
+        context.put(XWorkConverter.LAST_BEAN_CLASS_ACCESSED, User.class);
+        context.put(ReflectionContextState.CURRENT_PROPERTY_PATH, "cat");
+
+        assertEquals("by property", recording.convertValue(context, new Cat(), null, "name", 1, String.class));
+        assertEquals(List.of("Cat#name"), recording.lookups);
+    }
+
+    public void testNullTargetSkipsThePropertyLookup() {
+        LookupRecordingConverter recording = lookupRecordingConverter();
+        context.put(XWorkConverter.LAST_BEAN_CLASS_ACCESSED, User.class);
+        context.put(ReflectionContextState.CURRENT_PROPERTY_PATH, "cat");
+
+        assertEquals(1, recording.convertValue(context, null, null, "name", "1", Integer.class));
+        assertEquals(List.of("User#cat.name"), recording.lookups);
+    }
+
+    public void testNullContextSkipsThePropertyPathLookup() {
+        LookupRecordingConverter recording = lookupRecordingConverter();
+        recording.registerConverter(Foo.class.getName(), (ctx, target, member, property, value, toClass) -> "by class");
+
+        assertEquals("by class", recording.convertValue(null, new Cat(), null, "name", "1", Foo.class));
+        assertEquals(List.of("Cat#name"), recording.lookups);
+    }
+
+    public void testNullPropertyFallsBackToTheClassLevelConverter() {
+        XWorkConverter freshConverter = container.inject(XWorkConverter.class);
+        freshConverter.setTypeConverterHolder(new StrutsTypeConverterHolder());
+        freshConverter.registerConverter(Foo.class.getName(), (ctx, target, member, property, value, toClass) -> "by class");
+
+        assertEquals("by class", freshConverter.convertValue(context, new Cat(), null, null, "1", Foo.class));
+    }
+
+    public void testConversionToStringUsesTheConverterOfTheValueClass() {
+        LookupRecordingConverter recording = lookupRecordingConverter();
+        recording.registerConverter(Cat.class.getName(), (ctx, target, member, property, value, toClass) -> "by value class");
+        recording.registerConverter(String.class.getName(), (ctx, target, member, property, value, toClass) -> "by target class");
+
+        assertEquals("by value class", recording.convertValue(context, null, null, null, new Cat(), String.class));
+        assertEquals("by target class", recording.convertValue(context, null, null, null, new String[]{"a"}, String.class));
+    }
+
+    public void testExceptionFromTheConverterLookupPropagates() {
+        XWorkConverter failing = new XWorkConverter() {
+            @Override
+            protected Object getConverter(Class clazz, String property) {
+                throw new IllegalStateException("lookup failed");
+            }
+        };
+
+        try {
+            failing.convertValue(context, new Cat(), null, "name", "1", Integer.class);
+            fail("the lookup exception must not become a conversion error");
+        } catch (IllegalStateException e) {
+            assertEquals("lookup failed", e.getMessage());
+        }
+    }
+
+    public void testConversionWithoutADefaultConverter() {
+        LookupRecordingConverter recording = lookupRecordingConverter();
+        recording.setDefaultTypeConverter(null);
+        context.put(XWorkConverter.REPORT_CONVERSION_ERRORS, Boolean.TRUE);
+
+        assertEquals(5, recording.convertValue(context, null, null, "age", "5", Integer.class));
+        assertEquals(TypeConverter.NO_CONVERSION_POSSIBLE,
+                recording.convertValue(context, null, null, "age", "abc", Integer.class));
+        assertEquals(Set.of("age"), ActionContext.of(context).getConversionErrors().keySet());
     }
 
 }

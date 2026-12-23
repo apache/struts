@@ -26,6 +26,7 @@ import org.apache.struts2.StrutsJUnit4InternalTestCase;
 import org.apache.struts2.dispatcher.HttpParameters;
 import org.apache.struts2.util.CreateIfNull;
 import org.apache.struts2.util.KeyProperty;
+import org.apache.struts2.util.MemberAccessValueStack;
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.util.ValueStackFactory;
 import org.junit.Test;
@@ -45,7 +46,10 @@ import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
+import static org.mockito.ArgumentMatchers.isA;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.withSettings;
 
 /**
  * Binds parameters with the settings Struts ships, and checks which member received the value.
@@ -230,6 +234,19 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
         container.getInstance(GuardedParameterBinding.class)
                 .bind(mock(ValueStack.class), "customer", action, action, runs::incrementAndGet);
 
+        assertEquals(1, runs.get());
+    }
+
+    @Test
+    public void stackDecliningTheGuardStillBinds() {
+        var runs = new AtomicInteger();
+        var action = new PlainOrderAction();
+        var stack = mock(ValueStack.class, withSettings().extraInterfaces(MemberAccessValueStack.class));
+
+        container.getInstance(GuardedParameterBinding.class)
+                .bind(stack, "customer", action, action, runs::incrementAndGet);
+
+        verify((MemberAccessValueStack) stack).useParameterMemberGuard(isA(StrutsParameterMemberGuard.class));
         assertEquals(1, runs.get());
     }
 

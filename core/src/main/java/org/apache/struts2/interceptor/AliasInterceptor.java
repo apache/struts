@@ -29,6 +29,7 @@ import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.dispatcher.HttpParameters;
 import org.apache.struts2.dispatcher.Parameter;
 import org.apache.struts2.inject.Inject;
+import org.apache.struts2.interceptor.parameter.GuardedParameterBinding;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizer;
 import org.apache.struts2.security.AcceptedPatternsChecker;
 import org.apache.struts2.security.ExcludedPatternsChecker;
@@ -111,6 +112,7 @@ public class AliasInterceptor extends AbstractInterceptor {
     private AcceptedPatternsChecker acceptedPatterns;
     private String additionalExcludeParams;
     private ParameterAuthorizer parameterAuthorizer;
+    private transient GuardedParameterBinding guardedParameterBinding;
 
     @Inject(StrutsConstants.STRUTS_DEVMODE)
     public void setDevMode(String mode) {
@@ -145,6 +147,15 @@ public class AliasInterceptor extends AbstractInterceptor {
     @Inject
     public void setParameterAuthorizer(ParameterAuthorizer parameterAuthorizer) {
         this.parameterAuthorizer = parameterAuthorizer;
+    }
+
+    /**
+     * @param guardedParameterBinding binds an alias while {@code @StrutsParameter} is checked on the member it resolves to
+     * @since 7.6.0
+     */
+    @Inject
+    public void setGuardedParameterBinding(GuardedParameterBinding guardedParameterBinding) {
+        this.guardedParameterBinding = guardedParameterBinding;
     }
 
     /**
@@ -224,14 +235,21 @@ public class AliasInterceptor extends AbstractInterceptor {
                     if (value.isDefined()) {
                         // split follows ChainingInterceptor/WW-5631: parameters.requireAnnotations gates
                         // the request-parameter fallback, chaining.requireAnnotations gates the rest
-                        if ((fromRawRequestParameter || requireChainingAnnotations)
+                        boolean requiresAuthorization = fromRawRequestParameter || requireChainingAnnotations;
+                        if (requiresAuthorization
                                 && !parameterAuthorizer.isAuthorized(alias, authorizationTarget, action)) {
                             LOG.warn("Alias: property [{}] not set on [{}] because it is not annotated with @StrutsParameter",
                                     alias, action.getClass().getName());
                             continue;
                         }
+                        Object aliasValue = value.get();
+                        Runnable binding = () -> newStack.setValue(alias, aliasValue);
                         try {
-                            newStack.setValue(alias, value.get());
+                            if (requiresAuthorization) {
+                                guardedParameterBinding.bind(newStack, alias, authorizationTarget, action, binding);
+                            } else {
+                                binding.run();
+                            }
                         } catch (RuntimeException e) {
                             if (devMode) {
                                 String developerNotification = localizedTextProvider.findText(AliasInterceptor.class, "devmode.notification", ActionContext.getContext().getLocale(), "Developer Notification:\n{0}", new Object[]{

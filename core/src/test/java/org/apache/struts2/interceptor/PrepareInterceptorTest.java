@@ -27,6 +27,9 @@ import org.apache.struts2.Preparable;
 import org.apache.struts2.SimpleFooAction;
 import org.apache.struts2.mock.MockActionInvocation;
 import org.apache.struts2.mock.MockActionProxy;
+import org.apache.struts2.ognl.StrutsProxyCacheFactory;
+import org.apache.struts2.util.StrutsProxyService;
+import org.springframework.aop.framework.ProxyFactory;
 
 import static org.easymock.EasyMock.createMock;
 import static org.easymock.EasyMock.expect;
@@ -136,7 +139,6 @@ public class PrepareInterceptorTest extends TestCase {
 
         replay(mockAction, mockActionProxy, mockActionInvocation);
 
-        PrepareInterceptor interceptor = new PrepareInterceptor();
         String result = interceptor.intercept(mockActionInvocation);
 
         assertEquals("okok", result);
@@ -163,7 +165,6 @@ public class PrepareInterceptorTest extends TestCase {
 
         replay(mockAction, mockActionProxy, mockActionInvocation);
 
-        PrepareInterceptor interceptor = new PrepareInterceptor();
         String result = interceptor.intercept(mockActionInvocation);
 
         assertEquals("okok", result);
@@ -191,10 +192,39 @@ public class PrepareInterceptorTest extends TestCase {
         }
     }
 
+    public void testPrefixedMethodHiddenByProxyIsCalledOnce() throws Exception {
+        HiddenPrepareAction action = new HiddenPrepareAction();
+
+        interceptor.intercept(invocationOf(new ProxyFactory(action).getProxy(), "submit"));
+
+        assertEquals("prepareSubmit prepare ", action.calls.toString());
+    }
+
+    public void testExceptionOfPrefixedMethodHiddenByProxyIsNotWrapped() {
+        Object proxiedAction = new ProxyFactory(new HiddenPrepareAction()).getProxy();
+
+        try {
+            interceptor.intercept(invocationOf(proxiedAction, "fail"));
+            fail("Should not have reached this point.");
+        } catch (Exception e) {
+            assertSame(HiddenPrepareAction.FAILURE, e);
+        }
+    }
+
+    private MockActionInvocation invocationOf(Object action, String method) {
+        MockActionProxy actionProxy = new MockActionProxy();
+        actionProxy.setMethod(method);
+        MockActionInvocation invocation = new MockActionInvocation();
+        invocation.setProxy(actionProxy);
+        invocation.setAction(action);
+        return invocation;
+    }
+
     @Override
     protected void setUp() throws Exception {
         mock = new Mock(ActionInterface.class);
         interceptor = new PrepareInterceptor();
+        interceptor.setProxyService(new StrutsProxyService(new StrutsProxyCacheFactory<>("1000", "basic")));
         mockAction = createMock(ActionInterface.class);
     }
 
@@ -214,6 +244,28 @@ public class PrepareInterceptorTest extends TestCase {
      */
     public interface ActionInterface extends Action, Preparable {
         void prepareSubmit() throws Exception;
+    }
+
+    /**
+     * The prefixed methods are on no interface, so a JDK dynamic proxy does not have them.
+     */
+    public static class HiddenPrepareAction implements Preparable {
+        private static final Exception FAILURE = new Exception("prepareFail");
+
+        private final StringBuilder calls = new StringBuilder();
+
+        @Override
+        public void prepare() {
+            calls.append("prepare ");
+        }
+
+        public void prepareSubmit() {
+            calls.append("prepareSubmit ");
+        }
+
+        public void prepareFail() throws Exception {
+            throw FAILURE;
+        }
     }
 
 }

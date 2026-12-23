@@ -21,9 +21,13 @@ package org.apache.struts2.interceptor;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.ActionInvocation;
+import org.apache.struts2.util.ProxyService;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
 
 /**
  * A utility class for invoking prefixed methods in action class.
@@ -55,6 +59,11 @@ import java.lang.reflect.Method;
  * </ol>
  * <p>
  * <!-- END SNIPPET: javadocPrepareInterceptor -->
+ * <p>
+ * The methods are looked up on the class of the action. For an action behind a JDK dynamic proxy of Spring that is
+ * the class behind the proxy, so the methods do not have to be declared on an interface; they are invoked through
+ * the proxy.
+ * </p>
  *
  * @author Philip Luppens
  * @author tm_jee
@@ -80,7 +89,7 @@ public class PrefixMethodInvocationUtil {
      * </p>
      *
      * <pre>
-     *   invokePrefixMethod(actionInvocation, new String[] { "prepare", "prepareDo" });
+     *   invokePrefixMethod(actionInvocation, new String[] { "prepare", "prepareDo" }, proxyService);
      * </pre>
      *
      * <p>
@@ -109,24 +118,51 @@ public class PrefixMethodInvocationUtil {
      *
      * @param actionInvocation the action invocation
      * @param prefixes         prefixes for method names
+     * @param proxyService     finds and invokes the method when the action is a proxy
      * @throws InvocationTargetException is thrown if invocation of a method failed.
      * @throws IllegalAccessException    is thrown if invocation of a method failed.
+     * @since 7.6.0
      */
+    public static void invokePrefixMethod(ActionInvocation actionInvocation, String[] prefixes,
+                                          ProxyService proxyService) throws InvocationTargetException, IllegalAccessException {
+        Object action = actionInvocation.getAction();
+        // a proxy can have methods that the class behind it does not have, for example from a Spring introduction
+        Collection<Class<?>> actionClasses = new LinkedHashSet<>(List.of(proxyService.methodLookupClass(action), action.getClass()));
+        Method method = findPrefixedMethod(prefixes, getInvokedMethodName(actionInvocation), actionClasses);
+        if (method == null) {
+            return;
+        }
+        if (method.getDeclaringClass().isInstance(action)) {
+            method.invoke(action);
+        } else {
+            proxyService.invokeTargetMethod(action, method);
+        }
+    }
+
+    /**
+     * Invokes the first prefixed method that the class of the action itself exposes, which leaves out the methods that
+     * a JDK dynamic proxy hides.
+     *
+     * @param actionInvocation the action invocation
+     * @param prefixes         prefixes for method names
+     * @throws InvocationTargetException is thrown if invocation of a method failed.
+     * @throws IllegalAccessException    is thrown if invocation of a method failed.
+     * @deprecated since 7.6.0, use {@link #invokePrefixMethod(ActionInvocation, String[], ProxyService)}
+     */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     public static void invokePrefixMethod(ActionInvocation actionInvocation,
                                           String[] prefixes) throws InvocationTargetException, IllegalAccessException {
         Object action = actionInvocation.getAction();
-
-        String methodName = actionInvocation.getProxy().getMethod();
-
-        if (methodName == null) {
-            // if null returns (possible according to the docs), use the default execute
-            methodName = DEFAULT_INVOCATION_METHODNAME;
-        }
-
-        Method method = getPrefixedMethod(prefixes, methodName, action);
+        Method method = getPrefixedMethod(prefixes, getInvokedMethodName(actionInvocation), action);
         if (method != null) {
             method.invoke(action);
         }
+    }
+
+    private static String getInvokedMethodName(ActionInvocation actionInvocation) {
+        String methodName = actionInvocation.getProxy().getMethod();
+        // if null returns (possible according to the docs), use the default execute
+        return methodName == null ? DEFAULT_INVOCATION_METHODNAME : methodName;
     }
 
     /**
@@ -143,15 +179,21 @@ public class PrefixMethodInvocationUtil {
      * @return a {@link Method} if one is found, else <tt>null</tt>.
      */
     public static Method getPrefixedMethod(String[] prefixes, String methodName, Object action) {
+        return findPrefixedMethod(prefixes, methodName, List.of(action.getClass()));
+    }
+
+    private static Method findPrefixedMethod(String[] prefixes, String methodName, Collection<Class<?>> actionClasses) {
         assert (prefixes != null);
         String capitalizedMethodName = capitalizeMethodName(methodName);
         for (String prefix : prefixes) {
             String prefixedMethodName = prefix + capitalizedMethodName;
-            try {
-                return action.getClass().getMethod(prefixedMethodName, EMPTY_CLASS_ARRAY);
-            } catch (NoSuchMethodException e) {
-                // hmm -- OK, try next prefix
-                LOG.debug("Cannot find method [{}] in action [{}]", prefixedMethodName, action);
+            for (Class<?> actionClass : actionClasses) {
+                try {
+                    return actionClass.getMethod(prefixedMethodName, EMPTY_CLASS_ARRAY);
+                } catch (NoSuchMethodException e) {
+                    // hmm -- OK, try next class or prefix
+                    LOG.debug("Cannot find method [{}] in action [{}]", prefixedMethodName, actionClass);
+                }
             }
         }
         return null;

@@ -20,6 +20,14 @@ package org.apache.struts2.interceptor;
 
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.ActionProxy;
+import org.apache.struts2.Preparable;
+import org.apache.struts2.mock.MockActionInvocation;
+import org.apache.struts2.mock.MockActionProxy;
+import org.apache.struts2.ognl.StrutsProxyCacheFactory;
+import org.apache.struts2.util.ProxyService;
+import org.apache.struts2.util.StrutsProxyService;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.aop.support.DelegatingIntroductionInterceptor;
 import junit.framework.TestCase;
 import static org.easymock.EasyMock.*;
 
@@ -231,7 +239,78 @@ public class PrefixMethodInvocationUtilTest extends TestCase {
 	}
 
 
+	public void testInvokePrefixMethodHiddenByProxy() throws Exception {
+		Action1 action = new Action1();
 
+		invokePrefixMethod(new ProxyFactory(action).getProxy(), "save");
+
+		assertTrue(action.prepareSaveInvoked);
+		assertFalse(action.prepareDoSaveInvoked);
+	}
+
+	public void testInvokeSecondPrefixMethodHiddenByProxy() throws Exception {
+		Action1 action = new Action1();
+
+		invokePrefixMethod(new ProxyFactory(action).getProxy(), "cancel");
+
+		assertTrue(action.prepareDoCancelInvoked);
+	}
+
+	public void testInvokePrefixMethodThatOnlyTheProxyHas() throws Exception {
+		Action1 action = new Action1();
+		CancelPreparer introduced = createStrictMock(CancelPreparer.class);
+		introduced.prepareCancel();
+		replay(introduced);
+		ProxyFactory proxyFactory = new ProxyFactory(action);
+		proxyFactory.addAdvice(new DelegatingIntroductionInterceptor(introduced));
+
+		invokePrefixMethod(proxyFactory.getProxy(), "cancel");
+
+		assertFalse(action.prepareDoCancelInvoked);
+		verify(introduced);
+	}
+
+	public void testInvokePrefixMethodOfDefaultMethod() throws Exception {
+		Action1 action = new Action1();
+
+		invokePrefixMethod(action, null);
+
+		assertTrue(action.prepareExecuteInvoked);
+	}
+
+	public void testInvokePrefixMethodOfActionItselfDirectly() throws Exception {
+		Action1 action = new Action1();
+		ProxyService proxyService = createStrictMock(ProxyService.class);
+		proxyService.methodLookupClass(action);
+		expectLastCall().andReturn(Action1.class);
+		replay(proxyService);
+
+		invokePrefixMethod(action, "save", proxyService);
+
+		assertTrue(action.prepareSaveInvoked);
+		verify(proxyService);
+	}
+
+	private void invokePrefixMethod(Object action, String methodName) throws Exception {
+		invokePrefixMethod(action, methodName, new StrutsProxyService(new StrutsProxyCacheFactory<>("1000", "basic")));
+	}
+
+	private void invokePrefixMethod(Object action, String methodName, ProxyService proxyService) throws Exception {
+		MockActionProxy actionProxy = new MockActionProxy();
+		actionProxy.setMethod(methodName);
+		MockActionInvocation actionInvocation = new MockActionInvocation();
+		actionInvocation.setProxy(actionProxy);
+		actionInvocation.setAction(action);
+
+		PrefixMethodInvocationUtil.invokePrefixMethod(
+				actionInvocation,
+				new String[] { "prepare", "prepareDo" },
+				proxyService);
+	}
+
+	public interface CancelPreparer {
+		void prepareCancel();
+	}
 
 	/**
 	 * Just a simple object for testing method invocation on its methods.
@@ -239,13 +318,23 @@ public class PrefixMethodInvocationUtilTest extends TestCase {
 	 * @author tm_jee
 	 * @version $Date$ $Id$
 	 */
-	public static class Action1 {
+	public static class Action1 implements Preparable {
 
+		boolean prepareExecuteInvoked = false;
 		boolean prepareSaveInvoked = false;
 		boolean prepareDoSaveInvoked = false;
 		boolean prepareSubmitInvoked = false;
 		boolean prepareDoCancelInvoked = false;
 
+
+		@Override
+		public void prepare() {
+		}
+
+		// default method
+		public void prepareExecute() {
+			prepareExecuteInvoked = true;
+		}
 
 		// save
 		public void prepareSave() {

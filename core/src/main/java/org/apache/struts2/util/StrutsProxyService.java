@@ -28,15 +28,20 @@ import org.hibernate.Hibernate;
 import org.hibernate.proxy.HibernateProxy;
 import org.springframework.aop.TargetClassAware;
 import org.springframework.aop.framework.Advised;
+import org.springframework.aop.framework.AdvisedSupport;
+import org.springframework.aop.framework.AopProxy;
 import org.springframework.aop.framework.AopProxyUtils;
+import org.springframework.aop.framework.DefaultAopProxyFactory;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.aop.SpringProxy;
 import org.springframework.util.ClassUtils;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Member;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 
 import static java.lang.reflect.Modifier.isPublic;
 import static java.lang.reflect.Modifier.isStatic;
@@ -91,6 +96,73 @@ public class StrutsProxyService implements ProxyService {
         } catch (LinkageError ignored) {
             return candidateClass;
         }
+    }
+
+    @Override
+    public Class<?> methodLookupClass(Object candidate) {
+        if (!isSpringJdkProxy(candidate)) {
+            return candidate.getClass();
+        }
+        return ultimateTargetClassOf(((Advised) innermostSpringJdkProxy(candidate)).getTargetClass());
+    }
+
+    @Override
+    public Object invokeTargetMethod(Object proxy, Method targetMethod) throws IllegalAccessException, InvocationTargetException {
+        Method exposedMethod = MethodUtils.getAccessibleMethod(proxy.getClass(), targetMethod.getName());
+        if (exposedMethod != null) {
+            return exposedMethod.invoke(proxy);
+        }
+        return invokeThroughHandler(innermostSpringJdkProxy(proxy), targetMethod);
+    }
+
+    /**
+     * The handler of a Spring proxy applies the advice to any method of the target, exposed by the proxy or not.
+     */
+    private Object invokeThroughHandler(Object jdkProxy, Method targetMethod) throws InvocationTargetException {
+        try {
+            return Proxy.getInvocationHandler(jdkProxy).invoke(jdkProxy, targetMethod, null);
+        } catch (Throwable e) {
+            throw new InvocationTargetException(e);
+        }
+    }
+
+    private Object innermostSpringJdkProxy(Object jdkProxy) {
+        Object target = AopProxyUtils.getSingletonTarget(jdkProxy);
+        return isSpringJdkProxy(target) ? innermostSpringJdkProxy(target) : jdkProxy;
+    }
+
+    /**
+     * Check whether the given object is a JDK dynamic proxy of Spring that tells the class of its target. The handler
+     * of any other JDK dynamic proxy might not accept a method that the proxy does not expose.
+     */
+    private boolean isSpringJdkProxy(Object object) {
+        if (object == null || !Proxy.isProxyClass(object.getClass())) {
+            return false;
+        }
+        try {
+            return Proxy.getInvocationHandler(object) instanceof AopProxy && object instanceof Advised advised
+                    && advised.getTargetClass() != null && exposesOwnConfiguration(object);
+        } catch (LinkageError | RuntimeException ignored) {
+            // the advice of an opaque proxy runs around these calls and can refuse them
+            return false;
+        }
+    }
+
+    /**
+     * Check whether the given Spring proxy exposes its own configuration. An opaque proxy around another Spring proxy
+     * passes the calls to {@link Advised} on, so it exposes the configuration of that proxy. Spring proxies are equal
+     * if their configuration is.
+     * <p>
+     * The parameter is not of a Spring type, because the container lists the methods of this class also when Spring is
+     * not on the class path.
+     */
+    private boolean exposesOwnConfiguration(Object springProxy) {
+        Advised advised = (Advised) springProxy;
+        AdvisedSupport configuration = new AdvisedSupport(advised.getProxiedInterfaces());
+        configuration.addAdvisors(advised.getAdvisors());
+        configuration.setTargetSource(advised.getTargetSource());
+        return Proxy.getInvocationHandler(springProxy)
+                .equals(new DefaultAopProxyFactory().createAopProxy(configuration));
     }
 
     @Override

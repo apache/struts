@@ -40,8 +40,9 @@ import static org.apache.struts2.util.DebugUtils.notifyDeveloperOfError;
  * stack root. Once that member is authorized for the parameter's depth, OGNL goes on along the path through it, and
  * the objects it reaches are covered by that depth even if they also stand in the root. On the object the root segment
  * was resolved on, a later member is still judged, unless it is the same member again or the setter through which the
- * null handler stores a newly created root. The {@link org.apache.struts2.ModelDriven} model is exempt by identity as
- * it is in {@link StrutsParameterAuthorizer#isAuthorized}.
+ * null handler stores a newly created root. The null handler may store it on another object standing in the root; that
+ * object's setter is judged. The {@link org.apache.struts2.ModelDriven} model is exempt by identity as it is in
+ * {@link StrutsParameterAuthorizer#isAuthorized}.
  * <p>
  * The first refused member refuses the whole parameter: every later member is refused and {@link #hasRefused()} tells
  * {@link org.apache.struts2.ognl.accessor.CompoundRootAccessor} to stop walking the root.
@@ -79,7 +80,7 @@ final class StrutsParameterMemberGuard implements ParameterMemberGuard {
         if (rootOwner != null) {
             return permitsPastRootSegment(owner, member, propertyName);
         }
-        if (owner == null || owner != exemptModel && root.stream().noneMatch(candidate -> candidate == owner)) {
+        if (owner == null || owner != exemptModel && !standsInRoot(owner)) {
             return true;
         }
         if (owner != exemptModel && !isResolvedMemberAuthorized(owner, member, propertyName)) {
@@ -97,14 +98,33 @@ final class StrutsParameterMemberGuard implements ParameterMemberGuard {
     }
 
     private boolean permitsPastRootSegment(Object owner, Member member, String propertyName) {
-        if (owner != rootOwner
-                || owner == exemptModel
-                || member.equals(rootMember)
-                || isCreatingMissingRoot(member, propertyName)
+        if (owner == exemptModel
+                || isCoveredByRootSegment(owner, member, propertyName)
                 || isResolvedMemberAuthorized(owner, member, propertyName)) {
             return true;
         }
         return refuse(owner, member);
+    }
+
+    private boolean isCoveredByRootSegment(Object owner, Member member, String propertyName) {
+        if (owner == rootOwner) {
+            return member.equals(rootMember) || isCreatingMissingRoot(member, propertyName);
+        }
+        return !isStoringRootOnAnotherObject(owner, member, propertyName);
+    }
+
+    private boolean standsInRoot(Object owner) {
+        return root.stream().anyMatch(candidate -> candidate == owner);
+    }
+
+    private boolean isStoringRootOnAnotherObject(Object owner, Member member, String propertyName) {
+        return paramDepth > 0
+                && propertyName != null
+                && propertyName.equals(rootProperty)
+                && member instanceof Method setter
+                && setter.getParameterCount() == 1
+                && owner != null
+                && standsInRoot(owner);
     }
 
     private boolean refuse(Object owner, Member member) {

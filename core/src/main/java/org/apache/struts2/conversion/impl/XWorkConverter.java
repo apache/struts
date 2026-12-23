@@ -294,6 +294,8 @@ public class XWorkConverter extends DefaultTypeConverter {
 
     /**
      * The class and property name a converter is looked up by; the class is null when there is no target.
+     *
+     * @since 7.6.0
      */
     private record BeanProperty(Class<?> beanClass, String name) {
     }
@@ -302,7 +304,7 @@ public class XWorkConverter extends DefaultTypeConverter {
         if (target == null) {
             return new BeanProperty(null, property);
         }
-        // this is to handle weird issues with setValue with a different type
+        // the target is the whole stack here; the accessors record the bean being set in the context
         if (target instanceof CompoundRoot && context != null) {
             Object lastClass = context.get(LAST_BEAN_CLASS_ACCESSED);
             Object lastProperty = context.get(LAST_BEAN_PROPERTY_ACCESSED);
@@ -334,7 +336,6 @@ public class XWorkConverter extends DefaultTypeConverter {
     }
 
     private TypeConverter findPropertyPathConverter(Map<String, Object> context, String property) {
-        // ok, let's see if we can look it up by path as requested in XW-297
         Object lastPropertyPath = context.get(ReflectionContextState.CURRENT_PROPERTY_PATH);
         Class<?> clazz = (Class<?>) context.get(LAST_BEAN_CLASS_ACCESSED);
         if (lastPropertyPath == null || clazz == null) {
@@ -345,10 +346,8 @@ public class XWorkConverter extends DefaultTypeConverter {
 
     private TypeConverter findClassConverter(Object value, Class toClass) {
         if (toClass.equals(String.class) && value != null && !value.getClass().equals(String[].class)) {
-            // when converting to a string, use the source target's class's converter
             return lookup(value.getClass());
         }
-        // when converting from a string, use the toClass's converter
         return lookup(toClass);
     }
 

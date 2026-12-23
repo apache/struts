@@ -26,6 +26,7 @@ import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.action.CookiesAware;
 import org.apache.struts2.inject.Inject;
+import org.apache.struts2.interceptor.parameter.GuardedParameterBinding;
 import org.apache.struts2.interceptor.parameter.ParameterAllowlister;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizer;
 import org.apache.struts2.interceptor.parameter.ParameterPath;
@@ -205,6 +206,7 @@ public class CookieInterceptor extends AbstractInterceptor {
     private transient ParameterAuthorizer parameterAuthorizer;
     private transient ParameterAllowlister parameterAllowlister;
     private transient OgnlUtil ognlUtil;
+    private transient GuardedParameterBinding guardedParameterBinding;
 
     @Inject
     public void setExcludedPatternsChecker(ExcludedPatternsChecker excludedPatternsChecker) {
@@ -237,6 +239,15 @@ public class CookieInterceptor extends AbstractInterceptor {
     @Inject
     public void setParameterAllowlister(ParameterAllowlister parameterAllowlister) {
         this.parameterAllowlister = parameterAllowlister;
+    }
+
+    /**
+     * @param guardedParameterBinding binds a cookie while {@code @StrutsParameter} is checked on the member it resolves to
+     * @since 7.6.0
+     */
+    @Inject
+    public void setGuardedParameterBinding(GuardedParameterBinding guardedParameterBinding) {
+        this.guardedParameterBinding = guardedParameterBinding;
     }
 
     /**
@@ -373,7 +384,8 @@ public class CookieInterceptor extends AbstractInterceptor {
     /**
      * Authorizes the cookie against {@link ParameterAuthorizer}, primes OGNL allowlist for any nested path via
      * {@link ParameterAllowlister}, then delegates to the legacy {@link #populateCookieValueIntoStack(String, String,
-     * Map, ValueStack)} hook so existing subclass overrides continue to participate. Override this method to customize
+     * Map, ValueStack)} hook so existing subclass overrides continue to participate. The hook runs through
+     * {@link GuardedParameterBinding}, which also checks the member the cookie resolves to. Override this method to customize
      * the authorization behavior itself.
      *
      * @param cookieName  cookie name (potentially an OGNL path; {@code ACCEPTED_PATTERN} restricts the character set)
@@ -402,7 +414,8 @@ public class CookieInterceptor extends AbstractInterceptor {
         } else {
             parameterAllowlister.primeAllowlistForParsedPath(path, target, action);
         }
-        populateCookieValueIntoStack(cookieName, cookieValue, cookiesMap, stack);
+        guardedParameterBinding.bind(stack, cookieName, target, action,
+                () -> populateCookieValueIntoStack(cookieName, cookieValue, cookiesMap, stack));
     }
 
     /**

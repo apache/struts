@@ -34,5 +34,23 @@
             <result name="error" type="mock"/>
         </action>
 
+        <action name="aliasFromRequestTest" class="org.apache.struts2.interceptor.AliasInterceptorTest$DashboardAction">
+            <param name="aliases">#{ "ownerParameter" : "top['owner']", "titleParameter" : "bottom['title']", "failingParameter" : "failing" }</param>
+            <interceptor-ref name="alias"/>
+            <result name="success" type="mock"/>
+        </action>
+
+        <action name="aliasFromStackTest" class="org.apache.struts2.interceptor.AliasInterceptorTest$DashboardAction">
+            <param name="aliases">#{ "source" : "top['owner']", "titleSource" : "bottom['title']" }</param>
+            <interceptor-ref name="alias"/>
+            <result name="success" type="mock"/>
+        </action>
+
+        <action name="failingAliasFromStackTest" class="org.apache.struts2.interceptor.AliasInterceptorTest$DashboardAction">
+            <param name="aliases">#{ "source" : "failing" }</param>
+            <interceptor-ref name="alias"/>
+            <result name="success" type="mock"/>
+        </action>
+
     </package>
 </struts>

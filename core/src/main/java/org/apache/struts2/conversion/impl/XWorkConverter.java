@@ -359,7 +359,7 @@ public class XWorkConverter extends DefaultTypeConverter {
             LOG.debug("Falling back to default type converter [{}]", defaultTypeConverter);
             return defaultTypeConverter.convertValue(context, target, member, property, value, toClass);
         }
-        LOG.debug("Falling back to Ognl's default type conversion");
+        LOG.debug("Falling back to the built-in type conversion");
         return super.convertValue(value, toClass);
     }
 

@@ -560,24 +560,27 @@ public class XWorkConverter extends DefaultTypeConverter {
      */
     private void processClassLevelAnnotations(Map<String, Object> mapping, Class clazz) {
         for (Annotation annotation : clazz.getAnnotations()) {
-            if (!(annotation instanceof Conversion conversion)) {
-                continue;
-            }
-            for (TypeConversion tc : conversion.conversions()) {
-                String key = resolveKey(tc.type(), tc.rule(), tc.key());
-                if (key == null) {
-                    LOG.warn("Ignoring @TypeConversion [{}/{}] declared on [{}]: no key was given and a class level annotation has no property name to derive one from",
-                            tc.converter(), tc.converterClass(), clazz.getName());
-                    continue;
+            if (annotation instanceof Conversion conversion) {
+                for (TypeConversion tc : conversion.conversions()) {
+                    registerClassLevelConversion(mapping, tc, clazz);
                 }
-                if (mapping.containsKey(key)) {
-                    continue;
-                }
-                LOG.debug("TypeConversion [{}/{}] declared on [{}] resolved to key [{}]",
-                        tc.converter(), tc.converterClass(), clazz.getName(), key);
-                annotationProcessor.process(mapping, tc, key);
             }
         }
+    }
+
+    private void registerClassLevelConversion(Map<String, Object> mapping, TypeConversion tc, Class clazz) {
+        String key = resolveKey(tc.type(), tc.rule(), tc.key());
+        if (key == null) {
+            LOG.warn("Ignoring @TypeConversion [{}/{}] declared on [{}]: no key was given and a class level annotation has no property name to derive one from",
+                    tc.converter(), tc.converterClass(), clazz.getName());
+            return;
+        }
+        if (mapping.containsKey(key)) {
+            return;
+        }
+        LOG.debug("TypeConversion [{}/{}] declared on [{}] resolved to key [{}]",
+                tc.converter(), tc.converterClass(), clazz.getName(), key);
+        annotationProcessor.process(mapping, tc, key);
     }
 
     /**

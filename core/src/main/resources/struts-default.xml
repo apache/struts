@@ -200,10 +200,7 @@
                 <interceptor-ref name="httpMethod"/>
                 <interceptor-ref name="actionExtension"/>
                 <interceptor-ref name="i18n"/>
-                <interceptor-ref name="csp">
-                    <param name="disabled">false</param>
-                    <param name="enforcingMode">false</param>
-                </interceptor-ref>
+                <interceptor-ref name="csp"/>
                 <interceptor-ref name="prepare"/>
                 <interceptor-ref name="chain"/>
                 <interceptor-ref name="scopedModelDriven"/>

@@ -944,6 +944,14 @@ public final class StrutsConstants {
     public static final String STRUTS_EXECUTOR_PROVIDER = "struts.executor.provider";
 
     /**
+     * Selects the {@link org.apache.struts2.interceptor.csp.CspMode} of the {@code csp} interceptor wherever a stack
+     * uses it without setting the mode with a param. A stack without that interceptor sends no header in any mode.
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_CSP_MODE = "struts.csp.mode";
+
+    /**
      * See {@link org.apache.struts2.interceptor.csp.CspNonceReader}
      *
      * @since 6.8.0

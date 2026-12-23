@@ -42,8 +42,10 @@ import static org.apache.struts2.util.DebugUtils.notifyDeveloperOfError;
  * stack root. Once that member is authorized for the parameter's depth, OGNL goes on along the path through it, and
  * the objects it reaches are covered by that depth even if they also stand in the root. On the object the root segment
  * was resolved on, a later member is still judged, unless it is the same member again or the setter or public field
- * through which the null handler stores a newly created root. The null handler may store it on another object standing in the root; that
- * object's setter is judged. The {@link org.apache.struts2.ModelDriven} model is exempt by identity as it is in
+ * through which the null handler stores a newly created root. The null handler may store it on another object standing
+ * in the root; that object's setter is judged. So is any setter of the root segment's property name on another root
+ * object, also when the path itself repeats the name, as {@code parent.parent.name} does. The
+ * {@link org.apache.struts2.ModelDriven} model is exempt by identity as it is in
  * {@link StrutsParameterAuthorizer#isAuthorized}.
  * <p>
  * The first refused member refuses the whole parameter: every later member is refused and {@link #hasRefused()} tells
@@ -120,13 +122,15 @@ final class StrutsParameterMemberGuard implements ParameterMemberGuard {
     }
 
     private boolean isStoringRootOnAnotherObject(Object owner, Member member, String propertyName) {
-        return paramDepth > 0
-                && propertyName != null
-                && propertyName.equals(rootProperty)
+        return isRootPropertyOfNestedParameter(propertyName)
                 && member instanceof Method setter
                 && setter.getParameterCount() == 1
                 && owner != null
                 && standsInRoot(owner);
+    }
+
+    private boolean isRootPropertyOfNestedParameter(String propertyName) {
+        return paramDepth > 0 && propertyName != null && propertyName.equals(rootProperty);
     }
 
     private boolean refuse(Object owner, Member member) {
@@ -152,10 +156,8 @@ final class StrutsParameterMemberGuard implements ParameterMemberGuard {
      * the getter returns: a wider getter, or the erased one of a generic base class, is a legitimate pair for it.
      */
     private boolean isCreatingMissingRoot(Member member, String propertyName) {
-        return paramDepth > 0
+        return isRootPropertyOfNestedParameter(propertyName)
                 && rootMember instanceof Method getter
-                && propertyName != null
-                && propertyName.equals(rootProperty)
                 && isStoreFor(getter.getReturnType(), member);
     }
 

@@ -34,26 +34,26 @@
             <result name="error" type="mock"/>
         </action>
 
-        <action name="aliasFromRequestTest" class="org.apache.struts2.interceptor.AliasInterceptorTest$DashboardAction">
+        <action name="aliasFromRequestTest" class="org.apache.struts2.interceptor.AliasInterceptorTest$AliasedDashboardAction">
             <param name="aliases">#{ "ownerParameter" : "top['owner']", "titleParameter" : "bottom['title']", "failingParameter" : "failing" }</param>
             <interceptor-ref name="alias"/>
             <result name="success" type="mock"/>
         </action>
 
-        <action name="aliasFromStackTest" class="org.apache.struts2.interceptor.AliasInterceptorTest$DashboardAction">
+        <action name="aliasFromStackTest" class="org.apache.struts2.interceptor.AliasInterceptorTest$AliasedDashboardAction">
             <param name="aliases">#{ "source" : "top['owner']", "titleSource" : "bottom['title']" }</param>
             <interceptor-ref name="alias"/>
             <result name="success" type="mock"/>
         </action>
 
-        <action name="aliasToModelTest" class="org.apache.struts2.interceptor.AliasInterceptorTest$OrderAction">
+        <action name="aliasToModelTest" class="org.apache.struts2.interceptor.parameter.MemberBindingFixtures$OrderAction">
             <param name="aliases">#{ "customerParameter" : "customer" }</param>
             <interceptor-ref name="modelDriven"/>
             <interceptor-ref name="alias"/>
             <result name="success" type="mock"/>
         </action>
 
-        <action name="failingAliasFromStackTest" class="org.apache.struts2.interceptor.AliasInterceptorTest$DashboardAction">
+        <action name="failingAliasFromStackTest" class="org.apache.struts2.interceptor.AliasInterceptorTest$AliasedDashboardAction">
             <param name="aliases">#{ "source" : "failing" }</param>
             <interceptor-ref name="alias"/>
             <result name="success" type="mock"/>

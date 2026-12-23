@@ -421,6 +421,9 @@ public class CookieInterceptor extends AbstractInterceptor {
     /**
      * Hook that populate cookie value into value stack (hence the action)
      * if the criteria is satisfied (if the cookie value matches with those configured).
+     * <p>
+     * It receives cookies authorized by name. The member a cookie resolves to is checked while this method runs, and a
+     * cookie refused there is not bound but stays in {@code cookiesMap}.
      *
      * @param cookieName cookie name
      * @param cookieValue cookie value

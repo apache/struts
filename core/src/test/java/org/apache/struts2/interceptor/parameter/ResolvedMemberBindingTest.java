@@ -19,18 +19,25 @@
 package org.apache.struts2.interceptor.parameter;
 
 import org.apache.struts2.ActionContext;
-import org.apache.struts2.ActionSupport;
 import org.apache.struts2.ModelDriven;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsJUnit4InternalTestCase;
 import org.apache.struts2.dispatcher.HttpParameters;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.AccountAction;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.DashboardAction;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.Invoice;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.InvoiceAction;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.Order;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.OrderAction;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.Panel;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.PlainOrderAction;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.SanityAction;
 import org.apache.struts2.util.CreateIfNull;
 import org.apache.struts2.util.KeyProperty;
 import org.apache.struts2.util.MemberAccessValueStack;
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.util.ValueStackFactory;
 import org.junit.Test;
-import org.springframework.aop.framework.ProxyFactory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -42,6 +49,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
+import static org.apache.struts2.interceptor.parameter.MemberBindingFixtures.proxyOf;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
@@ -92,14 +100,14 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
 
     @Test
     public void capitalisedNameDoesNotReachTheAction() {
-        var action = new OrderAction(new Order());
+        var action = new OrderAction();
 
         apply(action, "Customer", "anna");
 
         assertEquals("guest", action.customer);
         assertEquals("bound", action.sanity);
 
-        var twin = new OrderAction(new Order());
+        var twin = new OrderAction();
 
         apply(twin, "customer", "anna");
 
@@ -170,7 +178,7 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
 
     @Test
     public void annotatedMemberOfTheActionBinds() {
-        var actions = List.of(new PersonPageAction(), new OrderAction(new Order()),
+        var actions = List.of(new PersonPageAction(), new OrderAction(),
                 new InvoiceAction(proxyOf(new Invoice())), new AccountAction(Map.of("currency", "EUR")),
                 new BookingAction(), new DashboardAction());
 
@@ -299,21 +307,6 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
         return stack;
     }
 
-    private static Invoice proxyOf(Invoice invoice) {
-        var factory = new ProxyFactory(invoice);
-        factory.setProxyTargetClass(true);
-        return (Invoice) factory.getProxy();
-    }
-
-    public abstract static class SanityAction extends ActionSupport {
-        String sanity;
-
-        @StrutsParameter
-        public void setSanity(String sanity) {
-            this.sanity = sanity;
-        }
-    }
-
     public static class Person {
         private String name;
 
@@ -360,74 +353,6 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
         }
     }
 
-    public static class Order {
-        public String customer;
-    }
-
-    public static class PlainOrderAction extends SanityAction {
-        String customer = "guest";
-
-        public void setCustomer(String customer) {
-            this.customer = customer;
-        }
-    }
-
-    public static class OrderAction extends PlainOrderAction implements ModelDriven<Order> {
-        private final Order model;
-
-        OrderAction(Order model) {
-            this.model = model;
-        }
-
-        @Override
-        public Order getModel() {
-            return model;
-        }
-    }
-
-    public static class Invoice {
-        private String customer;
-
-        public String getCustomer() {
-            return customer;
-        }
-
-        public void setCustomer(String customer) {
-            this.customer = customer;
-        }
-    }
-
-    public static class InvoiceAction extends PlainOrderAction implements ModelDriven<Invoice> {
-        private final Invoice model;
-
-        InvoiceAction(Invoice model) {
-            this.model = model;
-        }
-
-        @Override
-        public Invoice getModel() {
-            return model;
-        }
-    }
-
-    public static class AccountAction extends SanityAction implements ModelDriven<Map<String, Object>> {
-        private final Map<String, Object> model;
-        String owner = "alice";
-
-        AccountAction(Map<String, Object> model) {
-            this.model = model;
-        }
-
-        public void setOwner(String owner) {
-            this.owner = owner;
-        }
-
-        @Override
-        public Map<String, Object> getModel() {
-            return model;
-        }
-    }
-
     public static class Seat {
         private String holder;
 
@@ -455,42 +380,6 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
 
         public Seat getSeat(int number) {
             return List.of(reserved).get(number);
-        }
-    }
-
-    public static class Panel {
-        private String title = "title";
-
-        public String getTitle() {
-            return title;
-        }
-
-        public void setTitle(String title) {
-            this.title = title;
-        }
-    }
-
-    public static class DashboardAction extends SanityAction {
-        private final Panel top = new Panel();
-        private final Panel bottom = new Panel();
-        String owner = "alice";
-
-        @StrutsParameter(depth = 1)
-        public Panel getTop() {
-            return top;
-        }
-
-        @StrutsParameter(depth = 1)
-        public Panel getBottom() {
-            return bottom;
-        }
-
-        public String getOwner() {
-            return owner;
-        }
-
-        public void setOwner(String owner) {
-            this.owner = owner;
         }
     }
 

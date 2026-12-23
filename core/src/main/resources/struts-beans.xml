@@ -186,7 +186,8 @@
           class="org.apache.struts2.ognl.StrutsParameterNodeGuard"/>
     <bean class="org.apache.struts2.ognl.ProviderAllowlist"/>
     <bean class="org.apache.struts2.ognl.ThreadAllowlist"/>
-    <bean class="org.apache.struts2.interceptor.parameter.GuardedParameterBinding"/>
+    <bean type="org.apache.struts2.interceptor.parameter.GuardedParameterBinding"
+          class="org.apache.struts2.interceptor.parameter.StrutsGuardedParameterBinding"/>
     <bean class="org.apache.struts2.ognl.SecurityMemberAccessConfig"/>
 
     <bean type="org.apache.struts2.util.TextParser" name="struts"

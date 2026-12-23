@@ -576,7 +576,7 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         interceptor.setRequireAnnotations(Boolean.TRUE.toString());
         var drifted = new DriftedAuthorizer(authorizer);
         interceptor.setParameterAuthorizer(drifted);
-        var binding = new GuardedParameterBinding();
+        var binding = new StrutsGuardedParameterBinding();
         binding.setParameterAuthorizer(drifted);
         binding.setEnforceOnResolvedMember(enforceOnResolvedMember);
         interceptor.setGuardedParameterBinding(binding);

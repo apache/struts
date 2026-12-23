@@ -327,6 +327,38 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         assertFalse(permitsAfterRootGetter(action, StoringAction.class.getMethod("setNested", String.class)));
     }
 
+    public void testCreatedRootIsNotStoredThroughAnUnannotatedSetterOfAnotherObject() {
+        var lower = new LowerAction();
+        var upper = new UpperAction();
+        stack.push(lower);
+        stack.push(upper);
+
+        bind(upper, upper, "nested.name");
+
+        assertNull(upper.nested);
+    }
+
+    public void testCreatedRootIsStoredThroughAnAnnotatedSetterOfAnotherObject() {
+        var lower = new LowerAction();
+        var upper = new AnnotatedUpperAction();
+        stack.push(lower);
+        stack.push(upper);
+
+        bind(upper, upper, "nested.name");
+
+        assertEquals("value", upper.nested.name);
+    }
+
+    public void testRepeatedPropertyNameBindsThroughANestedObjectAlsoInTheRoot() {
+        var action = new DeepAction();
+        stack.push(action.nested);
+        stack.push(action);
+
+        bind(action, action, "nested.nested.name");
+
+        assertEquals("value", action.nested.nested.name);
+    }
+
     public void testOgnlValueStackAppliesTheGuard() {
         assertTrue(((MemberAccessValueStack) stack).useParameterMemberGuard(null));
     }
@@ -528,6 +560,53 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
 
         public void putNested(Nested nested) {
             this.nested = nested;
+        }
+    }
+
+    public static class LowerAction {
+        private Nested nested;
+
+        @StrutsParameter(depth = 1)
+        public Nested getNested() {
+            return nested;
+        }
+
+        public void setNested(Nested nested) {
+            this.nested = nested;
+        }
+    }
+
+    public static class UpperAction {
+        private Nested nested;
+
+        public void setNested(Nested nested) {
+            this.nested = nested;
+        }
+    }
+
+    public static class AnnotatedUpperAction {
+        private Nested nested;
+
+        @StrutsParameter(depth = 1)
+        public void setNested(Nested nested) {
+            this.nested = nested;
+        }
+    }
+
+    public static class NestedHolder extends Nested {
+        private final Nested nested = new Nested();
+
+        public Nested getNested() {
+            return nested;
+        }
+    }
+
+    public static class DeepAction {
+        private final NestedHolder nested = new NestedHolder();
+
+        @StrutsParameter(depth = 2)
+        public NestedHolder getNested() {
+            return nested;
         }
     }
 }

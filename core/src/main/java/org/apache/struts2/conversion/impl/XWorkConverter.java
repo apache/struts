@@ -276,92 +276,92 @@ public class XWorkConverter extends DefaultTypeConverter {
      */
     @Override
     public Object convertValue(Map<String, Object> context, Object target, Member member, String property, Object value, Class toClass) {
-        //
-        // Process the conversion using the default mappings, if one exists
-        //
-        TypeConverter tc = null;
-
-        if ((value != null) && (toClass == value.getClass())) {
+        if (value != null && toClass == value.getClass()) {
             return value;
         }
 
-        // allow this method to be called without any context
-        // i.e. it can be called with as little as "Object value" and "Class toClass"
-        if (target != null) {
-            Class clazz = target.getClass();
+        BeanProperty beanProperty = resolveBeanProperty(context, target, property);
+        TypeConverter converter = findConverter(context, beanProperty, value, toClass);
 
-            Object[] classProp = null;
-
-            // this is to handle weird issues with setValue with a different type
-            if ((target instanceof CompoundRoot) && (context != null)) {
-                classProp = getClassProperty(context);
-            }
-
-            if (classProp != null) {
-                clazz = (Class) classProp[0];
-                property = (String) classProp[1];
-            }
-
-            tc = (TypeConverter) getConverter(clazz, property);
-            LOG.debug("field-level type converter for property [{}] = {}", property, (tc == null ? "none found" : tc));
+        try {
+            return invokeConverter(converter, context, target, member, beanProperty.name(), value, toClass);
+        } catch (Exception e) {
+            LOG.debug("Unable to convert value to [{}] for property [{}]", toClass, beanProperty.name(), e);
+            handleConversionException(context, beanProperty.name(), value, target, toClass);
+            return TypeConverter.NO_CONVERSION_POSSIBLE;
         }
+    }
 
-        if (tc == null && context != null) {
-            // ok, let's see if we can look it up by path as requested in XW-297
-            Object lastPropertyPath = context.get(ReflectionContextState.CURRENT_PROPERTY_PATH);
-            Class clazz = (Class) context.get(XWorkConverter.LAST_BEAN_CLASS_ACCESSED);
-            if (lastPropertyPath != null && clazz != null) {
-                String path = lastPropertyPath + "." + property;
-                tc = (TypeConverter) getConverter(clazz, path);
-            }
+    /**
+     * The class and property name a converter is looked up by; the class is null when there is no target.
+     */
+    private record BeanProperty(Class<?> beanClass, String name) {
+    }
+
+    private BeanProperty resolveBeanProperty(Map<String, Object> context, Object target, String property) {
+        if (target == null) {
+            return new BeanProperty(null, property);
         }
-
-        if (tc == null) {
-            if (toClass.equals(String.class) && value != null && !value.getClass().equals(String[].class)) {
-                // when converting to a string, use the source target's class's converter
-                tc = lookup(value.getClass());
-            } else {
-                // when converting from a string, use the toClass's converter
-                tc = lookup(toClass);
-            }
-
-            if (LOG.isDebugEnabled())
-                LOG.debug("global-level type converter for property [{}] = {} ", property, (tc == null ? "none found" : tc));
-        }
-
-
-        if (tc != null) {
-            try {
-                return tc.convertValue(context, target, member, property, value, toClass);
-            } catch (Exception e) {
-                LOG.debug("Unable to convert value using type converter [{}]", tc.getClass().getName(), e);
-                handleConversionException(context, property, value, target, toClass);
-
-                return TypeConverter.NO_CONVERSION_POSSIBLE;
+        // this is to handle weird issues with setValue with a different type
+        if (target instanceof CompoundRoot && context != null) {
+            Object lastClass = context.get(LAST_BEAN_CLASS_ACCESSED);
+            Object lastProperty = context.get(LAST_BEAN_PROPERTY_ACCESSED);
+            if (lastClass != null && lastProperty != null) {
+                return new BeanProperty((Class<?>) lastClass, (String) lastProperty);
             }
         }
+        return new BeanProperty(target.getClass(), property);
+    }
 
+    private TypeConverter findConverter(Map<String, Object> context, BeanProperty beanProperty, Object value, Class toClass) {
+        TypeConverter converter = null;
+
+        if (beanProperty.beanClass() != null) {
+            converter = (TypeConverter) getConverter(beanProperty.beanClass(), beanProperty.name());
+            LOG.debug("field-level type converter for property [{}] = {}", beanProperty.name(), (converter == null ? "none found" : converter));
+        }
+
+        if (converter == null && context != null) {
+            converter = findPropertyPathConverter(context, beanProperty.name());
+        }
+
+        if (converter == null) {
+            converter = findClassConverter(value, toClass);
+            LOG.debug("global-level type converter for property [{}] = {} ", beanProperty.name(), (converter == null ? "none found" : converter));
+        }
+
+        return converter;
+    }
+
+    private TypeConverter findPropertyPathConverter(Map<String, Object> context, String property) {
+        // ok, let's see if we can look it up by path as requested in XW-297
+        Object lastPropertyPath = context.get(ReflectionContextState.CURRENT_PROPERTY_PATH);
+        Class<?> clazz = (Class<?>) context.get(LAST_BEAN_CLASS_ACCESSED);
+        if (lastPropertyPath == null || clazz == null) {
+            return null;
+        }
+        return (TypeConverter) getConverter(clazz, lastPropertyPath + "." + property);
+    }
+
+    private TypeConverter findClassConverter(Object value, Class toClass) {
+        if (toClass.equals(String.class) && value != null && !value.getClass().equals(String[].class)) {
+            // when converting to a string, use the source target's class's converter
+            return lookup(value.getClass());
+        }
+        // when converting from a string, use the toClass's converter
+        return lookup(toClass);
+    }
+
+    private Object invokeConverter(TypeConverter converter, Map<String, Object> context, Object target, Member member, String property, Object value, Class toClass) {
+        if (converter != null) {
+            return converter.convertValue(context, target, member, property, value, toClass);
+        }
         if (defaultTypeConverter != null) {
-            try {
-                LOG.debug("Falling back to default type converter [{}]", defaultTypeConverter);
-                return defaultTypeConverter.convertValue(context, target, member, property, value, toClass);
-            } catch (Exception e) {
-                LOG.debug("Unable to convert value using type converter [{}]", defaultTypeConverter.getClass().getName(), e);
-                handleConversionException(context, property, value, target, toClass);
-
-                return TypeConverter.NO_CONVERSION_POSSIBLE;
-            }
-        } else {
-            try {
-                LOG.debug("Falling back to Ognl's default type conversion");
-                return super.convertValue(value, toClass);
-            } catch (Exception e) {
-                LOG.debug("Unable to convert value using type converter [{}]", super.getClass().getName(), e);
-                handleConversionException(context, property, value, target, toClass);
-
-                return TypeConverter.NO_CONVERSION_POSSIBLE;
-            }
+            LOG.debug("Falling back to default type converter [{}]", defaultTypeConverter);
+            return defaultTypeConverter.convertValue(context, target, member, property, value, toClass);
         }
+        LOG.debug("Falling back to Ognl's default type conversion");
+        return super.convertValue(value, toClass);
     }
 
     /**
@@ -489,12 +489,6 @@ public class XWorkConverter extends DefaultTypeConverter {
 
     public void registerConverterNotFound(String className) {
         converterHolder.addUnknownMapping(className);
-    }
-
-    private Object[] getClassProperty(Map<String, Object> context) {
-        Object lastClass = context.get(LAST_BEAN_CLASS_ACCESSED);
-        Object lastProperty = context.get(LAST_BEAN_PROPERTY_ACCESSED);
-        return (lastClass != null && lastProperty != null) ? new Object[] {lastClass, lastProperty} : null;
     }
 
     /**

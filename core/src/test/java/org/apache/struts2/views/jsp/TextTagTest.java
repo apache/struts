@@ -586,6 +586,15 @@ public class TextTagTest extends AbstractTagTest {
                 strutsBodyTagsAreReflectionEqual(tag, freshTag));
     }
 
+    public void testWithNoMessageAndActionThatIsNoTextProviderKeyIsReturnedUnchanged() throws JspException {
+        final String key = "it's.not.in.bundle.{";
+        assertSame(action, stack.pop());
+        tag.setName(key);
+        tag.doStartTag();
+        tag.doEndTag();
+        assertEquals(key, writer.toString());
+    }
+
     public void testNoNameDefined() throws Exception {
         String msg = "tag 'text', field 'name': You must specify the i18n key. Example: welcome.header";
         try {

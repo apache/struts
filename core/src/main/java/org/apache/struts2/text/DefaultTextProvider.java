@@ -34,6 +34,8 @@ import static java.util.Objects.requireNonNullElse;
 
 /**
  * DefaultTextProvider gets texts from only the default resource bundles associated with the default bundles.
+ * The methods that take a default value and arguments return the key unchanged when there is neither a message nor a
+ * default value.
  */
 public class DefaultTextProvider implements TextProvider, Serializable, Unchainable {
 
@@ -91,39 +93,29 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
     @Override
     public String getText(String key, String defaultValue, List<?> args) {
         String text = getText(key, args);
-        if(text == null && defaultValue == null) {
-            defaultValue = key;
+        if (text != null) {
+            return text;
         }
-        if (text == null && defaultValue != null) {
-
-            MessageFormat format = new MessageFormat(defaultValue);
-            format.setLocale(ActionContext.getContext().getLocale());
-            format.applyPattern(defaultValue);
-
-            Object[] params;
-            if (args != null) {
-                params = args.toArray();
-            } else {
-                params = EMPTY_ARGS;
-            }
-
-            return BoundedMessageFormat.format(format, params);
-        }
-        return text;
+        return defaultText(key, defaultValue, args != null ? args.toArray() : EMPTY_ARGS);
     }
 
     @Override
     public String getText(String key, String defaultValue, String[] args) {
         String text = getText(key, args);
-        if (text == null) {
-            MessageFormat format = new MessageFormat(defaultValue);
-            format.setLocale(ActionContext.getContext().getLocale());
-            format.applyPattern(defaultValue);
-
-            return format.format(requireNonNullElse(args, EMPTY_ARGS));
-
+        if (text != null) {
+            return text;
         }
-        return text;
+        return defaultText(key, defaultValue, requireNonNullElse(args, EMPTY_ARGS));
+    }
+
+    private String defaultText(String key, String defaultValue, Object[] params) {
+        if (defaultValue == null) {
+            return key;
+        }
+        MessageFormat format = new MessageFormat(defaultValue);
+        format.setLocale(ActionContext.getContext().getLocale());
+        format.applyPattern(defaultValue);
+        return BoundedMessageFormat.format(format, params);
     }
 
     @Override

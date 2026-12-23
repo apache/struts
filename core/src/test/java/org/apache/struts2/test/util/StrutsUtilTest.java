@@ -150,6 +150,14 @@ public class StrutsUtilTest extends StrutsInternalTestCase {
         assertEquals(key, strutsUtil.getText(key));
     }
 
+    public void testGetTextReturnsKeyAsItIsWhenDefaultTextProviderIsAsked() {
+        stack.push(new MyBean());
+
+        assertEquals("it's.missing", strutsUtil.getText("it's.missing"));
+        assertEquals("missing.{", strutsUtil.getText("missing.{"));
+        assertEquals("missing.{0}", strutsUtil.getText("missing.{0}"));
+    }
+
     public void testGetTextAsksOnlyTextProviders() {
         stack.push(new LabelBean());
 

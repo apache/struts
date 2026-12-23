@@ -118,6 +118,51 @@ public class DefaultTextProviderTest extends XWorkTestCase {
         assertEquals("this is default Santa speaking loud", tp.getText("not.in.bundle", "this is default {0} speaking {1}", args, null));
     }
 
+    public void testKeyWithSingleQuoteIsReturnedUnchanged() {
+        assertKeyIsReturnedUnchanged("it's.not.in.bundle");
+    }
+
+    public void testKeyWithUnmatchedBraceIsReturnedUnchanged() {
+        assertKeyIsReturnedUnchanged("not.in.bundle.{");
+    }
+
+    public void testKeyWithPlaceholderIsReturnedUnchanged() {
+        assertKeyIsReturnedUnchanged("not.in.bundle.{0}");
+    }
+
+    private void assertKeyIsReturnedUnchanged(String key) {
+        List<String> args = List.of("Santa");
+
+        assertEquals(key, tp.getText(key, null, args));
+        assertEquals(key, tp.getText(key, null, (List<?>) null));
+        assertEquals(key, tp.getText(key, null, "Santa"));
+        assertEquals(key, tp.getText(key, null, args, null));
+    }
+
+    public void testKeyIsReturnedUnchangedWithArrayArgs() {
+        String key = "it's.not.in.bundle.{0}";
+        String[] args = {"Santa"};
+
+        assertEquals(key, tp.getText(key, null, args, null));
+        assertEquals(key, tp.getText(key, null, args));
+        assertEquals(key, tp.getText(key, null, (String[]) null));
+    }
+
+    public void testDefaultValueIsStillAMessagePattern() {
+        String[] array = {"Santa"};
+
+        assertEquals("it's Santa", tp.getText("it's.not.in.bundle", "it''s {0}", array));
+        assertEquals("it's Santa", tp.getText("it's.not.in.bundle", "it''s {0}", List.of(array)));
+    }
+
+    public void testMessageIsUsedWithoutDefaultValue() {
+        String[] array = {"Santa"};
+
+        assertEquals("Hello World Santa", tp.getText("hello.0", null, array));
+        assertEquals("Hello World Santa", tp.getText("hello.0", null, List.of(array)));
+        assertEquals("Hello World Santa", tp.getText("hello.0", null, "Santa"));
+    }
+
     public void testBigDecimalArgumentIntegerDigitsAreBounded() {
         List<Object> args = List.of(new BigDecimal(BigInteger.ONE, -340));
 

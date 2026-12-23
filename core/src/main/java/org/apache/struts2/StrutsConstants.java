@@ -867,8 +867,10 @@ public final class StrutsConstants {
     public static final String STRUTS_PARAMETERS_REQUIRE_ANNOTATIONS = "struts.parameters.requireAnnotations";
     public static final String STRUTS_PARAMETERS_REQUIRE_ANNOTATIONS_TRANSITION = "struts.parameters.requireAnnotations.transitionMode";
     /**
-     * Whether {@link org.apache.struts2.interceptor.parameter.ParametersInterceptor} also checks
-     * {@link org.apache.struts2.interceptor.parameter.StrutsParameter} on the member OGNL resolves while binding.
+     * Whether {@link org.apache.struts2.interceptor.parameter.StrutsParameter} is also checked on the member OGNL
+     * actually resolves while a request parameter, a cookie or an alias is bound, not only on the member the name is
+     * predicted to reach. On by default; set to {@code false} to bind without this check. Only has effect when
+     * {@link #STRUTS_PARAMETERS_REQUIRE_ANNOTATIONS} is also enabled.
      *
      * @since 7.6.0
      */

@@ -168,7 +168,7 @@ public class MethodNamedParameterTest extends StrutsJUnit4InternalTestCase {
 
     @Test
     public void nestedBeanBindsWithoutResolvedMemberEnforcement() {
-        var binding = container.inject(GuardedParameterBinding.class);
+        var binding = container.inject(StrutsGuardedParameterBinding.class);
         binding.setEnforceOnResolvedMember("false");
         interceptor.setGuardedParameterBinding(binding);
         bind("user.address.city", "Paris");

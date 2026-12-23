@@ -32,6 +32,7 @@ import org.apache.struts2.StrutsInternalTestCase;
 import org.apache.struts2.action.CookiesAware;
 import org.apache.struts2.ModelDriven;
 import org.apache.struts2.interceptor.parameter.GuardedParameterBinding;
+import org.apache.struts2.interceptor.parameter.StrutsGuardedParameterBinding;
 import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.AccountAction;
 import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.Invoice;
 import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.InvoiceAction;
@@ -81,7 +82,7 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
         interceptor.setOgnlUtil(container.getInstance(OgnlUtil.class));
         interceptor.setParameterAuthorizer((name, target, action) -> true);
         interceptor.setParameterAllowlister((name, target) -> {});
-        interceptor.setGuardedParameterBinding(new GuardedParameterBinding());
+        interceptor.setGuardedParameterBinding(new StrutsGuardedParameterBinding());
     }
 
     public void testIntercepDefault() throws Exception {

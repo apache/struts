@@ -281,7 +281,7 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
 
     private ParametersInterceptor interceptorWithoutResolvedMemberCheck() {
         var interceptor = interceptor();
-        var binding = container.inject(GuardedParameterBinding.class);
+        var binding = container.inject(StrutsGuardedParameterBinding.class);
         binding.setEnforceOnResolvedMember("false");
         interceptor.setGuardedParameterBinding(binding);
         return interceptor;

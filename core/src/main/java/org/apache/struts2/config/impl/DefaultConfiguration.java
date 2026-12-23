@@ -99,6 +99,7 @@ import org.apache.struts2.interceptor.httpmethod.HttpMethodInterceptor;
 import org.apache.struts2.interceptor.parameter.OgnlParameterAllowlister;
 import org.apache.struts2.interceptor.parameter.ParameterAllowlister;
 import org.apache.struts2.interceptor.parameter.GuardedParameterBinding;
+import org.apache.struts2.interceptor.parameter.StrutsGuardedParameterBinding;
 import org.apache.struts2.interceptor.parameter.StrutsParameterAuthorizer;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizer;
 import org.apache.struts2.util.StrutsProxyService;
@@ -432,7 +433,7 @@ public class DefaultConfiguration implements Configuration {
                 .factory(ParameterNodeGuard.class, StrutsParameterNodeGuard.class, Scope.SINGLETON)
                 .factory(ProviderAllowlist.class, Scope.SINGLETON)
                 .factory(ThreadAllowlist.class, Scope.SINGLETON)
-                .factory(GuardedParameterBinding.class, Scope.SINGLETON)
+                .factory(GuardedParameterBinding.class, StrutsGuardedParameterBinding.class, Scope.SINGLETON)
                 .factory(SecurityMemberAccessConfig.class, Scope.SINGLETON)
 
                 .factory(ValueSubstitutor.class, EnvsValueSubstitutor.class, Scope.SINGLETON);

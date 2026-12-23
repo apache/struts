@@ -58,7 +58,10 @@ public class XWorkMethodAccessor extends ObjectMethodAccessor {
 
         if (objects.length == 1) {
             try {
-                if (OgnlRuntime.hasSetProperty(context, object, string)) {
+                //the getter goes first: a ParameterMemberGuard judges the first member it is asked about,
+                //and the collection is read through the getter
+                if (OgnlRuntime.hasGetProperty(context, object, string)
+                        && OgnlRuntime.hasSetProperty(context, object, string)) {
                     PropertyDescriptor descriptor = OgnlRuntime.getPropertyDescriptor(object.getClass(), string);
                     Class propertyType = descriptor.getPropertyType();
                     if ((Collection.class).isAssignableFrom(propertyType)) {

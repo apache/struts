@@ -25,14 +25,18 @@ import org.apache.struts2.XWorkTestCase;
 import org.apache.struts2.dispatcher.HttpParameters;
 import org.apache.struts2.dispatcher.Parameter;
 import org.apache.struts2.ognl.ParameterMemberGuard;
+import org.apache.struts2.util.CreateIfNull;
+import org.apache.struts2.util.KeyProperty;
 import org.apache.struts2.util.MemberAccessValueStack;
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.util.ValueStackFactory;
 import org.apache.struts2.util.reflection.ReflectionContextState;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -325,6 +329,55 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         assertFalse(permitsAfterRootGetter(action, StoringAction.class.getMethod("setNested", String.class)));
     }
 
+    public void testCreatedRootIsStoredThroughASetterTakingASubtypeOfWhatTheGetterReturns() {
+        var action = new ItemsAction();
+        bindOn(action, "items[0].name");
+        assertNotNull(action.items);
+        assertEquals("value", action.items.get(0).name);
+    }
+
+    public void testCreatedRootIsStoredThroughTheOverriddenSetterOfAGenericBase() {
+        var action = new NestedItemAction();
+        bindOn(action, "item.name");
+        assertNotNull(action.stored);
+        assertEquals("value", action.stored.name);
+    }
+
+    public void testCreatedRootIsStoredThroughThePublicFieldOfTheProperty() {
+        var action = new FieldStoringAction();
+        bindOn(action, "item.name");
+        assertNotNull(action.item);
+        assertEquals("value", action.item.name);
+    }
+
+    public void testCreatedRootIsNotStoredThroughAnotherPublicField() throws Exception {
+        var action = new FieldStoringAction();
+        stack.push(action);
+        var guard = authorizer.memberGuard("item.name", action, action, stack.getRoot());
+        assertTrue(guard.permits(action, FieldStoringAction.class.getMethod("getItem"), "item"));
+
+        assertTrue(guard.permits(action, FieldStoringAction.class.getField("item"), "item"));
+        assertFalse(guard.permits(action, FieldStoringAction.class.getField("other"), "other"));
+    }
+
+    public void testPublicFieldAloneDoesNotBind() {
+        var action = new FieldStoringAction();
+        bindOn(action, "item");
+        bind(action, action, "other.name");
+        assertNull(action.item);
+        assertNull(action.other);
+    }
+
+    public void testKeyPropertyNameThroughAnUnannotatedGetterDoesNotBind() {
+        var action = new KeyedAction();
+        bindOn(action, "keyed(1).name");
+        assertTrue(action.keyed.isEmpty());
+
+        authorizer.setRequireAnnotations(Boolean.FALSE.toString());
+        bind(action, action, "keyed(1).name");
+        assertEquals("value", action.keyed.get(0).getName());
+    }
+
     public void testCreatedRootIsNotStoredThroughAnUnannotatedSetterOfAnotherObject() {
         var lower = new LowerAction();
         var upper = new UpperAction();
@@ -610,6 +663,75 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         @StrutsParameter(depth = 2)
         public NestedHolder getNested() {
             return nested;
+        }
+    }
+
+    public static class ItemsAction {
+        private List<Nested> items;
+
+        @StrutsParameter(depth = 2)
+        public Collection<Nested> getItems() {
+            return items;
+        }
+
+        public void setItems(List<Nested> items) {
+            this.items = items;
+        }
+    }
+
+    public abstract static class ItemAction<T> {
+        T stored;
+
+        @StrutsParameter(depth = 1)
+        public T getItem() {
+            return stored;
+        }
+
+        public void setItem(T item) {
+            this.stored = item;
+        }
+    }
+
+    public static class NestedItemAction extends ItemAction<Nested> {
+        @Override
+        public void setItem(Nested item) {
+            super.setItem(item);
+        }
+    }
+
+    public static class FieldStoringAction {
+        public Nested item;
+        public Nested other;
+
+        @StrutsParameter(depth = 1)
+        public Nested getItem() {
+            return item;
+        }
+    }
+
+    public static class Keyed extends Nested {
+        private Integer id;
+
+        public Integer getId() {
+            return id;
+        }
+
+        public void setId(Integer id) {
+            this.id = id;
+        }
+    }
+
+    public static class KeyedAction {
+        private List<Keyed> keyed = new ArrayList<>();
+
+        @KeyProperty("id")
+        @CreateIfNull
+        public List<Keyed> getKeyed() {
+            return keyed;
+        }
+
+        public void setKeyed(List<Keyed> keyed) {
+            this.keyed = keyed;
         }
     }
 }

@@ -24,16 +24,22 @@ import org.apache.struts2.ModelDriven;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsJUnit4InternalTestCase;
 import org.apache.struts2.dispatcher.HttpParameters;
+import org.apache.struts2.util.CreateIfNull;
+import org.apache.struts2.util.KeyProperty;
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.util.ValueStackFactory;
 import org.junit.Test;
 import org.springframework.aop.framework.ProxyFactory;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
@@ -49,8 +55,9 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
     @Override
     protected Class<?>[] allowlistedFixtureClasses() {
         return new Class<?>[]{SanityAction.class, Person.class, PageAction.class, PersonPageAction.class,
-                MapPageAction.class, Order.class, OrderAction.class, Invoice.class, InvoiceAction.class, PlainOrderAction.class, AccountAction.class,
-                Seat.class, BookingAction.class, Panel.class, DashboardAction.class};
+                MapPageAction.class, Order.class, OrderAction.class, Invoice.class, InvoiceAction.class,
+                PlainOrderAction.class, AccountAction.class, Seat.class, BookingAction.class, Panel.class,
+                DashboardAction.class, Contact.class, ContactsAction.class};
     }
 
     @Test
@@ -171,14 +178,35 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
     }
 
     @Test
+    public void keyPropertyNameBindsThroughTheAnnotatedGetter() {
+        for (var interceptor : List.of(interceptorWithoutResolvedMemberCheck(), interceptor())) {
+            for (var property : List.of("contactList", "contactSet")) {
+                var action = new ContactsAction();
+
+                apply(action, Map.of(property + "(1).name", "other"), interceptor);
+                apply(action, Map.of(property + "(2).name", "created"), interceptor);
+
+                assertEquals(property, Map.of(1, "other", 2, "created"), action.namesById(property));
+            }
+        }
+    }
+
+    @Test
+    public void keyPropertyNameThroughAnUnannotatedGetterDoesNotBind() {
+        var action = new ContactsAction();
+
+        apply(action, "plainContactList(1).name", "other");
+        apply(action, "plainContactList(2).name", "created");
+
+        assertEquals(Map.of(1, "existing"), action.namesById("plainContactList"));
+        assertEquals("bound", action.sanity);
+    }
+
+    @Test
     public void flagOffBindsAsBefore() {
-        var interceptor = interceptor();
-        var binding = container.inject(GuardedParameterBinding.class);
-        binding.setEnforceOnResolvedMember("false");
-        interceptor.setGuardedParameterBinding(binding);
         var action = new PersonPageAction();
 
-        apply(action, Map.of("currentUser.name", "other"), interceptor);
+        apply(action, Map.of("currentUser.name", "other"), interceptorWithoutResolvedMemberCheck());
 
         assertEquals("other", action.currentUser.getName());
     }
@@ -224,6 +252,14 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
 
     private ParametersInterceptor interceptor() {
         return container.inject(ParametersInterceptor.class);
+    }
+
+    private ParametersInterceptor interceptorWithoutResolvedMemberCheck() {
+        var interceptor = interceptor();
+        var binding = container.inject(GuardedParameterBinding.class);
+        binding.setEnforceOnResolvedMember("false");
+        interceptor.setGuardedParameterBinding(binding);
+        return interceptor;
     }
 
     private void apply(SanityAction action, String name, String value) {
@@ -438,6 +474,78 @@ public class ResolvedMemberBindingTest extends StrutsJUnit4InternalTestCase {
 
         public void setOwner(String owner) {
             this.owner = owner;
+        }
+    }
+
+    public static class Contact {
+        private Integer id;
+        private String name;
+
+        public Integer getId() {
+            return id;
+        }
+
+        public void setId(Integer id) {
+            this.id = id;
+        }
+
+        public String getName() {
+            return name;
+        }
+
+        public void setName(String name) {
+            this.name = name;
+        }
+    }
+
+    public static class ContactsAction extends SanityAction {
+        private List<Contact> contactList = new ArrayList<>(List.of(existingContact()));
+        private Set<Contact> contactSet = new HashSet<>(Set.of(existingContact()));
+        private List<Contact> plainContactList = new ArrayList<>(List.of(existingContact()));
+
+        @StrutsParameter(depth = 2)
+        @KeyProperty("id")
+        @CreateIfNull
+        public List<Contact> getContactList() {
+            return contactList;
+        }
+
+        public void setContactList(List<Contact> contactList) {
+            this.contactList = contactList;
+        }
+
+        @StrutsParameter(depth = 2)
+        @KeyProperty("id")
+        @CreateIfNull
+        public Set<Contact> getContactSet() {
+            return contactSet;
+        }
+
+        public void setContactSet(Set<Contact> contactSet) {
+            this.contactSet = contactSet;
+        }
+
+        @KeyProperty("id")
+        @CreateIfNull
+        public List<Contact> getPlainContactList() {
+            return plainContactList;
+        }
+
+        public void setPlainContactList(List<Contact> plainContactList) {
+            this.plainContactList = plainContactList;
+        }
+
+        Map<Integer, String> namesById(String property) {
+            var contacts = Map.of("contactList", contactList, "contactSet", contactSet,
+                    "plainContactList", plainContactList).get(property);
+            return contacts.stream().collect(Collectors.toMap(Contact::getId, Contact::getName));
+        }
+
+        private static Contact existingContact() {
+            var contact = new Contact();
+            contact.setId(1);
+            contact.setName("existing");
+            return contact;
         }
     }
 }

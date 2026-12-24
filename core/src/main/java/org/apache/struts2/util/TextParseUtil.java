@@ -112,7 +112,7 @@ public class TextParseUtil {
      * @return Converted object from variable translation.
      */
     public static Object translateVariables(char open, String expression, ValueStack stack, Class asType, ParsedValueEvaluator evaluator) {
-        return translateVariables(new char[]{open} , expression, stack, asType, evaluator, TextParser.DEFAULT_LOOP_COUNT);
+        return evaluate(new char[]{open}, expression, stack, asType, evaluator, TextParser.DEFAULT_LOOP_COUNT);
     }
 
     /**
@@ -126,7 +126,7 @@ public class TextParseUtil {
      * @return Converted object from variable translation.
      */
     public static Object translateVariables(char[] openChars, String expression, ValueStack stack, Class asType, ParsedValueEvaluator evaluator) {
-        return translateVariables(openChars, expression, stack, asType, evaluator, TextParser.DEFAULT_LOOP_COUNT);
+        return evaluate(openChars, expression, stack, asType, evaluator, TextParser.DEFAULT_LOOP_COUNT);
     }
 
     /**
@@ -139,9 +139,12 @@ public class TextParseUtil {
      * @param evaluator value evaluator
      * @param maxLoopCount max loop count
      * @return Converted object from variable translation.
+     * @deprecated since 7.6.0 - a value is never evaluated a second time, so the loop count has no effect; use
+     * {@link #translateVariables(char, String, ValueStack, Class, ParsedValueEvaluator)}.
      */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     public static Object translateVariables(char open, String expression, ValueStack stack, Class asType, ParsedValueEvaluator evaluator, int maxLoopCount) {
-        return translateVariables(new char[]{open}, expression, stack, asType, evaluator, maxLoopCount);
+        return evaluate(new char[]{open}, expression, stack, asType, evaluator, maxLoopCount);
     }
 
     /**
@@ -154,9 +157,15 @@ public class TextParseUtil {
      * @param evaluator value evaluator
      * @param maxLoopCount max loop count
      * @return Converted object from variable translation.
+     * @deprecated since 7.6.0 - a value is never evaluated a second time, so the loop count has no effect; use
+     * {@link #translateVariables(char[], String, ValueStack, Class, ParsedValueEvaluator)}.
      */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     public static Object translateVariables(char[] openChars, String expression, final ValueStack stack, final Class asType, final ParsedValueEvaluator evaluator, int maxLoopCount) {
+        return evaluate(openChars, expression, stack, asType, evaluator, maxLoopCount);
+    }
 
+    private static Object evaluate(char[] openChars, String expression, ValueStack stack, Class asType, ParsedValueEvaluator evaluator, int maxLoopCount) {
         ParsedValueEvaluator ognlEval = parsedValue -> {
             Object o = stack.findValue(parsedValue, asType);
             if (evaluator != null && o != null) {
@@ -171,7 +180,8 @@ public class TextParseUtil {
     }
 
     /**
-     * @see #translateVariablesCollection(char[], String, ValueStack, boolean, ParsedValueEvaluator, int)
+     * Resolves given expression on given ValueStack. If found element is a collection each element will be
+     * converted to String. If just a single object is found it is converted to String and wrapped in a collection.
      *
      * @param expression expression string
      * @param stack value stack
@@ -180,7 +190,7 @@ public class TextParseUtil {
      * @return converted objects
      */
     public static Collection<String>  translateVariablesCollection(String expression, ValueStack stack, boolean excludeEmptyElements, ParsedValueEvaluator evaluator) {
-        return translateVariablesCollection(new char[]{'$', '%'}, expression, stack, excludeEmptyElements, evaluator, TextParser.DEFAULT_LOOP_COUNT);
+        return evaluateCollection(new char[]{'$', '%'}, expression, stack, excludeEmptyElements, evaluator, TextParser.DEFAULT_LOOP_COUNT);
     }
 
     /**
@@ -195,10 +205,19 @@ public class TextParseUtil {
      * @param excludeEmptyElements Whether empty elements shall be excluded.
      * @param maxLoopCount max loop count
      * @return converted objects
+     * @deprecated since 7.6.0 - a value is never evaluated a second time, so the loop count has no effect; use
+     * {@link #translateVariablesCollection(String, ValueStack, boolean, ParsedValueEvaluator)}.
      */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     public static Collection<String> translateVariablesCollection(
             char[] openChars, String expression, final ValueStack stack, boolean excludeEmptyElements,
             final ParsedValueEvaluator evaluator, int maxLoopCount) {
+        return evaluateCollection(openChars, expression, stack, excludeEmptyElements, evaluator, maxLoopCount);
+    }
+
+    private static Collection<String> evaluateCollection(
+            char[] openChars, String expression, ValueStack stack, boolean excludeEmptyElements,
+            ParsedValueEvaluator evaluator, int maxLoopCount) {
 
         // no asType !!!
         ParsedValueEvaluator ognlEval = stack::findValue;

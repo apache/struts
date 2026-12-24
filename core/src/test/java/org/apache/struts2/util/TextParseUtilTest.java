@@ -115,7 +115,34 @@ public class TextParseUtilTest extends XWorkTestCase {
         String s = TextParseUtil.translateVariables("${foo}-%{foo}", stack);
         assertEquals("bar-bar", s);
         s = TextParseUtil.translateVariables("%{foo}-${foo}", stack);
-        assertEquals("%{foo}-bar", s); // this is bad, but it is the only way not to double evaluate passed expression
+        assertEquals("bar-bar", s);
+        stack.pop();
+    }
+
+    public void testExpressionAfterAnEmptyValueIsEvaluated() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new HashMap<String, Object>() {{ put("empty", ""); put("foo", "bar"); }});
+
+        assertEquals("bar", TextParseUtil.translateVariables("${empty}${foo}", stack));
+        assertEquals("bar", TextParseUtil.translateVariables("${missing}${foo}", stack));
+        assertEquals("bar ", TextParseUtil.translateVariables("%{foo} ${empty}", stack));
+        stack.pop();
+    }
+
+    public void testExpressionInsideAnExpressionIsLeftToTheOuterOne() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new HashMap<String, Object>() {{ put("foo", "bar"); }});
+
+        assertEquals("${foo}", TextParseUtil.translateVariables("%{'${foo}'}", stack));
+        stack.pop();
+    }
+
+    public void testValueOfAnExpressionOfTheOtherKindIsNotEvaluated() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new HashMap<String, Object>() {{ put("foo", "%{1+1}"); put("bar", "${1+1}"); }});
+
+        assertEquals("%{1+1} ${1+1}", TextParseUtil.translateVariables("${foo} %{bar}", stack));
+        assertEquals("a %{1+1}", TextParseUtil.translateVariables("a ${foo}", stack));
         stack.pop();
     }
 
@@ -148,19 +175,29 @@ public class TextParseUtilTest extends XWorkTestCase {
         ValueStack stack = ActionContext.getContext().getValueStack();
         stack.push(new HashMap<String, Object>() {{ put("foo", "${1+1}"); }});
 
-        Object s = TextParseUtil.translateVariables('$', "foo: ${foo}", stack, String.class, null, 1);
+        Object s = TextParseUtil.translateVariables('$', "foo: ${foo}", stack, String.class, null);
         assertEquals("foo: ${1+1}", s);
     }
 
-    public void testTranslateVariablesRecursive() {
+    @SuppressWarnings({"removal", "java:S5738"}) // deliberate: the deprecated overloads stay covered until they are removed
+    public void testLoopCountDoesNotEvaluateAValueAgain() {
         ValueStack stack = ActionContext.getContext().getValueStack();
         stack.push(new HashMap<String, Object>() {{ put("foo", "${1+1}"); put("bar", "${${1+2}}"); }});
 
-        Object s = TextParseUtil.translateVariables('$', "foo: ${foo}", stack, String.class, null, 2);
-        assertEquals("foo: 2", s);
+        assertEquals("foo: ${1+1}", TextParseUtil.translateVariables('$', "foo: ${foo}", stack, String.class, null, 2));
+        assertEquals("foo: ${1+1}",
+                TextParseUtil.translateVariables(new char[]{'$'}, "foo: ${foo}", stack, String.class, null, 5));
+        assertEquals("foo: ${${1+2}}", TextParseUtil.translateVariables('$', "foo: ${bar}", stack, String.class, null, 1));
+        assertEquals(List.of("${1+1}"),
+                TextParseUtil.translateVariablesCollection(new char[]{'$'}, "${foo}", stack, true, null, 2));
+    }
 
-        s = TextParseUtil.translateVariables('$', "foo: ${bar}", stack, String.class, null, 1);
-        assertEquals("foo: ${${1+2}}", s);
+    @SuppressWarnings({"removal", "java:S5738"}) // deliberate: the deprecated overloads stay covered until they are removed
+    public void testLoopCountBelowOneEvaluatesNothing() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new HashMap<String, Object>() {{ put("foo", "bar"); }});
+
+        assertEquals("foo: ${foo}", TextParseUtil.translateVariables('$', "foo: ${foo}", stack, String.class, null, 0));
     }
 
     public void testTranslateVariablesWithNull() {
@@ -175,7 +212,7 @@ public class TextParseUtilTest extends XWorkTestCase {
         };
 
         // when
-        Object s = TextParseUtil.translateVariables('$', "foo: ${foo}", stack, String.class, evaluator, 2);
+        Object s = TextParseUtil.translateVariables('$', "foo: ${foo}", stack, String.class, evaluator);
 
         // then
         assertEquals("foo: ", s);

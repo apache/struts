@@ -41,7 +41,10 @@ import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.views.jasperreports7.export.JasperReport7ExporterProvider;
 
 import java.io.File;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
+import java.text.Normalizer;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
@@ -78,7 +81,8 @@ import java.util.TimeZone;
  * <li><b>contentDisposition</b> - disposition (defaults to "inline", values are
  * typically <i>filename="document.pdf"</i>).</li>
  * <li><b>documentName</b> - name of the document (will generate the http header
- * <code>Content-disposition = X; filename="X.[format]"</code>).</li>
+ * <code>Content-disposition = X; filename="X.[format]"</code>,
+ * and a UTF-8 encoded <code>filename*</code> when the name has non-ASCII characters).</li>
  * <li>
  * <b>reportParameters</b> - an expression used to retrieve a map of
  * report parameters from the value stack. The parameters may be accessed
@@ -305,8 +309,7 @@ public class JasperReport7Result extends StrutsResultSupport implements JasperRe
             tmp.append((parsedContentDisposition == null) ? "inline" : parsedContentDisposition);
 
             if (parsedDocumentName != null) {
-                tmp.append("; filename=");
-                tmp.append(quoteFileName(parsedDocumentName + "." + parsedFormat));
+                tmp.append(fileNameParameters(parsedDocumentName + "." + parsedFormat));
             }
 
             response.setHeader("Content-disposition", tmp.toString());
@@ -333,6 +336,20 @@ public class JasperReport7Result extends StrutsResultSupport implements JasperRe
         parsedDocumentName = conditionalParse(documentName, invocation);
 
         parsedReportParameters = conditionalParse(reportParameters, invocation);
+    }
+
+    /** Adds an RFC 8187 encoded filename* when the quoted-string can only carry an ASCII fallback. */
+    private static String fileNameParameters(String fileName) {
+        String asciiName = Normalizer.normalize(fileName, Normalizer.Form.NFD).replaceAll("\\P{ASCII}", "");
+        String parameters = "; filename=" + quoteFileName(asciiName);
+        if (asciiName.equals(fileName)) {
+            return parameters;
+        }
+        return parameters + "; filename*=UTF-8''" + percentEncode(fileName.replaceAll("\\p{Cc}", ""));
+    }
+
+    private static String percentEncode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20").replace("*", "%2A");
     }
 
     /** Formats the file name as an RFC 9110 quoted-string. */

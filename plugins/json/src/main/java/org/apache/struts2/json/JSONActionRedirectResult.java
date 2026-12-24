@@ -24,6 +24,7 @@ import java.io.PrintWriter;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import org.apache.commons.text.StringEscapeUtils;
 import org.apache.struts2.ServletActionContext;
 import org.apache.struts2.result.Redirectable;
 import org.apache.struts2.result.ServletActionRedirectResult;
@@ -74,7 +75,7 @@ public class JSONActionRedirectResult extends ServletActionRedirectResult implem
         response.setHeader("Location", finalLocation);
         PrintWriter writer = response.getWriter();
         writer.write("{\"location\": \"");
-        writer.write(finalLocation);
+        writer.write(StringEscapeUtils.escapeJson(finalLocation));
         writer.write("\"}");
         writer.close();
     }

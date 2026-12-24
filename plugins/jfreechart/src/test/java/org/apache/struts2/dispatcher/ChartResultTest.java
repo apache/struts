@@ -36,6 +36,8 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.inOrder;
@@ -72,6 +74,25 @@ public class ChartResultTest extends StrutsTestCase {
         when(responseMock.getOutputStream()).thenReturn(os);
 
         ServletActionContext.setResponse(responseMock);
+    }
+
+    public void testChartReadsPropertyValueWhenStackHasOverride() throws Exception {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new Object() {
+            public JFreeChart getChart() {
+                return mockChart;
+            }
+        });
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("chart", "\"submitted text\"");
+        stack.setExprOverrides(overrides);
+
+        result.setHeight("10");
+        result.setWidth("10");
+        result.doExecute(null, actionInvocation);
+
+        assertTrue(os.isWritten());
+        assertEquals(overrides, stack.getExprOverrides());
     }
 
     public void testChart() throws Exception {

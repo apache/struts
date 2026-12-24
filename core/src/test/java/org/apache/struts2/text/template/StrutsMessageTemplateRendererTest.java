@@ -23,6 +23,11 @@ import org.junit.Test;
 
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -91,6 +96,47 @@ public class StrutsMessageTemplateRendererTest {
         assertThatThrownBy(() -> render("{0,number}", "text")).isInstanceOf(MessageTemplateException.class);
         assertThatThrownBy(() -> render("{0,choice,0#a}", "text")).isInstanceOf(MessageTemplateException.class);
         assertThatThrownBy(() -> render("{0,list}", 1)).isInstanceOf(MessageTemplateException.class);
+        assertThatThrownBy(() -> render("{0,iso_local_time}", LocalDate.of(2026, 12, 24)))
+                .isInstanceOf(MessageTemplateException.class);
+    }
+
+    @Test
+    public void formatsJavaTimeValuesOnEveryJdk() {
+        ZonedDateTime moment = ZonedDateTime.of(2026, 12, 24, 10, 15, 30, 0, ZoneId.of("Europe/Warsaw"));
+
+        assertThat(render("{0,iso_local_date}", moment)).isEqualTo("2026-12-24");
+        assertThat(render("{0,ISO_OFFSET_DATE_TIME}", moment)).isEqualTo("2026-12-24T10:15:30+01:00");
+        assertThat(render("{0,basic_iso_date,any style}", moment.toLocalDate())).isEqualTo("20261224");
+        assertThat(render("{0,dtf_date,yyyy/MM/dd}", moment)).isEqualTo("2026/12/24");
+        assertThat(render("{0,dtf_time,HH.mm}", moment.toLocalTime())).isEqualTo("10.15");
+        assertThat(render("{0,dtf_datetime,yyyy-MM-dd HH:mm}", moment)).isEqualTo("2026-12-24 10:15");
+        assertThat(render("{0,dtf_date,short}", moment))
+                .isEqualTo(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Locale.US).format(moment));
+    }
+
+    @Test
+    public void formatsCompactNumbersOnEveryJdk() {
+        assertThat(render("{0,number,compact_short}", 12345)).isEqualTo("12K");
+        assertThat(render("{0,number,compact_long}", 12345)).isEqualTo("12 thousand");
+    }
+
+    @Test
+    public void formatsAListWhereTheJdkHasAListFormatter() {
+        List<String> names = List.of("a", "b", "c");
+        if (Runtime.version().feature() >= 22) {
+            assertThat(render("{0,list}", names)).isEqualTo("a, b, and c");
+            assertThat(render("{0,list,or}", names)).isEqualTo("a, b, or c");
+        } else {
+            assertThatThrownBy(() -> render("{0,list}", names))
+                    .isInstanceOf(MessageTemplateException.class).hasMessageContaining("Java 22");
+        }
+        assertThatThrownBy(() -> render("{0,list,short}", names)).isInstanceOf(MessageTemplateException.class);
+    }
+
+    @Test
+    public void rejectsABlankFormatTypeOnEveryJdk() {
+        assertThat(render("{0, }", 3)).isEqualTo("3");
+        assertThatThrownBy(() -> render("{0,\t}", 3)).isInstanceOf(MessageTemplateException.class);
     }
 
     @Test
@@ -155,11 +201,11 @@ public class StrutsMessageTemplateRendererTest {
 
     @Test
     public void rejectsAnUnknownTypeOrStyleWhenPreparing() {
-        assertThatThrownBy(() -> renderer.prepare(parser.parse("{0,list}"), Locale.US))
+        assertThatThrownBy(() -> renderer.prepare(parser.parse("{0,bogus}"), Locale.US))
                 .isInstanceOf(MessageTemplateException.class);
         assertThatThrownBy(() -> renderer.prepare(parser.parse("{0,number,#.#.#}"), Locale.US))
                 .isInstanceOf(MessageTemplateException.class);
-        assertThatThrownBy(() -> renderer.prepare(parser.parse("{0,list,${style}}"), Locale.US))
+        assertThatThrownBy(() -> renderer.prepare(parser.parse("{0,bogus,${style}}"), Locale.US))
                 .isInstanceOf(MessageTemplateException.class);
     }
 

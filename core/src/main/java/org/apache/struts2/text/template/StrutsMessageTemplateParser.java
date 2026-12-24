@@ -31,10 +31,10 @@ import java.util.Locale;
 /**
  * Cuts the expressions out first and keeps them opaque to every later step, so the quoting and element
  * rules of {@link java.text.MessageFormat} and {@link java.text.ChoiceFormat} apply to the message's own
- * characters only. A choice is read the same way on every JDK, by the rules {@link java.text.ChoiceFormat}
- * has in JDK 25: a relation character is plain text inside a branch, and a {@code |} that does not end a
- * branch is dropped. JDK 17 and 21 reject the first, and read the second as an empty branch or reject the
- * pattern.
+ * characters only. A message is read the same way on every JDK, by the rules of JDK 25. In a choice a
+ * relation character is plain text inside a branch, and a {@code |} that does not end a branch is dropped;
+ * JDK 17 and 21 reject the first, and read the second as an empty branch or reject the pattern. A format
+ * type of blanks only is rejected, where JDK 17 and 21 read it as no type.
  *
  * @since 7.6.0
  */
@@ -104,7 +104,7 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
                 } else if (token == '}' && depth == 0) {
                     nodes.add(elementNode(segments[0], segments[1], segments[2]));
                     return position;
-                } else {
+                } else if (token != ' ' || segment != 1 || segments[1].size() > 0) {
                     if (token == '{') {
                         depth++;
                     } else if (token == '}') {
@@ -123,9 +123,13 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
             if (typeTokens.hasExpression()) {
                 throw new MessageTemplateException("The format type of argument " + index + " cannot be an expression");
             }
-            String type = typeTokens.ownText().trim().toLowerCase(Locale.ROOT);
+            String typeText = typeTokens.ownText();
+            if (typeText.isEmpty()) {
+                return new Argument(index, typeText, List.of());
+            }
+            String type = typeText.trim().toLowerCase(Locale.ROOT);
             if (type.isEmpty()) {
-                return new Argument(index, type, List.of());
+                throw new MessageTemplateException("The format type of argument " + index + " is blank");
             }
             if (CHOICE_TYPE.equals(type)) {
                 return new Choice(index, new ChoiceParsing(this).branches(style));

@@ -101,12 +101,56 @@ public class StrutsMessageTemplateRendererTest {
     }
 
     @Test
+    public void showsAValueWithPatternSyntaxAsTyped() {
+        for (String typed : List.of("{", "{x}", "{0}", "{0,number,#}", "}", "O'Brien", "'", "a|b#c", "${name}", "%{name}")) {
+            values.put("currentValue", typed);
+
+            assertThat(render("Wrong value ${currentValue}", "argument")).isEqualTo("Wrong value " + typed);
+            assertThat(render("Wrong value '${currentValue}'", "argument")).isEqualTo("Wrong value " + typed);
+            assertThat(render("{0,choice,0#none|1#Wrong value ${currentValue}}", 1)).isEqualTo("Wrong value " + typed);
+            assertThat(render("{0,choice,0#none|1#{0} wrong: ${currentValue}}", 1)).isEqualTo("1 wrong: " + typed);
+        }
+    }
+
+    @Test
+    public void doesNotRepeatAnArgumentForAValue() {
+        values.put("currentValue", "{0}".repeat(16_000));
+
+        assertThat(render("${currentValue} does not match {0}", "x".repeat(1_000))).hasSize(48_000 + 16 + 1_000);
+    }
+
+    @Test
+    public void evaluatesTheExpressionAfterAnEmptyValue() {
+        values.put("empty", "");
+        values.put("next", "shown");
+
+        assertThat(render("${empty}${next}")).isEqualTo("shown");
+        assertThat(render("%{next} ${empty}")).isEqualTo("shown ");
+        assertThat(render("%{next}-${next}")).isEqualTo("shown-shown");
+    }
+
+    @Test
+    public void letsAValueChooseANumberStyle() {
+        values.put("style", "#,##0.00");
+
+        assertThat(render("{0,number,${style}}", 1234.5)).isEqualTo("1,234.50");
+    }
+
+    @Test
+    public void failsOnAnUnparsableChoiceBranchOnlyWhenItIsSelected() {
+        assertThat(render("{0,choice,0#fine|1#{bad}}", 0)).isEqualTo("fine");
+        assertThat(render("{0,choice,0#fine|1#{0,list}}", 0)).isEqualTo("fine");
+        assertThatThrownBy(() -> render("{0,choice,0#fine|1#{bad}}", 1)).isInstanceOf(MessageTemplateException.class);
+        assertThatThrownBy(() -> render("{0,choice,0#fine|1#{0,list}}", 1)).isInstanceOf(MessageTemplateException.class);
+    }
+
+    @Test
     public void rejectsAnUnknownTypeOrStyleWhenPreparing() {
         assertThatThrownBy(() -> renderer.prepare(parser.parse("{0,list}"), Locale.US))
                 .isInstanceOf(MessageTemplateException.class);
         assertThatThrownBy(() -> renderer.prepare(parser.parse("{0,number,#.#.#}"), Locale.US))
                 .isInstanceOf(MessageTemplateException.class);
-        assertThatThrownBy(() -> renderer.prepare(parser.parse("{0,choice,0#a|1#{0,date,'}"), Locale.US))
+        assertThatThrownBy(() -> renderer.prepare(parser.parse("{0,list,${style}}"), Locale.US))
                 .isInstanceOf(MessageTemplateException.class);
     }
 

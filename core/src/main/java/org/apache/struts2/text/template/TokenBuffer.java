@@ -24,6 +24,8 @@ import java.util.Arrays;
  * A message as a sequence of tokens: a token is either one character of the message's own text (zero or
  * above) or a reference to an expression (below zero). An expression reference is not a character, so
  * no text can be read as one and no syntax rule applies to it.
+ *
+ * @since 7.6.0
  */
 final class TokenBuffer {
 
@@ -61,10 +63,6 @@ final class TokenBuffer {
         return size;
     }
 
-    boolean isEmpty() {
-        return size == 0;
-    }
-
     void clear() {
         size = 0;
     }
@@ -85,13 +83,6 @@ final class TokenBuffer {
             }
         }
         return false;
-    }
-
-    TokenBuffer copy() {
-        TokenBuffer copy = new TokenBuffer();
-        copy.tokens = Arrays.copyOf(tokens, Math.max(size, 1));
-        copy.size = size;
-        return copy;
     }
 
     String ownText() {

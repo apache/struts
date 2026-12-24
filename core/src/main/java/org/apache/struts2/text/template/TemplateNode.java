@@ -47,4 +47,11 @@ public sealed interface TemplateNode {
 
     record Branch(double limit, MessageTemplate text) {
     }
+
+    /**
+     * Text of a choice branch that cannot be parsed. As with {@link java.text.MessageFormat}, the message
+     * fails only when this branch is the one to render.
+     */
+    record Invalid(String reason) implements TemplateNode {
+    }
 }

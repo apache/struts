@@ -43,6 +43,7 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.PrintWriter;
 import java.net.URL;
 import java.util.concurrent.ConcurrentHashMap;
@@ -294,7 +295,9 @@ public class XSLTResult implements Result {
                     TransformerFactory factory = createTransformerFactory();
                     factory.setURIResolver(getURIResolver());
                     factory.setErrorListener(buildErrorListener());
-                    templates = factory.newTemplates(new StreamSource(resource.openStream()));
+                    try (InputStream stylesheet = resource.openStream()) {
+                        templates = factory.newTemplates(new StreamSource(stylesheet));
+                    }
                     if (!noCache) {
                         templatesCache.put(path, templates);
                     }

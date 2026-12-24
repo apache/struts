@@ -20,7 +20,6 @@ package org.apache.struts2.util;
 
 import org.apache.struts2.inject.Inject;
 import org.apache.struts2.text.template.MessageTemplateParserFactory;
-import org.apache.struts2.text.template.StrutsMessageTemplateParserFactory;
 import org.apache.struts2.text.template.TemplateNode;
 import org.apache.struts2.text.template.TemplateNode.Expression;
 import org.apache.struts2.text.template.TemplateNode.Literal;
@@ -33,7 +32,7 @@ import java.util.List;
  */
 public class OgnlTextParser implements TextParser {
 
-    private MessageTemplateParserFactory messageTemplateParserFactory = new StrutsMessageTemplateParserFactory();
+    private MessageTemplateParserFactory messageTemplateParserFactory;
 
     /**
      * @since 7.6.0

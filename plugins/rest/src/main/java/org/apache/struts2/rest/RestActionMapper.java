@@ -37,7 +37,8 @@ import java.util.HashMap;
  * <!-- START SNIPPET: description -->
  *
  * This Restful action mapper enforces Ruby-On-Rails Rest-style mappings.  If the method
- * is not specified (via '!' or 'method:' prefix), the method is "guessed" at using
+ * is not specified (via '!', which only has a meaning when
+ * <code>struts.enable.DynamicMethodInvocation</code> is enabled), the method is "guessed" at using
  * ReST-style conventions that examine the URL and the HTTP method.  Special care has
  * been given to ensure this mapper works correctly with the codebehind plugin so that
  * XML configuration is unnecessary.
@@ -236,7 +237,9 @@ public class RestActionMapper extends DefaultActionMapper {
         }
 
         // handle "name!method" convention.
-        handleDynamicMethodInvocation(mapping, mapping.getName());
+        if (allowDynamicMethodCalls) {
+            handleDynamicMethodInvocation(mapping);
+        }
 
         String fullName = mapping.getName();
         // Only try something if the action name is specified
@@ -326,18 +329,15 @@ public class RestActionMapper extends DefaultActionMapper {
         return mapping;
     }
 
-    private void handleDynamicMethodInvocation(ActionMapping mapping, String name) {
+    private void handleDynamicMethodInvocation(ActionMapping mapping) {
+        String name = mapping.getName();
         int exclamation = name.lastIndexOf("!");
         if (exclamation != -1) {
             String actionName = name.substring(0, exclamation);
             String actionMethod = name.substring(exclamation + 1);
 
             mapping.setName(actionName);
-            if (allowDynamicMethodCalls) {
-                mapping.setMethod(cleanupMethodName(actionMethod));
-            } else {
-                mapping.setMethod(null);
-            }
+            mapping.setMethod(cleanupMethodName(actionMethod));
         }
     }
 

@@ -104,8 +104,8 @@ public class StrutsMessageTemplateRendererTest {
         assertThatThrownBy(() -> render("{0,number}", "text")).isInstanceOf(MessageTemplateException.class);
         assertThatThrownBy(() -> render("{0,choice,0#a}", "text")).isInstanceOf(MessageTemplateException.class);
         assertThatThrownBy(() -> render("{0,list}", 1)).isInstanceOf(MessageTemplateException.class);
-        assertThatThrownBy(() -> render("{0,iso_local_time}", LocalDate.of(2026, 12, 24)))
-                .isInstanceOf(MessageTemplateException.class);
+        LocalDate date = MOMENT.toLocalDate();
+        assertThatThrownBy(() -> render("{0,iso_local_time}", date)).isInstanceOf(MessageTemplateException.class);
     }
 
     @Test
@@ -201,13 +201,13 @@ public class StrutsMessageTemplateRendererTest {
     @Test
     public void tellsThePredefinedJavaTimeTypesApart() {
         LocalDateTime local = LocalDateTime.of(2026, 12, 24, 10, 15, 30);
+        LocalDate date = local.toLocalDate();
+        LocalTime time = local.toLocalTime();
 
-        assertThat(render("{0,iso_date}", local.toLocalDate())).isEqualTo("2026-12-24");
-        assertThatThrownBy(() -> render("{0,iso_offset_date}", local.toLocalDate()))
-                .isInstanceOf(MessageTemplateException.class);
-        assertThat(render("{0,iso_time}", local.toLocalTime())).isEqualTo("10:15:30");
-        assertThatThrownBy(() -> render("{0,iso_offset_time}", local.toLocalTime()))
-                .isInstanceOf(MessageTemplateException.class);
+        assertThat(render("{0,iso_date}", date)).isEqualTo("2026-12-24");
+        assertThatThrownBy(() -> render("{0,iso_offset_date}", date)).isInstanceOf(MessageTemplateException.class);
+        assertThat(render("{0,iso_time}", time)).isEqualTo("10:15:30");
+        assertThatThrownBy(() -> render("{0,iso_offset_time}", time)).isInstanceOf(MessageTemplateException.class);
         assertThat(render("{0,iso_date_time}", local)).isEqualTo("2026-12-24T10:15:30");
         assertThatThrownBy(() -> render("{0,iso_zoned_date_time}", local)).isInstanceOf(MessageTemplateException.class);
     }
@@ -225,9 +225,9 @@ public class StrutsMessageTemplateRendererTest {
     @Test
     public void foldsTheCaseOfTypesAndStylesAsMessageFormatDoes() {
         assertThat(render("{0,number,\u0131nteger}", 12.7)).isEqualTo("13");
-        assertThat(render("{0,\u0131so_local_date}", LocalDate.of(2026, 12, 24))).isEqualTo("2026-12-24");
-        assertThatThrownBy(() -> render("{0,iso_wee\u212A_date}", LocalDate.of(2026, 12, 24)))
-                .isInstanceOf(MessageTemplateException.class);
+        LocalDate date = MOMENT.toLocalDate();
+        assertThat(render("{0,\u0131so_local_date}", date)).isEqualTo("2026-12-24");
+        assertThatThrownBy(() -> render("{0,iso_wee\u212A_date}", date)).isInstanceOf(MessageTemplateException.class);
     }
 
     @Test
@@ -298,11 +298,13 @@ public class StrutsMessageTemplateRendererTest {
 
     @Test
     public void rejectsAnUnknownTypeOrStyleWhenPreparing() {
-        assertThatThrownBy(() -> renderer.prepare(parser.parse("{0,bogus}"), Locale.US))
-                .isInstanceOf(MessageTemplateException.class);
-        assertThatThrownBy(() -> renderer.prepare(parser.parse("{0,number,#.#.#}"), Locale.US))
-                .isInstanceOf(MessageTemplateException.class);
-        assertThatThrownBy(() -> renderer.prepare(parser.parse("{0,bogus,${style}}"), Locale.US))
+        MessageTemplate unknownType = parser.parse("{0,bogus}");
+        MessageTemplate unknownStyle = parser.parse("{0,number,#.#.#}");
+        MessageTemplate unknownTypeWithStyleFromAValue = parser.parse("{0,bogus,${style}}");
+
+        assertThatThrownBy(() -> renderer.prepare(unknownType, Locale.US)).isInstanceOf(MessageTemplateException.class);
+        assertThatThrownBy(() -> renderer.prepare(unknownStyle, Locale.US)).isInstanceOf(MessageTemplateException.class);
+        assertThatThrownBy(() -> renderer.prepare(unknownTypeWithStyleFromAValue, Locale.US))
                 .isInstanceOf(MessageTemplateException.class);
     }
 

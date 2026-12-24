@@ -87,23 +87,27 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
         List<TemplateNode> patternNodes(TokenBuffer tokens) {
             NodeList nodes = message.newNodeList();
             boolean inQuote = false;
-            for (int position = 0; position < tokens.size(); position++) {
+            int position = 0;
+            while (position < tokens.size()) {
                 int token = tokens.get(position);
                 if (isDoubledQuote(tokens, position)) {
                     nodes.append(QUOTE);
-                    position++;
-                } else if (token == QUOTE) {
-                    inQuote = !inQuote;
+                    position += 2;
                 } else if (token == '{' && !inQuote) {
-                    position = element(tokens, position + 1, nodes);
+                    position = afterElement(tokens, position + 1, nodes);
                 } else {
-                    nodes.append(token);
+                    if (token == QUOTE) {
+                        inQuote = !inQuote;
+                    } else {
+                        nodes.append(token);
+                    }
+                    position++;
                 }
             }
             return nodes.build();
         }
 
-        private int element(TokenBuffer tokens, int from, NodeList nodes) {
+        private int afterElement(TokenBuffer tokens, int from, NodeList nodes) {
             TokenBuffer[] segments = {new TokenBuffer(), new TokenBuffer(), new TokenBuffer()};
             int segment = 0;
             int depth = 0;
@@ -117,7 +121,7 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
                     segment++;
                 } else if (token == '}' && depth == 0) {
                     nodes.add(elementNode(segments[0], segments[1], segments[2]));
-                    return position;
+                    return position + 1;
                 } else if (!isLeadingTypeSpace(token, segment, segments[1])) {
                     if (token == '{') {
                         depth++;
@@ -196,7 +200,8 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
 
         List<Branch> branches(TokenBuffer style) {
             boolean inQuote = false;
-            for (int position = 0; position < style.size(); position++) {
+            int position = 0;
+            while (position < style.size()) {
                 int token = style.get(position);
                 if (isDoubledQuote(style, position)) {
                     current.append(QUOTE);
@@ -208,6 +213,7 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
                 } else {
                     readUnquoted(token);
                 }
+                position++;
             }
             if (current == textTokens) {
                 endBranch();

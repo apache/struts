@@ -22,6 +22,7 @@ import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.ServletActionContext;
 
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.util.Locale;
@@ -51,10 +52,14 @@ public abstract class CookieLocaleHandler extends AbstractStoredLocaleHandler {
 
     @Override
     public Locale store(ActionInvocation invocation, Locale locale) {
+        HttpServletRequest request = ServletActionContext.getRequest();
         HttpServletResponse response = ServletActionContext.getResponse();
 
         Cookie cookie = new Cookie(attributeName, locale.toString());
         cookie.setMaxAge(1209600); // two weeks
+        cookie.setHttpOnly(true);
+        cookie.setSecure(request.isSecure());
+        cookie.setAttribute("SameSite", "Lax");
         response.addCookie(cookie);
 
         return locale;

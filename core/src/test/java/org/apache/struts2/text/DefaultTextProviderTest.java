@@ -118,6 +118,16 @@ public class DefaultTextProviderTest extends XWorkTestCase {
         assertEquals("this is default Santa speaking loud", tp.getText("not.in.bundle", "this is default {0} speaking {1}", args, null));
     }
 
+    public void testDefaultValueIsReadAsAMessagePattern() {
+        assertEquals("it's Santa", tp.getText("not.in.bundle", "it''s {0}", List.of("Santa")));
+        assertEquals("it's Santa", tp.getText("not.in.bundle", "it''s {0}", new String[]{"Santa"}));
+        assertEquals("{0} Santa", tp.getText("not.in.bundle", "'{0}' {0}", List.of("Santa")));
+    }
+
+    public void testArgumentOfADefaultValueIsNotReadAsAPattern() {
+        assertEquals("v={1} 'x'", tp.getText("not.in.bundle", "v={0}", List.of("{1} 'x'", "unused")));
+    }
+
     public void testBigDecimalArgumentIntegerDigitsAreBounded() {
         List<Object> args = List.of(new BigDecimal(BigInteger.ONE, -340));
 

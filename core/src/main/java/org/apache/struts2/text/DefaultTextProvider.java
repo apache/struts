@@ -21,10 +21,16 @@ package org.apache.struts2.text;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.Unchainable;
 import org.apache.struts2.inject.Inject;
+import org.apache.struts2.text.template.MessageTemplate;
+import org.apache.struts2.text.template.MessageTemplateParserFactory;
+import org.apache.struts2.text.template.MessageTemplateRenderer;
+import org.apache.struts2.text.template.StrutsMessageTemplateParserFactory;
+import org.apache.struts2.text.template.StrutsMessageTemplateRenderer;
 import org.apache.struts2.util.ValueStack;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
-import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -41,12 +47,43 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
 
     protected LocalizedTextProvider localizedTextProvider;
 
+    private transient MessageTemplateParserFactory messageTemplateParserFactory = new StrutsMessageTemplateParserFactory();
+    private transient MessageTemplateRenderer messageTemplateRenderer = new StrutsMessageTemplateRenderer();
+
     public DefaultTextProvider() {
     }
 
     @Inject
     public void setLocalizedTextProvider(LocalizedTextProvider localizedTextProvider) {
         this.localizedTextProvider = localizedTextProvider;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    @Inject
+    public void setMessageTemplateParserFactory(MessageTemplateParserFactory messageTemplateParserFactory) {
+        this.messageTemplateParserFactory = messageTemplateParserFactory;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    @Inject
+    public void setMessageTemplateRenderer(MessageTemplateRenderer messageTemplateRenderer) {
+        this.messageTemplateRenderer = messageTemplateRenderer;
+    }
+
+    private String formatDefaultValue(String defaultValue, Object[] args) {
+        MessageTemplate template = messageTemplateParserFactory.messageParser().parse(defaultValue);
+        return messageTemplateRenderer.prepare(template, ActionContext.getContext().getLocale())
+                .render(args, expression -> null);
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        messageTemplateParserFactory = new StrutsMessageTemplateParserFactory();
+        messageTemplateRenderer = new StrutsMessageTemplateRenderer();
     }
 
     @Override
@@ -95,11 +132,6 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
             defaultValue = key;
         }
         if (text == null && defaultValue != null) {
-
-            MessageFormat format = new MessageFormat(defaultValue);
-            format.setLocale(ActionContext.getContext().getLocale());
-            format.applyPattern(defaultValue);
-
             Object[] params;
             if (args != null) {
                 params = args.toArray();
@@ -107,7 +139,7 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
                 params = EMPTY_ARGS;
             }
 
-            return BoundedMessageFormat.format(format, params);
+            return formatDefaultValue(defaultValue, params);
         }
         return text;
     }
@@ -116,12 +148,7 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
     public String getText(String key, String defaultValue, String[] args) {
         String text = getText(key, args);
         if (text == null) {
-            MessageFormat format = new MessageFormat(defaultValue);
-            format.setLocale(ActionContext.getContext().getLocale());
-            format.applyPattern(defaultValue);
-
-            return format.format(requireNonNullElse(args, EMPTY_ARGS));
-
+            return formatDefaultValue(defaultValue, requireNonNullElse(args, EMPTY_ARGS));
         }
         return text;
     }

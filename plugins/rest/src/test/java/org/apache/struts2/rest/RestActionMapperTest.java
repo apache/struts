@@ -497,7 +497,7 @@ public class RestActionMapperTest {
     }
 
     @Test
-    public void testGetJsessionIdSemicolonMappingWithMethod() throws Exception {
+    public void testGetJsessionIdSemicolonMappingKeepsExclamationInId() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido!update;jsessionid=29fefpv23do1g");
         req.setServletPath("/animals/dog/fido!update");
         req.setMethod("GET");
@@ -617,7 +617,7 @@ public class RestActionMapperTest {
     }
 
     @Test
-    public void testShouldBlockDynamicMethodInvocationAnsUseShow() throws Exception {
+    public void testShouldBlockDynamicMethodInvocationAndUseShow() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido!edit");
         req.setServletPath("/animals/dog/fido!edit");
         req.setMethod("GET");
@@ -632,7 +632,7 @@ public class RestActionMapperTest {
     }
 
     @Test
-    public void testShouldBlockDynamicMethodInvocationAnsUseDestroy() throws Exception {
+    public void testShouldBlockDynamicMethodInvocationAndUseDestroy() throws Exception {
         req.setRequestURI("/myapp/animals/dog/fido!destroy");
         req.setServletPath("/animals/dog/fido!destroy");
         req.setMethod("DELETE");
@@ -701,6 +701,7 @@ public class RestActionMapperTest {
         ActionConfig lenient = new ActionConfig.Builder("myns", "dog", "Dog")
                 .setStrictMethodInvocation(false).addAllowedMethod("*").build();
 
+        assertTrue(strict.isAllowedMethod("edit"));
         assertFalse(strict.isAllowedMethod("edit!"));
         assertTrue(lenient.isAllowedMethod("edit"));
         assertFalse(lenient.isAllowedMethod("edit!"));

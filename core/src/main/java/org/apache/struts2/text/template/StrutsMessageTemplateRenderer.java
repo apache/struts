@@ -45,6 +45,7 @@ import java.util.Map;
  *
  * @since 7.6.0
  */
+@SuppressWarnings("java:S2143") // deliberate: a java.util.Date argument is formatted as MessageFormat formats it
 public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
 
     @Override

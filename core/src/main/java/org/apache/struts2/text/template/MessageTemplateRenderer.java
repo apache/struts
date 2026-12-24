@@ -22,7 +22,8 @@ import java.util.Locale;
 
 /**
  * Prepares a parsed message for a locale. Preparing checks the format types and the styles the message
- * spells out, and creates their formatters once. Inside a choice branch they are checked when the branch
+ * spells out, and keeps their formatters for every rendering, except compact number formatters, which
+ * are created for each rendering. Inside a choice branch they are checked when the branch
  * is rendered, as {@link java.text.MessageFormat} does.
  *
  * @since 7.6.0

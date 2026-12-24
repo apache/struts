@@ -185,7 +185,7 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
             private String formatted(Format format, Object value) {
                 try {
                     return format.format(value);
-                } catch (IllegalArgumentException | ArithmeticException e) {
+                } catch (IllegalArgumentException e) {
                     throw new MessageTemplateException("Cannot format an argument as the message asks: " + e.getMessage(), e);
                 }
             }

@@ -137,6 +137,15 @@ public class StrutsMessageTemplateRendererTest {
     }
 
     @Test
+    public void readsAChoiceTheSameOnEveryJdk() {
+        assertThat(render("{0,choice,0#none|1#one|1<{0,number,#.0} many}", 3)).isEqualTo("3.0 many");
+        assertThat(render("{0,choice,0#a#b<c}", 3)).isEqualTo("a#b<c");
+        assertThat(render("{0,choice,0#a||5#b}", 3)).isEqualTo("a");
+        assertThat(render("{0,choice,|0#a|5#b}", 3)).isEqualTo("a");
+        assertThatThrownBy(() -> render("{0,choice,0#a|x|5#b}", 3)).isInstanceOf(MessageTemplateException.class);
+    }
+
+    @Test
     public void failsOnAnUnparsableChoiceBranchOnlyWhenItIsSelected() {
         assertThat(render("{0,choice,0#fine|1#{bad}}", 0)).isEqualTo("fine");
         assertThat(render("{0,choice,0#fine|1#{0,list}}", 0)).isEqualTo("fine");

@@ -129,6 +129,15 @@ public class TextParseUtilTest extends XWorkTestCase {
         stack.pop();
     }
 
+    public void testExpressionAfterAnUnclosedOneIsEvaluated() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new HashMap<String, Object>() {{ put("foo", "bar"); }});
+
+        assertEquals("${a bar", TextParseUtil.translateVariables("${a ${foo}", stack));
+        assertEquals("${a", TextParseUtil.translateVariables("${a", stack));
+        stack.pop();
+    }
+
     public void testExpressionInsideAnExpressionIsLeftToTheOuterOne() {
         ValueStack stack = ActionContext.getContext().getValueStack();
         stack.push(new HashMap<String, Object>() {{ put("foo", "bar"); }});

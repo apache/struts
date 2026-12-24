@@ -68,6 +68,8 @@ public class OgnlTextParser implements TextParser {
                 if (value != null) {
                     text.append(value);
                 }
+            } else {
+                throw new IllegalStateException("An expression parser returned a part that is neither text nor an expression: " + node);
             }
         }
         return text.toString();

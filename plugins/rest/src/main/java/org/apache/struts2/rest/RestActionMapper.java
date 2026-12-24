@@ -236,7 +236,9 @@ public class RestActionMapper extends DefaultActionMapper {
         }
 
         // handle "name!method" convention.
-        handleDynamicMethodInvocation(mapping, mapping.getName());
+        if (allowDynamicMethodCalls) {
+            handleDynamicMethodInvocation(mapping, mapping.getName());
+        }
 
         String fullName = mapping.getName();
         // Only try something if the action name is specified
@@ -333,11 +335,7 @@ public class RestActionMapper extends DefaultActionMapper {
             String actionMethod = name.substring(exclamation + 1);
 
             mapping.setName(actionName);
-            if (allowDynamicMethodCalls) {
-                mapping.setMethod(cleanupMethodName(actionMethod));
-            } else {
-                mapping.setMethod(null);
-            }
+            mapping.setMethod(cleanupMethodName(actionMethod));
         }
     }
 

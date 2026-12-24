@@ -20,6 +20,7 @@ package org.apache.struts2.rest;
 
 import org.apache.struts2.config.Configuration;
 import org.apache.struts2.config.ConfigurationManager;
+import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.entities.PackageConfig;
 import org.apache.struts2.config.impl.DefaultConfiguration;
 import org.apache.struts2.inject.Container;
@@ -32,6 +33,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 public class RestActionMapperTest {
 
@@ -504,7 +506,7 @@ public class RestActionMapperTest {
 
         assertEquals("/animals", mapping.getNamespace());
         assertEquals("dog", mapping.getName());
-        assertEquals("fido", ((String[]) mapping.getParams().get("id"))[0]);
+        assertEquals("fido!update", ((String[]) mapping.getParams().get("id"))[0]);
         assertEquals("show", mapping.getMethod());
     }
 
@@ -625,7 +627,7 @@ public class RestActionMapperTest {
 
         assertEquals("/animals", mapping.getNamespace());
         assertEquals("dog", mapping.getName());
-        assertEquals("fido", ((String[])mapping.getParams().get("id"))[0]);
+        assertEquals("fido!edit", ((String[])mapping.getParams().get("id"))[0]);
         assertEquals("show", mapping.getMethod());
     }
 
@@ -640,7 +642,7 @@ public class RestActionMapperTest {
 
         assertEquals("/animals", mapping.getNamespace());
         assertEquals("dog", mapping.getName());
-        assertEquals("fido", ((String[])mapping.getParams().get("id"))[0]);
+        assertEquals("fido!destroy", ((String[])mapping.getParams().get("id"))[0]);
         assertEquals("destroy", mapping.getMethod());
     }
 
@@ -655,8 +657,62 @@ public class RestActionMapperTest {
 
         assertEquals("/animals", mapping.getNamespace());
         assertEquals("dog", mapping.getName());
-        assertEquals("fido", ((String[])mapping.getParams().get("id"))[0]);
+        assertEquals("fido!update", ((String[])mapping.getParams().get("id"))[0]);
         assertEquals("update", mapping.getMethod());
+    }
+
+    @Test
+    public void testExclamationIsKeptWhenDynamicMethodInvocationIsDisabled() {
+        assertMapping("GET", "/animals/dog!", "dog!", null, "index");
+        assertMapping("POST", "/animals/dog!", "dog!", null, "create");
+        assertMapping("GET", "/animals/dog!x/y", "dog!x", "y", "show");
+        assertMapping("GET", "/animals/dog/fido!", "dog", "fido!", "show");
+        assertMapping("GET", "/animals/dog/new!", "dog", "new!", "show");
+        assertMapping("GET", "/animals/dog/fido!/edit", "dog", "fido!", "edit");
+        assertMapping("GET", "/animals/dog/fido/edit!", "dog", "fido", "edit!");
+    }
+
+    @Test
+    public void testExtensionIsDroppedAfterExclamation() {
+        mapper.setExtensions("xhtml,,xml,json");
+
+        assertMapping("GET", "/animals/dog!.json", "dog!", null, "index");
+    }
+
+    @Test
+    public void testNameAfterExclamationIsCheckedAgainstAllowedNames() {
+        assertMapping("GET", "/animals/dog!{x}", "index", null, "index");
+    }
+
+    @Test
+    public void testActionPrefixKeepsExclamation() {
+        mapper.setAllowActionPrefix("true");
+        req.setRequestURI("/myapp/animals/dog");
+        req.setServletPath("/animals/dog");
+        req.addParameter("action:cat!edit", "");
+
+        assertEquals("cat!edit", mapper.getMapping(req, configManager).getName());
+    }
+
+    @Test
+    public void testMethodNameWithExclamationIsNotAllowed() {
+        ActionConfig strict = new ActionConfig.Builder("myns", "dog", "Dog")
+                .addAllowedMethod("edit").build();
+        ActionConfig lenient = new ActionConfig.Builder("myns", "dog", "Dog")
+                .setStrictMethodInvocation(false).addAllowedMethod("*").build();
+
+        assertFalse(strict.isAllowedMethod("edit!"));
+        assertTrue(lenient.isAllowedMethod("edit"));
+        assertFalse(lenient.isAllowedMethod("edit!"));
+    }
+
+    private void assertMapping(String verb, String path, String name, String id, String method) {
+        ActionMapping mapping = mappingFor(verb, path);
+
+        assertEquals("/animals", mapping.getNamespace());
+        assertEquals(name, mapping.getName());
+        assertEquals(id, idOf(mapping));
+        assertEquals(method, mapping.getMethod());
     }
 
     private void tryUri(String uri, String expectedNamespace, String expectedName) {

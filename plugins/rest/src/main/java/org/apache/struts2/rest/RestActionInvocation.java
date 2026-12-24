@@ -294,7 +294,7 @@ public class RestActionInvocation extends DefaultActionInvocation {
     protected void selectTarget() {
 
         // Select target (content to return)
-        Throwable e = (Throwable)stack.findValue("exception");
+        Throwable e = (Throwable) stack.withoutExprOverrides(() -> stack.findValue("exception"));
         if (e != null) {
 
             // Exception

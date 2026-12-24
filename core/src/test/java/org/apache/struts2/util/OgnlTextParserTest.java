@@ -21,7 +21,9 @@ package org.apache.struts2.util;
 import org.apache.struts2.text.template.MessageTemplate;
 import org.apache.struts2.text.template.MessageTemplateParser;
 import org.apache.struts2.text.template.MessageTemplateParserFactory;
+import org.apache.struts2.text.template.StrutsMessageTemplateParserFactory;
 import org.apache.struts2.text.template.TemplateNode.Argument;
+import org.junit.Before;
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -36,6 +38,11 @@ public class OgnlTextParserTest {
 
     private final OgnlTextParser parser = new OgnlTextParser();
     private final List<String> evaluated = new ArrayList<>();
+
+    @Before
+    public void setUp() {
+        parser.setMessageTemplateParserFactory(new StrutsMessageTemplateParserFactory());
+    }
 
     @Test
     public void evaluatesEachExpressionOnceFromLeftToRight() {

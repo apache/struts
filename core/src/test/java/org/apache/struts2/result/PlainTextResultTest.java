@@ -105,6 +105,78 @@ public class PlainTextResultTest extends StrutsInternalTestCase {
         assertEquals("inline", response.getHeader("Content-Disposition"));
     }
 
+    public void testPlainTextMissingResource() throws Exception {
+        PlainTextResult result = new PlainTextResult();
+        result.setLocation("/missing.jsp");
+        servletContext.setResourceAsStream(null);
+
+        result.execute(invocation);
+
+        assertEquals("", stringWriter.getBuffer().toString());
+    }
+
+    public void testPlainTextEmptyLocation() throws Exception {
+        PlainTextResult result = new PlainTextResult();
+        result.setLocation("");
+        servletContext.setResourceAsStream(null);
+
+        result.execute(invocation);
+
+        assertEquals("", stringWriter.getBuffer().toString());
+    }
+
+    public void testPlainTextInvalidCharset() throws Exception {
+        PlainTextResult result = new PlainTextResult();
+        result.setLocation("/someJspFile.jsp");
+        result.setCharSet("not-a-charset");
+        try (InputStream jspResourceInputStream =
+            ClassLoaderUtil.getResourceAsStream(
+                "org/apache/struts2/dispatcher/someJspFile.jsp",
+                PlainTextResultTest.class)) {
+            servletContext.setResourceAsStream(jspResourceInputStream);
+            result.execute(invocation);
+        }
+        assertEquals("text/plain", response.getContentType());
+    }
+
+    public void testPlainTextCharsetNameIsCanonicalized() throws Exception {
+        PlainTextResult result = new PlainTextResult();
+        result.setLocation("/someJspFile.jsp");
+        result.setCharSet("utf8");
+        try (InputStream jspResourceInputStream =
+            ClassLoaderUtil.getResourceAsStream(
+                "org/apache/struts2/dispatcher/someJspFile.jsp",
+                PlainTextResultTest.class)) {
+            servletContext.setResourceAsStream(jspResourceInputStream);
+            result.execute(invocation);
+        }
+        assertEquals("text/plain; charset=UTF-8", response.getContentType());
+    }
+
+    public void testPlainTextIllegalCharsetName() throws Exception {
+        PlainTextResult result = new PlainTextResult();
+        result.setLocation("/someJspFile.jsp");
+        result.setCharSet("bad charset;");
+        try (InputStream jspResourceInputStream =
+            ClassLoaderUtil.getResourceAsStream(
+                "org/apache/struts2/dispatcher/someJspFile.jsp",
+                PlainTextResultTest.class)) {
+            servletContext.setResourceAsStream(jspResourceInputStream);
+            result.execute(invocation);
+        }
+        assertEquals("text/plain", response.getContentType());
+    }
+
+    public void testPlainTextNullLocation() throws Exception {
+        PlainTextResult result = new PlainTextResult();
+        result.setLocation(null);
+        servletContext.setResourceAsStream(null);
+
+        result.execute(invocation);
+
+        assertEquals("", stringWriter.getBuffer().toString());
+    }
+
     protected String readAsString(String resource) throws Exception {
         try (InputStream is = ClassLoaderUtil.getResourceAsStream(resource, PlainTextResultTest.class)) {
             int sizeRead = 0;

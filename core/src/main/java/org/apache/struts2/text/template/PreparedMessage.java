@@ -29,7 +29,8 @@ public interface PreparedMessage {
 
     /**
      * @param arguments the message arguments, may be {@code null}
-     * @throws MessageTemplateException when an argument cannot be formatted as the message asks
+     * @throws MessageTemplateException when an argument cannot be formatted as the message asks, or when the
+     *                                  choice branch to render cannot be parsed or formatted
      */
     String render(Object[] arguments, ExpressionEvaluator evaluator);
 }

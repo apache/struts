@@ -28,7 +28,8 @@ public interface MessageTemplateParser {
 
     /**
      * @param text the message's own text; {@code null} is read as an empty message
-     * @throws MessageTemplateException when the text cannot be parsed
+     * @throws MessageTemplateException when the text cannot be parsed; a choice branch that cannot be parsed
+     *                                  is kept and fails when it is rendered
      */
     MessageTemplate parse(String text);
 }

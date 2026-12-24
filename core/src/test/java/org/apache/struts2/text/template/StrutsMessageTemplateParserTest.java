@@ -125,9 +125,9 @@ public class StrutsMessageTemplateParserTest {
                 new Expression('$', "b"));
     }
 
-    @Test
+    @Test(timeout = 5_000)
     public void scansManyUnclosedExpressionsInOnePass() {
-        String unclosed = "${".repeat(200_000);
+        String unclosed = "${".repeat(1_000_000);
 
         assertThat(factory.expressionParser('$').parse(unclosed).nodes()).containsExactly(new Literal(unclosed));
     }

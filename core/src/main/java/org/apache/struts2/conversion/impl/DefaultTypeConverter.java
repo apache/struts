@@ -23,6 +23,7 @@ import org.apache.struts2.locale.LocaleProviderFactory;
 import org.apache.struts2.conversion.TypeConverter;
 import org.apache.struts2.inject.Container;
 import org.apache.struts2.inject.Inject;
+import org.apache.struts2.util.BigDecimalBounds;
 import org.apache.struts2.ognl.XWorkTypeConverterWrapper;
 import ognl.OgnlContext;
 
@@ -246,7 +247,7 @@ public abstract class DefaultTypeConverter implements TypeConverter {
             return BigInteger.valueOf((Boolean) value ? 1 : 0);
         if (c == Character.class)
             return BigInteger.valueOf((Character) value);
-        return new BigInteger(stringValue(value, true));
+        return BigDecimalBounds.parseBoundedBigInteger(stringValue(value, true));
     }
 
     /**
@@ -270,7 +271,7 @@ public abstract class DefaultTypeConverter implements TypeConverter {
             return BigDecimal.valueOf((Boolean) value ? 1 : 0);
         if (c == Character.class)
             return BigDecimal.valueOf((Character) value);
-        return new BigDecimal(stringValue(value, true));
+        return BigDecimalBounds.parseBounded(stringValue(value, true));
     }
 
     /**

@@ -101,6 +101,20 @@ public class RestActionInvocationTest {
         }
     }
 
+    @Test
+    public void testSelectTargetReadsExceptionWhenStackHasOverride() throws Exception {
+        Exception e = new Exception();
+        restActionInvocation.getStack().set("exception", e);
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("exception", "\"submitted text\"");
+        restActionInvocation.getStack().setExprOverrides(overrides);
+
+        restActionInvocation.selectTarget();
+
+        assertEquals(e, restActionInvocation.target);
+        assertEquals(overrides, restActionInvocation.getStack().getExprOverrides());
+    }
+
     /**
      * Test the target selection: exception, error messages, model and null
      * @throws Exception

@@ -28,6 +28,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
+
+import static org.junit.Assert.assertThrows;
 
 public class DefaultExcludedPatternsCheckerTest extends XWorkTestCase {
 
@@ -349,6 +352,27 @@ public class DefaultExcludedPatternsCheckerTest extends XWorkTestCase {
         checker.addExcludedPatterns("submit");
 
         assertEquals(Set.of("submit"), defined);
+    }
+
+    public void testSetExcludedPatternsPreservesExistingOnInvalidRegex() {
+        DefaultExcludedPatternsChecker checker = new DefaultExcludedPatternsChecker();
+        Set<Pattern> original = new HashSet<>(checker.getExcludedPatterns());
+
+        assertThrows(PatternSyntaxException.class, () -> checker.setExcludedPatterns(Set.of("[invalid")));
+
+        assertEquals(original, checker.getExcludedPatterns());
+        assertTrue(checker.isExcluded("%{#session['test']}").isExcluded());
+    }
+
+    public void testSetAdditionalExcludePatternsPreservesExistingOnInvalidRegex() {
+        DefaultExcludedPatternsChecker checker = new DefaultExcludedPatternsChecker();
+        Set<Pattern> original = new HashSet<>(checker.getExcludedPatterns());
+
+        assertThrows(PatternSyntaxException.class,
+                () -> checker.setAdditionalExcludePatterns("a,b,c,d,e,f,g,h,[invalid"));
+
+        assertEquals(original, checker.getExcludedPatterns());
+        assertFalse(checker.isExcluded("a").isExcluded());
     }
 
     public static final ExcludedPatternsChecker NO_EXCLUSION_PATTERNS_CHECKER = new ExcludedPatternsChecker() {

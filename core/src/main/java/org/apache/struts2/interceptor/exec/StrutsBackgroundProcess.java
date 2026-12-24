@@ -40,6 +40,7 @@ public class StrutsBackgroundProcess implements BackgroundProcess, Serializable 
     private final int threadPriority;
 
     private transient Thread processThread;
+    private transient boolean started;
     //WW-4900 transient since 2.5.15
     protected transient ActionInvocation invocation;
     protected transient Exception exception;
@@ -63,7 +64,7 @@ public class StrutsBackgroundProcess implements BackgroundProcess, Serializable 
     @Override
     public BackgroundProcess prepare() {
         try {
-            processThread = new Thread(() -> {
+            Thread thread = createThread(() -> {
                 try {
                     beforeInvocation();
                     result = invocation.invokeActionOnly();
@@ -82,23 +83,53 @@ public class StrutsBackgroundProcess implements BackgroundProcess, Serializable 
                     done = true;
                 }
             });
-            processThread.setName(threadName);
-            processThread.setPriority(threadPriority);
+            thread.setName(threadName);
+            thread.setPriority(threadPriority);
+            synchronized (this) {
+                processThread = thread;
+                started = false;
+            }
         } catch (Exception e) {
-            done = true;
-            exception = e;
+            synchronized (this) {
+                processThread = null;
+                exception = e;
+                done = true;
+            }
         }
         return this;
     }
 
+    Thread createThread(Runnable task) {
+        return new Thread(task);
+    }
+
     @Override
     public void run() {
-        if (processThread == null) {
-            done = true;
-            exception = new IllegalStateException("Background thread " + threadName + " has not been prepared!");
-            return;
+        Thread thread;
+        synchronized (this) {
+            if (done || started) {
+                return;
+            }
+            thread = processThread;
+            if (thread == null) {
+                exception = new IllegalStateException("Background thread " + threadName + " has not been prepared!");
+                done = true;
+                return;
+            }
+            started = true;
         }
-        processThread.start();
+        boolean threadStarted = false;
+        try {
+            thread.start();
+            threadStarted = true;
+        } catch (Exception e) {
+            LOG.warn("Exception starting background thread {}", threadName, e);
+            exception = e;
+        } finally {
+            if (!threadStarted) {
+                done = true;
+            }
+        }
     }
 
     /**
@@ -129,7 +160,7 @@ public class StrutsBackgroundProcess implements BackgroundProcess, Serializable 
      */
     @Override
     public Object getAction() {
-        return invocation.getAction();
+        return invocation != null ? invocation.getAction() : null;
     }
 
     /**
@@ -174,6 +205,11 @@ public class StrutsBackgroundProcess implements BackgroundProcess, Serializable 
 
     @Override
     public String toString() {
-        return "StrutsBackgroundProcess { name = " + processThread.getName() + " }";
+        Thread thread;
+        synchronized (this) {
+            thread = processThread;
+        }
+        String name = thread != null ? thread.getName() : threadName;
+        return "StrutsBackgroundProcess { name = " + name + " }";
     }
 }

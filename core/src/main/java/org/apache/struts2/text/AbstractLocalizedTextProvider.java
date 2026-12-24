@@ -691,7 +691,7 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
      * Renders a raw message pattern: its expressions are evaluated against the value stack (when a stack is
      * available) and its arguments are formatted as {@link MessageFormat} formats them. The pattern is parsed
      * once and kept; a value or an argument put into the message is never read as part of the pattern.
-     * Every message the framework formats goes through this method, so an override must not call back into
+     * Every message this provider formats goes through this method, so an override must not call back into
      * {@link #findDefaultText(String, Locale, Object[])} or the other lookups that format.
      *
      * @return the rendered message, or {@code null} when it renders as the text {@code null}

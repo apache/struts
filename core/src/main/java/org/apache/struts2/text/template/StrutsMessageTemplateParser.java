@@ -59,19 +59,6 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
         return new MessageTemplate(new Run(message).patternNodes(message.tokens()));
     }
 
-    private static boolean isLeadingTypeSpace(int token, int segment, TokenBuffer typeTokens) {
-        return token == ' ' && segment == 1 && typeTokens.size() == 0;
-    }
-
-    /**
-     * Folds the letter case of a format type as {@link java.text.MessageFormat} does, through upper case.
-     */
-    private static String canonicalType(String typeText) {
-        String upperCase = typeText.trim().toUpperCase(Locale.ROOT);
-        boolean ascii = upperCase.chars().allMatch(letter -> letter < 0x80);
-        return ascii ? upperCase.toLowerCase(Locale.ROOT) : upperCase;
-    }
-
     private static boolean isDoubledQuote(TokenBuffer tokens, int position) {
         return tokens.isChar(position, QUOTE) && tokens.isChar(position + 1, QUOTE);
     }
@@ -134,6 +121,19 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
                 }
             }
             throw new MessageTemplateException("Unmatched braces in the pattern");
+        }
+
+        private static boolean isLeadingTypeSpace(int token, int segment, TokenBuffer typeTokens) {
+            return token == ' ' && segment == 1 && typeTokens.size() == 0;
+        }
+
+        /**
+         * Folds the letter case of a format type as {@link java.text.MessageFormat} does, through upper case.
+         */
+        private static String canonicalType(String typeText) {
+            String upperCase = typeText.trim().toUpperCase(Locale.ROOT);
+            boolean ascii = upperCase.chars().allMatch(letter -> letter < 0x80);
+            return ascii ? upperCase.toLowerCase(Locale.ROOT) : upperCase;
         }
 
         private TemplateNode elementNode(TokenBuffer indexTokens, TokenBuffer typeTokens, TokenBuffer style) {

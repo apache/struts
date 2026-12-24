@@ -247,7 +247,7 @@ public class ScopeInterceptor extends AbstractInterceptor implements PreResultLi
                 }
                 if (count-- <= 0) {
                     locks.remove(o);
-                    o.notify();
+                    o.notifyAll();
 
                     throw new StrutsException("Deadlock in session lock");
                 }
@@ -257,10 +257,18 @@ public class ScopeInterceptor extends AbstractInterceptor implements PreResultLi
         }
     }
 
-    static void unlock(Object o) {
+    static void unlock(Object o, ActionInvocation invocation) {
         synchronized (o) {
-            locks.remove(o);
-            o.notify();
+            if (invocation != null && locks.get(o) == invocation) {
+                locks.remove(o);
+                o.notifyAll();
+            }
+        }
+    }
+
+    private static void unlockIfPresent(Map<String, Object> session, ActionInvocation invocation) {
+        if (session != null) {
+            unlock(session, invocation);
         }
     }
 
@@ -278,9 +286,9 @@ public class ScopeInterceptor extends AbstractInterceptor implements PreResultLi
     }
 
     protected void after(ActionInvocation invocation, String result) throws Exception {
-        Map<String, Object> session = ActionContext.getContext().getSession();
-        if ( session != null) {
-            unlock(session);
+        ActionContext context = ActionContext.getContext();
+        if (context != null) {
+            unlockIfPresent(context.getSession(), invocation);
         }
     }
 
@@ -376,7 +384,7 @@ public class ScopeInterceptor extends AbstractInterceptor implements PreResultLi
                     }
                 }
             }
-            unlock(session);
+            unlock(session, invocation);
         } else {
             LOG.debug("No HttpSession created... Cannot save session scoped variables.");
         }
@@ -423,14 +431,22 @@ public class ScopeInterceptor extends AbstractInterceptor implements PreResultLi
      */
     public String intercept(ActionInvocation invocation) throws Exception {
         String result;
-        Map<String, Object> session = ActionContext.getContext().getSession();
-        before(invocation);
+        Map<String, Object> initialSession = ActionContext.getContext().getSession();
+        Map<String, Object> lockedSession = initialSession;
         try {
+            before(invocation);
+            lockedSession = ActionContext.getContext().getSession();
             result = invocation.invoke();
             after(invocation, result);
         } finally {
-            if (session != null) {
-                unlock(session);
+            ActionContext context = ActionContext.getContext();
+            Map<String, Object> currentSession = context != null ? context.getSession() : null;
+            unlockIfPresent(currentSession, invocation);
+            if (lockedSession != currentSession) {
+                unlockIfPresent(lockedSession, invocation);
+            }
+            if (initialSession != currentSession && initialSession != lockedSession) {
+                unlockIfPresent(initialSession, invocation);
             }
         }
 

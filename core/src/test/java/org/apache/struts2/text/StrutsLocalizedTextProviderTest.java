@@ -701,6 +701,7 @@ public class StrutsLocalizedTextProviderTest extends XWorkTestCase {
         assertEquals("null and void", provider.formatMessage("{0} and void", Locale.ENGLISH, null, new Object[]{null}));
     }
 
+    @SuppressWarnings({"removal", "java:S5738"}) // deliberate: the deprecated hook stays covered until WW-6006 removes it
     public void testBuildMessageFormatDoesNotHandOutTheCachedInstance() {
         TestStrutsLocalizedTextProvider provider = new TestStrutsLocalizedTextProvider();
 

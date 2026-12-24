@@ -21,6 +21,7 @@ package org.apache.struts2.text;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.XWorkTestCase;
 
+import java.io.ObjectStreamClass;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.*;
@@ -122,6 +123,14 @@ public class DefaultTextProviderTest extends XWorkTestCase {
         assertEquals("it's Santa", tp.getText("not.in.bundle", "it''s {0}", List.of("Santa")));
         assertEquals("it's Santa", tp.getText("not.in.bundle", "it''s {0}", new String[]{"Santa"}));
         assertEquals("{0} Santa", tp.getText("not.in.bundle", "'{0}' {0}", List.of("Santa")));
+    }
+
+    public void testNoDefaultValueAndNoTextIsNoText() {
+        assertNull(tp.getText("not.in.bundle", null, new String[]{"Santa"}));
+    }
+
+    public void testSerializedFormOfTheReleasedClassShapeStillReads() {
+        assertEquals(-6761367197671570496L, ObjectStreamClass.lookup(DefaultTextProvider.class).getSerialVersionUID());
     }
 
     public void testArgumentOfADefaultValueIsNotReadAsAPattern() {

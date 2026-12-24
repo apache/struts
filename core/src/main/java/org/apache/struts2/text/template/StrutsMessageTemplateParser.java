@@ -217,6 +217,8 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
             }
             if (current == textTokens) {
                 endBranch();
+            } else if (limitTokens.hasExpression()) {
+                throw new MessageTemplateException("The limits and branches of a choice cannot come from an expression");
             }
             return branches;
         }

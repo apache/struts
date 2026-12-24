@@ -43,6 +43,9 @@ import static java.util.Objects.requireNonNullElse;
  */
 public class DefaultTextProvider implements TextProvider, Serializable, Unchainable {
 
+    // Pinned to the value implicitly computed for the Struts 7.5.1 class shape, so its serialized form still reads.
+    private static final long serialVersionUID = -6761367197671570496L;
+
     private static final Object[] EMPTY_ARGS = new Object[0];
 
     protected LocalizedTextProvider localizedTextProvider;
@@ -147,7 +150,7 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
     @Override
     public String getText(String key, String defaultValue, String[] args) {
         String text = getText(key, args);
-        if (text == null) {
+        if (text == null && defaultValue != null) {
             return formatDefaultValue(defaultValue, requireNonNullElse(args, EMPTY_ARGS));
         }
         return text;

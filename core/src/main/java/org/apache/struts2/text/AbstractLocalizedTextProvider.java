@@ -164,7 +164,12 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
         return missingBundles.size();
     }
 
-    /** Test-support accessor: current number of cached message formats. */
+    /**
+     * Test-support accessor: current number of cached message formats.
+     *
+     * @deprecated since 7.6.0 - the framework no longer fills this cache, see {@link #preparedMessagesSize()}.
+     */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     protected int messageFormatsSize() {
         return messageFormats.size();
     }
@@ -442,8 +447,7 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
     /**
      * @deprecated since 7.6.0 - messages are parsed and rendered through the message template layer, see
      * {@link #formatMessage(String, Locale, ValueStack, Object[])}. <strong>No longer invoked by the
-     * framework</strong>: overriding this method does not affect message lookup anymore. Scheduled for
-     * removal in the next major release (see WW-6006).
+     * framework</strong>: overriding this method does not affect message lookup anymore.
      */
     @Deprecated(since = "7.6.0", forRemoval = true)
     protected MessageFormat buildMessageFormat(String pattern, Locale locale) {
@@ -463,8 +467,7 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
     /**
      * @deprecated since 7.6.0 - messages are parsed and rendered through the message template layer, see
      * {@link #formatMessage(String, Locale, ValueStack, Object[])}. <strong>No longer invoked by the
-     * framework</strong>: overriding this method does not affect message lookup anymore. Scheduled for
-     * removal in the next major release (see WW-6006).
+     * framework</strong>: overriding this method does not affect message lookup anymore.
      */
     @Deprecated(since = "7.6.0", forRemoval = true)
     protected String formatWithNullDetection(MessageFormat mf, Object[] args) {
@@ -688,6 +691,8 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
      * Renders a raw message pattern: its expressions are evaluated against the value stack (when a stack is
      * available) and its arguments are formatted as {@link MessageFormat} formats them. The pattern is parsed
      * once and kept; a value or an argument put into the message is never read as part of the pattern.
+     * Every message the framework formats goes through this method, so an override must not call back into
+     * {@link #findDefaultText(String, Locale, Object[])} or the other lookups that format.
      *
      * @return the rendered message, or {@code null} when it renders as the text {@code null}
      */

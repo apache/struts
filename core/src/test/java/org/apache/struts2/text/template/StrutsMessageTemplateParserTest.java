@@ -106,6 +106,12 @@ public class StrutsMessageTemplateParserTest {
     }
 
     @Test
+    public void rejectsAChoiceWhoseBranchesComeFromAnExpression() {
+        assertThatThrownBy(() -> parse("{0,choice,${branches}}"))
+                .isInstanceOf(MessageTemplateException.class).hasMessageContaining("cannot come from an expression");
+    }
+
+    @Test
     public void rejectsAnExpressionWhereTheStructureIsDecided() {
         assertThatThrownBy(() -> parse("{${index}}")).isInstanceOf(MessageTemplateException.class);
         assertThatThrownBy(() -> parse("{0,${type}}")).isInstanceOf(MessageTemplateException.class);

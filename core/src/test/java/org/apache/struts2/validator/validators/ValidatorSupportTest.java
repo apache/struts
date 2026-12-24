@@ -113,25 +113,20 @@ public class ValidatorSupportTest extends XWorkTestCase {
     }
 
     public void testKeyedMessageShowsPatternSyntaxInAValueAsText() throws Exception {
-        for (String typed : List.of("{", "{x}", "{0}", "{0,number,#}", "}", "O'Brien", "a|b#c")) {
-            action.clearErrorsAndMessages();
-            action.setEmail(typed);
-            EmailValidator validator = emailValidator();
-            validator.setMessageKey("message.current");
-
-            validator.validate(action);
-
-            assertEquals(List.of("Wrong value " + typed), action.getFieldErrors().get("email"));
-        }
+        assertPatternSyntaxInAValueIsShownAsText("message.current", null);
     }
 
     public void testDefaultTextOfAMissingKeyShowsPatternSyntaxInAValueAsText() throws Exception {
+        assertPatternSyntaxInAValueIsShownAsText("message.absent", "Wrong value ${currentValue}");
+    }
+
+    private void assertPatternSyntaxInAValueIsShownAsText(String messageKey, String defaultMessage) throws Exception {
         for (String typed : List.of("{", "{x}", "{0}", "{0,number,#}", "}", "O'Brien", "a|b#c")) {
             action.clearErrorsAndMessages();
             action.setEmail(typed);
             EmailValidator validator = emailValidator();
-            validator.setMessageKey("message.absent");
-            validator.setDefaultMessage("Wrong value ${currentValue}");
+            validator.setMessageKey(messageKey);
+            validator.setDefaultMessage(defaultMessage);
 
             validator.validate(action);
 

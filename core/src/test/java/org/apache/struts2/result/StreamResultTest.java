@@ -32,6 +32,8 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.apache.struts2.security.DefaultNotExcludedAcceptedPatternsCheckerTest.NO_EXCLUSION_ACCEPT_ALL_PATTERNS_CHECKER;
 
@@ -261,6 +263,18 @@ public class StreamResultTest extends StrutsInternalTestCase {
         assertNull(result.inputStream);
         result.doExecute("helloworld", mai);
         assertNotNull(result.inputStream);
+    }
+
+    public void testStreamResultReadsPropertyValueWhenStackHasOverride() throws Exception {
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("streamForImage", "\"submitted text\"");
+        stack.setExprOverrides(overrides);
+
+        result.setInputName("streamForImage");
+        result.doExecute("helloworld", mai);
+
+        assertEquals(contentLength, response.getContentLength());
+        assertEquals(overrides, stack.getExprOverrides());
     }
 
     protected void setUp() throws Exception {

@@ -81,6 +81,8 @@ import org.apache.struts2.util.PatternMatcher;
 import org.apache.struts2.interceptor.parameter.ParameterAllowlister;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizer;
 import org.apache.struts2.util.ProxyService;
+import org.apache.struts2.text.template.MessageTemplateParserFactory;
+import org.apache.struts2.text.template.MessageTemplateRenderer;
 import org.apache.struts2.util.TextParser;
 import org.apache.struts2.util.ValueStackFactory;
 import org.apache.struts2.util.location.LocatableProperties;
@@ -346,6 +348,18 @@ import org.apache.struts2.webjars.WebJarUrlProvider;
  *         implementation what kind of opening char to use (#, $, %, etc)</td>
  *   </tr>
  *   <tr>
+ *     <td>org.apache.struts2.text.template.MessageTemplateParserFactory</td>
+ *     <td>struts.messageTemplate.parserFactory</td>
+ *     <td>singleton</td>
+ *     <td>Creates the parsers that turn a message's own text into a tree of literal text, expressions and arguments</td>
+ *   </tr>
+ *   <tr>
+ *     <td>org.apache.struts2.text.template.MessageTemplateRenderer</td>
+ *     <td>struts.messageTemplate.renderer</td>
+ *     <td>singleton</td>
+ *     <td>Prepares a parsed message for a locale and renders it in one pass</td>
+ *   </tr>
+ *   <tr>
  *     <td>org.apache.struts2.ExcludedPatternsChecker</td>
  *     <td>struts.excludedPatterns.checker</td>
  *     <td>request</td>
@@ -456,6 +470,8 @@ public class StrutsBeanSelectionProvider extends AbstractBeanSelectionProvider {
         alias(ContextPathProvider.class, StrutsConstants.STRUTS_CONTEXT_PATH_PROVIDER, builder, props);
 
         alias(TextParser.class, StrutsConstants.STRUTS_EXPRESSION_PARSER, builder, props);
+        alias(MessageTemplateParserFactory.class, StrutsConstants.STRUTS_MESSAGE_TEMPLATE_PARSER_FACTORY, builder, props);
+        alias(MessageTemplateRenderer.class, StrutsConstants.STRUTS_MESSAGE_TEMPLATE_RENDERER, builder, props);
 
         alias(DispatcherErrorHandler.class, StrutsConstants.STRUTS_DISPATCHER_ERROR_HANDLER, builder, props);
 

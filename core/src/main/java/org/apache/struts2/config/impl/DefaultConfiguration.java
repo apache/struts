@@ -103,6 +103,10 @@ import org.apache.struts2.interceptor.parameter.StrutsGuardedParameterBinding;
 import org.apache.struts2.interceptor.parameter.StrutsParameterAuthorizer;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizer;
 import org.apache.struts2.util.StrutsProxyService;
+import org.apache.struts2.text.template.MessageTemplateParserFactory;
+import org.apache.struts2.text.template.MessageTemplateRenderer;
+import org.apache.struts2.text.template.StrutsMessageTemplateParserFactory;
+import org.apache.struts2.text.template.StrutsMessageTemplateRenderer;
 import org.apache.struts2.util.OgnlTextParser;
 import org.apache.struts2.util.PatternMatcher;
 import org.apache.struts2.util.ProxyService;
@@ -414,6 +418,8 @@ public class DefaultConfiguration implements Configuration {
                 .factory(TextProviderFactory.class, StrutsTextProviderFactory.class, Scope.SINGLETON)
                 .factory(LocaleProviderFactory.class, DefaultLocaleProviderFactory.class, Scope.SINGLETON)
                 .factory(TextParser.class, OgnlTextParser.class, Scope.SINGLETON)
+                .factory(MessageTemplateParserFactory.class, StrutsMessageTemplateParserFactory.class, Scope.SINGLETON)
+                .factory(MessageTemplateRenderer.class, StrutsMessageTemplateRenderer.class, Scope.SINGLETON)
 
                 .factory(ObjectTypeDeterminer.class, DefaultObjectTypeDeterminer.class, Scope.SINGLETON)
                 .factory(RootAccessor.class, CompoundRootAccessor.class, Scope.SINGLETON)

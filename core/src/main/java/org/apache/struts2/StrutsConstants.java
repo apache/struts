@@ -748,6 +748,20 @@ public final class StrutsConstants {
     public static final String STRUTS_EXPRESSION_PARSER = "struts.expression.parser";
 
     /**
+     * The {@link org.apache.struts2.text.template.MessageTemplateParserFactory} implementation
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_MESSAGE_TEMPLATE_PARSER_FACTORY = "struts.messageTemplate.parserFactory";
+
+    /**
+     * The {@link org.apache.struts2.text.template.MessageTemplateRenderer} implementation
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_MESSAGE_TEMPLATE_RENDERER = "struts.messageTemplate.renderer";
+
+    /**
      * Namespace names' whitelist
      */
     public static final String STRUTS_ALLOWED_NAMESPACE_NAMES = "struts.allowed.namespace.names";

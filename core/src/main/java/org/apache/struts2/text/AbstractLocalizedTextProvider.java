@@ -28,7 +28,11 @@ import org.apache.struts2.inject.Inject;
 import org.apache.struts2.ognl.DefaultOgnlCacheFactory;
 import org.apache.struts2.ognl.OgnlCache;
 import org.apache.struts2.ognl.OgnlCacheFactory.CacheType;
-import org.apache.struts2.util.TextParseUtil;
+import org.apache.struts2.text.template.MessageTemplateParserFactory;
+import org.apache.struts2.text.template.MessageTemplateRenderer;
+import org.apache.struts2.text.template.PreparedMessage;
+import org.apache.struts2.text.template.StrutsMessageTemplateParserFactory;
+import org.apache.struts2.text.template.StrutsMessageTemplateRenderer;
 import org.apache.struts2.util.ValueStack;
 
 import java.lang.reflect.Field;
@@ -82,6 +86,12 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
 
     private static final int DEFAULT_I18N_CACHE_MAX_SIZE = 10000;
 
+    private static final String EXPRESSION_OPEN_CHARS = "$%";
+    private static final String NO_OPEN_CHARS = "";
+
+    private transient MessageTemplateParserFactory messageTemplateParserFactory = new StrutsMessageTemplateParserFactory();
+    private transient MessageTemplateRenderer messageTemplateRenderer = new StrutsMessageTemplateRenderer();
+
     private volatile CacheType i18nCacheType = CacheType.WTLFU;
     private volatile int i18nCacheMaxSize = DEFAULT_I18N_CACHE_MAX_SIZE;
 
@@ -96,6 +106,8 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
     protected transient volatile OgnlCache<String, ResourceBundle> bundlesMap = buildI18nCache();
     @SuppressWarnings("java:S3077")
     private transient volatile OgnlCache<MessageFormatKey, MessageFormat> messageFormats = buildI18nCache();
+    @SuppressWarnings("java:S3077")
+    private transient volatile OgnlCache<PreparedMessageKey, PreparedMessage> preparedMessages = buildI18nCache();
     @SuppressWarnings("java:S3077")
     private transient volatile OgnlCache<String, Boolean> missingBundles = buildI18nCache();
     @SuppressWarnings("java:S3077")
@@ -157,6 +169,31 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
         return messageFormats.size();
     }
 
+    /**
+     * Test-support accessor: current number of cached prepared messages.
+     *
+     * @since 7.6.0
+     */
+    protected int preparedMessagesSize() {
+        return preparedMessages.size();
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    @Inject
+    public void setMessageTemplateParserFactory(MessageTemplateParserFactory messageTemplateParserFactory) {
+        this.messageTemplateParserFactory = messageTemplateParserFactory;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    @Inject
+    public void setMessageTemplateRenderer(MessageTemplateRenderer messageTemplateRenderer) {
+        this.messageTemplateRenderer = messageTemplateRenderer;
+    }
+
     @Inject(value = StrutsConstants.STRUTS_CUSTOM_I18N_RESOURCES, required = false)
     public void setCustomI18NResources(String bundles) {
         if (bundles == null || bundles.isEmpty()) {
@@ -203,8 +240,7 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
     public String findDefaultText(String textKey, Locale locale, Object[] params) {
         String defaultText = findDefaultText(textKey, locale);
         if (defaultText != null) {
-            MessageFormat mf = buildMessageFormat(defaultText, locale);
-            return formatWithNullDetection(mf, params);
+            return formatMessage(defaultText, locale, null, params);
         }
         return null;
     }
@@ -215,10 +251,7 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
         try {
             reloadBundles(valueStack.getContext());
 
-            String message = TextParseUtil.translateVariables(bundle.getString(textKey), valueStack);
-            MessageFormat mf = buildMessageFormat(message, locale);
-
-            return formatWithNullDetection(mf, args);
+            return formatMessage(bundle.getString(textKey), locale, valueStack, args);
         } catch (MissingResourceException ex) {
             if (devMode) {
                 LOG.warn("Missing key [{}] in bundle [{}]!", textKey, bundle);
@@ -406,6 +439,13 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
         }
     }
 
+    /**
+     * @deprecated since 7.6.0 - messages are parsed and rendered through the message template layer, see
+     * {@link #formatMessage(String, Locale, ValueStack, Object[])}. <strong>No longer invoked by the
+     * framework</strong>: overriding this method does not affect message lookup anymore. Scheduled for
+     * removal in the next major release (see WW-6006).
+     */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     protected MessageFormat buildMessageFormat(String pattern, Locale locale) {
         MessageFormatKey key = new MessageFormatKey(pattern, locale);
         MessageFormat format = messageFormats.get(key);
@@ -420,6 +460,13 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
         return (MessageFormat) format.clone();
     }
 
+    /**
+     * @deprecated since 7.6.0 - messages are parsed and rendered through the message template layer, see
+     * {@link #formatMessage(String, Locale, ValueStack, Object[])}. <strong>No longer invoked by the
+     * framework</strong>: overriding this method does not affect message lookup anymore. Scheduled for
+     * removal in the next major release (see WW-6006).
+     */
+    @Deprecated(since = "7.6.0", forRemoval = true)
     protected String formatWithNullDetection(MessageFormat mf, Object[] args) {
         String message = BoundedMessageFormat.format(mf, args);
         if ("null".equals(message)) {
@@ -471,6 +518,7 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
     private void rebuildI18nCaches() {
         bundlesMap = buildI18nCache();
         messageFormats = buildI18nCache();
+        preparedMessages = buildI18nCache();
         missingBundles = buildI18nCache();
         classHierarchyCache = buildI18nCache();
         packageHierarchyCache = buildI18nCache();
@@ -479,6 +527,8 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
     private void readObject(java.io.ObjectInputStream in) throws java.io.IOException, ClassNotFoundException {
         in.defaultReadObject();
         bundlesMapLock = new Object();
+        messageTemplateParserFactory = new StrutsMessageTemplateParserFactory();
+        messageTemplateRenderer = new StrutsMessageTemplateRenderer();
         // Field initialisers do not run during deserialization, so a stream written before these settings
         // existed (an older node in a rolling upgrade) leaves them at null/0. Restore the defaults.
         if (i18nCacheType == null) {
@@ -571,9 +621,7 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
 
             // defaultMessage may be null
             if (message != null) {
-                MessageFormat mf = buildMessageFormat(TextParseUtil.translateVariables(message, valueStack), locale);
-
-                String msg = formatWithNullDetection(mf, args);
+                String msg = formatMessage(message, locale, valueStack, args);
                 result = new GetDefaultMessageReturnArg(msg, found);
             }
         }
@@ -637,16 +685,27 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
     }
 
     /**
-     * Applies value stack variable translation (when a stack is available) and {@link MessageFormat}
-     * argument substitution to a raw message pattern. Mirrors the rendering previously performed inline
-     * by {@link #getMessage(String, Locale, String, ValueStack, Object[])}.
+     * Renders a raw message pattern: its expressions are evaluated against the value stack (when a stack is
+     * available) and its arguments are formatted as {@link MessageFormat} formats them. The pattern is parsed
+     * once and kept; a value or an argument put into the message is never read as part of the pattern.
+     *
+     * @return the rendered message, or {@code null} when it renders as the text {@code null}
      */
     protected String formatMessage(String rawPattern, Locale locale, ValueStack valueStack, Object[] args) {
-        String message = (valueStack != null)
-                ? TextParseUtil.translateVariables(rawPattern, valueStack)
-                : rawPattern;
-        MessageFormat mf = buildMessageFormat(message, locale);
-        return formatWithNullDetection(mf, args);
+        PreparedMessage message = preparedMessage(rawPattern, locale, valueStack != null ? EXPRESSION_OPEN_CHARS : NO_OPEN_CHARS);
+        String text = message.render(args, expression -> valueStack.findValue(expression.expression(), String.class));
+        return "null".equals(text) ? null : text;
+    }
+
+    private PreparedMessage preparedMessage(String rawPattern, Locale locale, String openChars) {
+        PreparedMessageKey key = new PreparedMessageKey(rawPattern, locale, openChars);
+        PreparedMessage message = preparedMessages.get(key);
+        if (message == null) {
+            message = messageTemplateRenderer.prepare(
+                    messageTemplateParserFactory.messageParser(openChars.toCharArray()).parse(rawPattern), locale);
+            preparedMessages.put(key, message);
+        }
+        return message;
     }
 
     /**
@@ -857,6 +916,9 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
             warn += "in class '" + startClazz.getName() + "' and locale '" + locale + "'";
             LOG.debug(warn);
         }
+    }
+
+    private record PreparedMessageKey(String rawPattern, Locale locale, String openChars) {
     }
 
     static class MessageFormatKey {

@@ -29,6 +29,7 @@ import org.apache.struts2.interceptor.Interceptor;
 import org.apache.struts2.interceptor.InterceptorParams;
 import org.apache.struts2.interceptor.WithLazyParams;
 import org.apache.struts2.ognl.ProviderAllowlist;
+import org.apache.struts2.util.location.LocationUtils;
 import org.apache.struts2.util.reflection.ReflectionException;
 import org.apache.struts2.util.reflection.ReflectionProvider;
 
@@ -133,7 +134,7 @@ public class DefaultInterceptorFactory implements InterceptorFactory {
      * <strong>Only the interceptor-ref params are checked, and that is exactly the set that reaches
      * the holder.</strong> {@link org.apache.struts2.config.providers.InterceptorBuilder} passes the
      * very map it hands to this factory on to the {@code InterceptorMapping} it creates, and
-     * {@code DefaultActionInvocation.mergedParams} feeds that map to
+     * {@code DefaultActionInvocation.invokeWithLazyParams} feeds that map to
      * {@link WithLazyParams.LazyParamInjector#resolveInto}. The params declared on the
      * {@code <interceptor>} definition are deliberately not checked: they never reach the mapping,
      * they are only applied to the interceptor instance a few lines above, and requiring them to
@@ -168,9 +169,14 @@ public class DefaultInterceptorFactory implements InterceptorFactory {
                                 + " Params of a %s interceptor-ref are resolved onto that holder for each invocation,"
                                 + " so this one could never be applied - check the interceptor configuration for a typo.",
                         paramName, interceptorConfig.getName(), interceptorConfig.getClassName(),
-                        holderClass.getName(), WithLazyParams.class.getSimpleName()), interceptorConfig);
+                        holderClass.getName(), WithLazyParams.class.getSimpleName()),
+                        refOrDefinition(interceptorConfig, interceptorRefParams));
             }
         }
+    }
+
+    private static Object refOrDefinition(InterceptorConfig interceptorConfig, Map<String, String> interceptorRefParams) {
+        return LocationUtils.isKnown(LocationUtils.getLocation(interceptorRefParams)) ? interceptorRefParams : interceptorConfig;
     }
 
     /**

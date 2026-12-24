@@ -24,71 +24,28 @@ import org.apache.struts2.text.template.TemplateNode.Choice;
 import org.apache.struts2.text.template.TemplateNode.Expression;
 import org.apache.struts2.text.template.TemplateNode.Invalid;
 import org.apache.struts2.text.template.TemplateNode.Literal;
-import org.apache.struts2.util.BigDecimalBounds;
 
 import java.text.DateFormat;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
 import java.text.Format;
 import java.text.NumberFormat;
-import java.text.SimpleDateFormat;
-import java.time.format.DateTimeFormatter;
-import java.time.format.FormatStyle;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.BiFunction;
-import java.util.function.Function;
 
 /**
- * Formats arguments as {@link java.text.MessageFormat} of JDK 25 does, on every JDK, with the
- * {@link BigDecimalBounds} integer-digit bound applied to every argument. The {@code list} format type
- * needs Java 22 or later, as the JDK has no list formatter before.
+ * Formats arguments as {@link java.text.MessageFormat} of JDK 25 does, on every JDK, with the bounds of
+ * {@link org.apache.struts2.util.BigDecimalBounds} applied: a {@link java.math.BigDecimal} over the
+ * integer-digit bound is shown as its own text, also as an element of a list, and so is one over the
+ * fraction-digit bound where a compact number style is asked for. The {@code list} format type needs Java 22
+ * or later, as the JDK has no list formatter before. The formatters themselves are the running JDK's, so
+ * where JDK versions format a value differently, as JDK 17 does when a compact number rounds up to the
+ * next unit, the output differs with them.
  *
  * @since 7.6.0
  */
 public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
-
-    private static final String NUMBER_TYPE = "number";
-    private static final String DATE_TYPE = "date";
-    private static final String TIME_TYPE = "time";
-    private static final String TEMPORAL_DATE_TYPE = "dtf_date";
-    private static final String TEMPORAL_TIME_TYPE = "dtf_time";
-    private static final String TEMPORAL_DATE_TIME_TYPE = "dtf_datetime";
-    private static final String LIST_TYPE = "list";
-    private static final Set<String> STYLED_TYPES = Set.of(NUMBER_TYPE, DATE_TYPE, TIME_TYPE, TEMPORAL_DATE_TYPE,
-            TEMPORAL_TIME_TYPE, TEMPORAL_DATE_TIME_TYPE, LIST_TYPE);
-    private static final Map<String, DateTimeFormatter> FIXED_TEMPORAL_TYPES = Map.ofEntries(
-            Map.entry("basic_iso_date", DateTimeFormatter.BASIC_ISO_DATE),
-            Map.entry("iso_local_date", DateTimeFormatter.ISO_LOCAL_DATE),
-            Map.entry("iso_offset_date", DateTimeFormatter.ISO_OFFSET_DATE),
-            Map.entry("iso_date", DateTimeFormatter.ISO_DATE),
-            Map.entry("iso_local_time", DateTimeFormatter.ISO_LOCAL_TIME),
-            Map.entry("iso_offset_time", DateTimeFormatter.ISO_OFFSET_TIME),
-            Map.entry("iso_time", DateTimeFormatter.ISO_TIME),
-            Map.entry("iso_local_date_time", DateTimeFormatter.ISO_LOCAL_DATE_TIME),
-            Map.entry("iso_offset_date_time", DateTimeFormatter.ISO_OFFSET_DATE_TIME),
-            Map.entry("iso_zoned_date_time", DateTimeFormatter.ISO_ZONED_DATE_TIME),
-            Map.entry("iso_date_time", DateTimeFormatter.ISO_DATE_TIME),
-            Map.entry("iso_ordinal_date", DateTimeFormatter.ISO_ORDINAL_DATE),
-            Map.entry("iso_week_date", DateTimeFormatter.ISO_WEEK_DATE),
-            Map.entry("iso_instant", DateTimeFormatter.ISO_INSTANT),
-            Map.entry("rfc_1123_date_time", DateTimeFormatter.RFC_1123_DATE_TIME));
-    private static final Map<String, FormatStyle> TEMPORAL_STYLES = Map.of(
-            "", FormatStyle.MEDIUM,
-            "short", FormatStyle.SHORT,
-            "medium", FormatStyle.MEDIUM,
-            "long", FormatStyle.LONG,
-            "full", FormatStyle.FULL);
-    private static final Map<String, Integer> DATE_TIME_STYLES = Map.of(
-            "", DateFormat.DEFAULT,
-            "short", DateFormat.SHORT,
-            "medium", DateFormat.MEDIUM,
-            "long", DateFormat.LONG,
-            "full", DateFormat.FULL);
 
     @Override
     public PreparedMessage prepare(MessageTemplate template, Locale locale) {
@@ -120,13 +77,15 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
     }
 
     private static void prepareFormat(Argument argument, Locale locale, Map<Argument, Format> formats) {
-        if (argument.type().isEmpty()) {
+        if (argument.type().isEmpty() || formats.containsKey(argument)) {
             return;
         }
+        ArgumentFormats.requireKnownType(argument.type());
         if (hasOwnStyle(argument)) {
-            formats.computeIfAbsent(argument, typed -> newFormat(typed, ownText(typed.style()), locale));
-        } else if (!isKnownType(argument.type())) {
-            throw unknownType(argument);
+            Format format = ArgumentFormats.create(argument.type(), ownText(argument.style()), locale);
+            if (ArgumentFormats.isSafeToCopy(format)) {
+                formats.put(argument, format);
+            }
         }
     }
 
@@ -140,89 +99,6 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
             text.append(((Literal) node).text());
         }
         return text.toString();
-    }
-
-    private static boolean isKnownType(String type) {
-        return STYLED_TYPES.contains(type) || FIXED_TEMPORAL_TYPES.containsKey(type);
-    }
-
-    private static Format newFormat(Argument argument, String style, Locale locale) {
-        DateTimeFormatter fixed = FIXED_TEMPORAL_TYPES.get(argument.type());
-        if (fixed != null) {
-            return fixed.toFormat();
-        }
-        return switch (argument.type()) {
-            case NUMBER_TYPE -> numberFormat(style, locale);
-            case DATE_TYPE -> dateFormat(style, locale);
-            case TIME_TYPE -> timeFormat(style, locale);
-            case TEMPORAL_DATE_TYPE -> temporalFormat(style, locale, DateTimeFormatter::ofLocalizedDate);
-            case TEMPORAL_TIME_TYPE -> temporalFormat(style, locale, DateTimeFormatter::ofLocalizedTime);
-            case TEMPORAL_DATE_TIME_TYPE -> temporalFormat(style, locale, DateTimeFormatter::ofLocalizedDateTime);
-            case LIST_TYPE -> ListFormats.forStyle(style, locale);
-            default -> throw unknownType(argument);
-        };
-    }
-
-    private static MessageTemplateException unknownType(Argument argument) {
-        return new MessageTemplateException("Unknown format type: " + argument.type());
-    }
-
-    private static Format numberFormat(String style, Locale locale) {
-        return switch (keyword(style)) {
-            case "" -> NumberFormat.getInstance(locale);
-            case "currency" -> NumberFormat.getCurrencyInstance(locale);
-            case "percent" -> NumberFormat.getPercentInstance(locale);
-            case "integer" -> NumberFormat.getIntegerInstance(locale);
-            case "compact_short" -> NumberFormat.getCompactNumberInstance(locale, NumberFormat.Style.SHORT);
-            case "compact_long" -> NumberFormat.getCompactNumberInstance(locale, NumberFormat.Style.LONG);
-            default -> decimalFormat(style, locale);
-        };
-    }
-
-    private static Format decimalFormat(String style, Locale locale) {
-        try {
-            return new DecimalFormat(style, DecimalFormatSymbols.getInstance(locale));
-        } catch (IllegalArgumentException e) {
-            throw new MessageTemplateException("Not a number style: " + style, e);
-        }
-    }
-
-    private static Format dateFormat(String style, Locale locale) {
-        return namedOrPatternFormat(style, locale, DateFormat::getDateInstance);
-    }
-
-    private static Format timeFormat(String style, Locale locale) {
-        return namedOrPatternFormat(style, locale, DateFormat::getTimeInstance);
-    }
-
-    private static Format namedOrPatternFormat(String style, Locale locale, BiFunction<Integer, Locale, Format> named) {
-        Integer namedStyle = DATE_TIME_STYLES.get(keyword(style));
-        return namedStyle != null ? named.apply(namedStyle, locale) : simpleDateFormat(style, locale);
-    }
-
-    private static Format temporalFormat(String style, Locale locale, Function<FormatStyle, DateTimeFormatter> named) {
-        FormatStyle namedStyle = TEMPORAL_STYLES.get(keyword(style));
-        if (namedStyle != null) {
-            return named.apply(namedStyle).withLocale(locale).toFormat();
-        }
-        try {
-            // no locale here: MessageFormat leaves a java.time pattern on the JVM's default locale
-            return DateTimeFormatter.ofPattern(style).toFormat();
-        } catch (IllegalArgumentException e) {
-            throw new MessageTemplateException("Not a date or time style: " + style, e);
-        }
-    }
-
-    private static Format simpleDateFormat(String style, Locale locale) {
-        try {
-            return new SimpleDateFormat(style, locale);
-        } catch (IllegalArgumentException e) {
-            throw new MessageTemplateException("Not a date or time style: " + style, e);
-        }
-    }
-
-    private static String keyword(String style) {
-        return style.trim().toLowerCase(Locale.ROOT);
     }
 
     private static final class Prepared implements PreparedMessage {
@@ -280,10 +156,10 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
                     return;
                 }
                 Object value = arguments[argument.index()];
-                if (value == null || BigDecimalBounds.exceedsMaxIntegerDigits(value)) {
+                if (value == null || ArgumentFormats.exceedsBounds(format, value)) {
                     output.append(value);
                 } else if (format != null) {
-                    output.append(formatted(format, value));
+                    output.append(formatted(format, ArgumentFormats.withBoundedElements(argument.type(), value)));
                 } else if (value instanceof Number) {
                     output.append(NumberFormat.getInstance(locale).format(value));
                 } else if (value instanceof Date) {
@@ -303,13 +179,13 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
                 }
                 StringBuilder style = new StringBuilder();
                 append(argument.style(), style);
-                return newFormat(argument, style.toString(), locale);
+                return ArgumentFormats.create(argument.type(), style.toString(), locale);
             }
 
             private String formatted(Format format, Object value) {
                 try {
                     return format.format(value);
-                } catch (IllegalArgumentException e) {
+                } catch (IllegalArgumentException | ArithmeticException e) {
                     throw new MessageTemplateException("Cannot format an argument as the message asks: " + e.getMessage(), e);
                 }
             }

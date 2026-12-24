@@ -22,8 +22,11 @@ import org.apache.struts2.util.BigDecimalBounds;
 import org.junit.Test;
 
 import java.math.BigDecimal;
+import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -40,6 +43,7 @@ import java.util.concurrent.Future;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.Assume.assumeTrue;
 
 public class StrutsMessageTemplateRendererTest {
 
@@ -134,7 +138,106 @@ public class StrutsMessageTemplateRendererTest {
     }
 
     @Test
-    public void rejectsABlankFormatTypeOnEveryJdk() {
+    public void rendersCompactNumbersOfOnePreparedMessageFromSeveralThreads() throws Exception {
+        PreparedMessage prepared = renderer.prepare(parser.parse("{0,number,compact_short}"), Locale.US);
+        NumberFormat expected = NumberFormat.getCompactNumberInstance(Locale.US, NumberFormat.Style.SHORT);
+        ExecutorService threads = Executors.newFixedThreadPool(8);
+        try {
+            List<Future<String>> results = new ArrayList<>();
+            for (int i = 0; i < 20_000; i++) {
+                int amount = 1_000 + i * 37;
+                results.add(threads.submit(() -> prepared.render(new Object[]{amount}, expression -> null)));
+            }
+            for (int i = 0; i < results.size(); i++) {
+                assertThat(results.get(i).get()).isEqualTo(expected.format(1_000 + i * 37));
+            }
+        } finally {
+            threads.shutdownNow();
+        }
+    }
+
+    @Test(timeout = 5_000)
+    public void showsABigDecimalOverTheFractionBoundAsItsOwnTextInACompactStyle() {
+        BigDecimal tiny = new BigDecimal("1E-20000000");
+
+        assertThat(render("{0,number,compact_short}", tiny)).isEqualTo(tiny.toString());
+    }
+
+    @Test
+    public void showsAListElementOverTheBoundAsItsOwnText() {
+        assumeTrue(Runtime.version().feature() >= 22);
+        BigDecimal overTheBound = new BigDecimal("1E" + (BigDecimalBounds.MAX_INTEGER_DIGITS + 10));
+
+        assertThat(render("{0,list}", List.of(overTheBound, "b"))).isEqualTo(overTheBound + " and b");
+        assertThat(render("{0,list}", (Object) new Object[]{overTheBound, "b"})).isEqualTo(overTheBound + " and b");
+    }
+
+    @Test
+    public void usesTheMessageLocaleForNamedStyles() {
+        ZonedDateTime moment = ZonedDateTime.of(2026, 12, 24, 10, 15, 30, 0, ZoneId.of("Europe/Warsaw"));
+        MessageTemplate template = parser.parse("{0,dtf_date,long} | {1,number,compact_long}");
+
+        assertThat(renderer.prepare(template, Locale.FRANCE).render(new Object[]{moment, 12345}, expression -> null))
+                .isEqualTo(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(Locale.FRANCE).format(moment)
+                        + " | " + NumberFormat.getCompactNumberInstance(Locale.FRANCE, NumberFormat.Style.LONG).format(12345))
+                .contains("d\u00e9cembre");
+    }
+
+    @Test
+    public void usesTheMessageLocaleForAList() {
+        assumeTrue(Runtime.version().feature() >= 22);
+        MessageTemplate template = parser.parse("{0,list}");
+
+        assertThat(renderer.prepare(template, Locale.GERMANY).render(new Object[]{List.of("a", "b", "c")}, expression -> null))
+                .isEqualTo("a, b und c");
+    }
+
+    @Test
+    public void leavesAJavaTimePatternOnTheDefaultLocaleAsMessageFormatDoes() {
+        ZonedDateTime moment = ZonedDateTime.of(2026, 12, 24, 10, 15, 30, 0, ZoneId.of("Europe/Warsaw"));
+        MessageTemplate template = parser.parse("{0,dtf_date,MMMM}");
+        Locale defaultLocale = Locale.getDefault();
+        try {
+            Locale.setDefault(Locale.US);
+
+            assertThat(renderer.prepare(template, Locale.FRANCE).render(new Object[]{moment}, expression -> null))
+                    .isEqualTo("December");
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
+    }
+
+    @Test
+    public void tellsThePredefinedJavaTimeTypesApart() {
+        LocalDateTime local = LocalDateTime.of(2026, 12, 24, 10, 15, 30);
+
+        assertThat(render("{0,iso_date}", local.toLocalDate())).isEqualTo("2026-12-24");
+        assertThatThrownBy(() -> render("{0,iso_offset_date}", local.toLocalDate()))
+                .isInstanceOf(MessageTemplateException.class);
+        assertThat(render("{0,iso_date_time}", local)).isEqualTo("2026-12-24T10:15:30");
+        assertThatThrownBy(() -> render("{0,iso_zoned_date_time}", local)).isInstanceOf(MessageTemplateException.class);
+    }
+
+    @Test
+    public void rejectsAJavaTimePatternTheJdkCannotBuild() {
+        LocalTime time = LocalTime.of(10, 15);
+
+        assertThatThrownBy(() -> render("{0,dtf_time,ppHmm}", time)).isInstanceOf(MessageTemplateException.class);
+        assertThat(render("{1,choice,0#none|1#at {0,dtf_time,ppHmm}}", time, 0)).isEqualTo("none");
+        values.put("style", "ppHmm");
+        assertThatThrownBy(() -> render("{0,dtf_time,${style}}", time)).isInstanceOf(MessageTemplateException.class);
+    }
+
+    @Test
+    public void foldsTheCaseOfTypesAndStylesAsMessageFormatDoes() {
+        assertThat(render("{0,number,\u0131nteger}", 12.7)).isEqualTo("13");
+        assertThat(render("{0,\u0131so_local_date}", LocalDate.of(2026, 12, 24))).isEqualTo("2026-12-24");
+        assertThatThrownBy(() -> render("{0,iso_wee\u212A_date}", LocalDate.of(2026, 12, 24)))
+                .isInstanceOf(MessageTemplateException.class);
+    }
+
+    @Test
+    public void dropsTheSpacesBeforeAFormatTypeAndRejectsATypeOfOtherBlanks() {
         assertThat(render("{0, }", 3)).isEqualTo("3");
         assertThatThrownBy(() -> render("{0,\t}", 3)).isInstanceOf(MessageTemplateException.class);
     }

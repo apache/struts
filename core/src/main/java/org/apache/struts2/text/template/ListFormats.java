@@ -39,7 +39,7 @@ final class ListFormats {
     }
 
     static Format forStyle(String style, Locale locale) {
-        String type = TYPES.get(style.trim().toLowerCase(Locale.ROOT));
+        String type = ArgumentFormats.named(TYPES, style);
         if (type == null) {
             throw new MessageTemplateException("Not a list style: " + style);
         }

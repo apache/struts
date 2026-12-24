@@ -192,6 +192,10 @@
 
     <bean type="org.apache.struts2.util.TextParser" name="struts"
           class="org.apache.struts2.util.OgnlTextParser" scope="singleton"/>
+    <bean type="org.apache.struts2.text.template.MessageTemplateParserFactory" name="struts"
+          class="org.apache.struts2.text.template.StrutsMessageTemplateParserFactory" scope="singleton"/>
+    <bean type="org.apache.struts2.text.template.MessageTemplateRenderer" name="struts"
+          class="org.apache.struts2.text.template.StrutsMessageTemplateRenderer" scope="singleton"/>
 
     <bean type="org.apache.struts2.ognl.accessor.RootAccessor" name="struts"
           class="org.apache.struts2.ognl.accessor.CompoundRootAccessor"/>

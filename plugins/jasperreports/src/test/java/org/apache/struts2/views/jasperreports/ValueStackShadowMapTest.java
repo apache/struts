@@ -22,6 +22,7 @@ import org.apache.struts2.ActionContext;
 import org.apache.struts2.junit.StrutsTestCase;
 import org.apache.struts2.util.ValueStack;
 
+import java.util.HashMap;
 import java.util.Map;
 
 public class ValueStackShadowMapTest extends StrutsTestCase {
@@ -35,6 +36,17 @@ public class ValueStackShadowMapTest extends StrutsTestCase {
         assertEquals("Shadow", asMap.get("title"));
         assertFalse(asMap.containsKey("missing"));
         assertNull(asMap.get("missing"));
+    }
+
+    public void testReadsPropertyValueWhenStackHasOverride() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("title", "\"submitted text\"");
+        stack.setExprOverrides(overrides);
+
+        assertTrue(map.containsKey((Object) "title"));
+        assertEquals("Shadow", map.get((Object) "title"));
+        assertEquals(overrides, stack.getExprOverrides());
     }
 
     public void testExplicitEntryWinsOverValueStack() {

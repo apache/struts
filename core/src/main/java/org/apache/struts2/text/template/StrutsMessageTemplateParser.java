@@ -31,7 +31,9 @@ import java.util.Locale;
 /**
  * Cuts the expressions out first and keeps them opaque to every later step, so the quoting and element
  * rules of {@link java.text.MessageFormat} and {@link java.text.ChoiceFormat} apply to the message's own
- * characters only.
+ * characters only. A choice is read the same way on every JDK, by the rules {@link java.text.ChoiceFormat}
+ * has in JDK 25: a relation character is plain text inside a branch, and a {@code |} that does not end a
+ * branch is dropped. JDK 17 and 21 reject the first and read the second as an empty branch.
  *
  * @since 7.6.0
  */
@@ -184,14 +186,14 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
                     inQuote = !inQuote;
                 } else if (inQuote || TokenBuffer.isExpression(token)) {
                     current.append(token);
-                } else if (token == '#' || token == LESS_THAN_OR_EQUAL) {
+                } else if (current == limitTokens && (token == '#' || token == LESS_THAN_OR_EQUAL)) {
                     startText(parsedLimit());
-                } else if (token == '<') {
+                } else if (current == limitTokens && token == '<') {
                     startText(nextAbove(parsedLimit()));
-                } else if (token == '|') {
-                    endBranch();
-                } else {
+                } else if (token != '|') {
                     current.append(token);
+                } else if (current == textTokens) {
+                    endBranch();
                 }
             }
             if (current == textTokens) {

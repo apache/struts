@@ -139,8 +139,8 @@ public class TextParseUtil {
      * @param evaluator value evaluator
      * @param maxLoopCount max loop count
      * @return Converted object from variable translation.
-     * @deprecated since 7.6.0 - a value is never evaluated a second time, so the loop count has no effect; use
-     * {@link #translateVariables(char, String, ValueStack, Class, ParsedValueEvaluator)}.
+     * @deprecated since 7.6.0 - a value is never evaluated a second time, so a loop count above one has no
+     * effect; use {@link #translateVariables(char, String, ValueStack, Class, ParsedValueEvaluator)}.
      */
     @Deprecated(since = "7.6.0", forRemoval = true)
     public static Object translateVariables(char open, String expression, ValueStack stack, Class asType, ParsedValueEvaluator evaluator, int maxLoopCount) {
@@ -157,8 +157,8 @@ public class TextParseUtil {
      * @param evaluator value evaluator
      * @param maxLoopCount max loop count
      * @return Converted object from variable translation.
-     * @deprecated since 7.6.0 - a value is never evaluated a second time, so the loop count has no effect; use
-     * {@link #translateVariables(char[], String, ValueStack, Class, ParsedValueEvaluator)}.
+     * @deprecated since 7.6.0 - a value is never evaluated a second time, so a loop count above one has no
+     * effect; use {@link #translateVariables(char[], String, ValueStack, Class, ParsedValueEvaluator)}.
      */
     @Deprecated(since = "7.6.0", forRemoval = true)
     public static Object translateVariables(char[] openChars, String expression, final ValueStack stack, final Class asType, final ParsedValueEvaluator evaluator, int maxLoopCount) {
@@ -205,8 +205,9 @@ public class TextParseUtil {
      * @param excludeEmptyElements Whether empty elements shall be excluded.
      * @param maxLoopCount max loop count
      * @return converted objects
-     * @deprecated since 7.6.0 - a value is never evaluated a second time, so the loop count has no effect; use
-     * {@link #translateVariablesCollection(String, ValueStack, boolean, ParsedValueEvaluator)}.
+     * @deprecated since 7.6.0 - a value is never evaluated a second time, so a loop count above one has no
+     * effect; use {@link #translateVariablesCollection(String, ValueStack, boolean, ParsedValueEvaluator)},
+     * which reads <code>${...}</code> and <code>%{...}</code> expressions only.
      */
     @Deprecated(since = "7.6.0", forRemoval = true)
     public static Collection<String> translateVariablesCollection(

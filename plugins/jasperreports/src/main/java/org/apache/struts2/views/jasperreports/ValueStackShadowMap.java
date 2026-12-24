@@ -57,7 +57,8 @@ public class ValueStackShadowMap extends HashMap<String, Object> {
     public boolean containsKey(Object key) {
         boolean hasKey = super.containsKey(key);
 
-        if (!hasKey && key != null && valueStack.findValue(key.toString()) != null) {
+        if (!hasKey && key != null
+                && valueStack.withoutExprOverrides(() -> valueStack.findValue(key.toString())) != null) {
             hasKey = true;
         }
 
@@ -76,7 +77,7 @@ public class ValueStackShadowMap extends HashMap<String, Object> {
         if (key == null || super.containsKey(key)) {
             return super.get(key);
         }
-        return valueStack.findValue(key.toString());
+        return valueStack.withoutExprOverrides(() -> valueStack.findValue(key.toString()));
     }
 
     /**

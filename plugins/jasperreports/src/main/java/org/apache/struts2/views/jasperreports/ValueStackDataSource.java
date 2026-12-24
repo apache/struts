@@ -56,7 +56,8 @@ public class ValueStackDataSource implements JRRewindableDataSource {
         this.dataSource = dataSourceParam;
         this.wrapField = wrapField;
 
-        Object dataSourceValue = valueStack.findValue(dataSource);
+        Object dataSourceValue = valueStack.withoutExprOverrides(
+                () -> valueStack.findValue(dataSource));
 
         if (dataSourceValue != null) {
             if (MakeIterator.isIterable(dataSourceValue)) {
@@ -91,7 +92,8 @@ public class ValueStackDataSource implements JRRewindableDataSource {
         //      this.
         String expression = field.getName();
 
-        Object value = valueStack.findValue(expression);
+        Object value = valueStack.withoutExprOverrides(
+                () -> valueStack.findValue(expression));
         LOG.debug("Field [{}] = [{}]", field.getName(), value);
 
         if (!wrapField && MakeIterator.isIterable(value) && field.getValueClass().isInstance(value)) {
@@ -111,7 +113,8 @@ public class ValueStackDataSource implements JRRewindableDataSource {
      *                     data element
      */
     public void moveFirst() throws JRException {
-        Object dataSourceValue = valueStack.findValue(dataSource);
+        Object dataSourceValue = valueStack.withoutExprOverrides(
+                () -> valueStack.findValue(dataSource));
         if (dataSourceValue != null) {
             if (MakeIterator.isIterable(dataSourceValue)) {
                 iterator = MakeIterator.convert(dataSourceValue);

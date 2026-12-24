@@ -18,6 +18,8 @@
  */
 package org.apache.struts2.conversion.annotations;
 
+import java.util.Locale;
+
 /**
  * <code>ConversionType</code>
  *
@@ -31,7 +33,7 @@ public enum ConversionType {
 
     @Override
     public String toString() {
-        return super.toString().toUpperCase();
+        return super.toString().toUpperCase(Locale.ROOT);
     }
 
 }

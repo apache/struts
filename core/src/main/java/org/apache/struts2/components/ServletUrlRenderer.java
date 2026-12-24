@@ -38,6 +38,7 @@ import java.io.IOException;
 import java.io.Writer;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -267,7 +268,7 @@ public class ServletUrlRenderer implements UrlRenderer {
         // this at start so body params can override any of these they wish.
         try {
             // ww-1266
-            String includeParams = (urlComponent.getUrlIncludeParams() != null ? urlComponent.getUrlIncludeParams().toLowerCase() : UrlProvider.GET);
+            String includeParams = (urlComponent.getUrlIncludeParams() != null ? urlComponent.getUrlIncludeParams().toLowerCase(Locale.ROOT) : UrlProvider.GET);
 
             if (urlComponent.getIncludeParams() != null) {
                 includeParams = urlComponent.findString(urlComponent.getIncludeParams());

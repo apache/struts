@@ -24,6 +24,7 @@ import org.apache.struts2.ActionInvocation;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Locale;
 
 /**
  * A utility class for invoking prefixed methods in action class.
@@ -169,7 +170,7 @@ public class PrefixMethodInvocationUtil {
      */
     public static String capitalizeMethodName(String methodName) {
         assert (methodName != null);
-        return methodName.substring(0, 1).toUpperCase() + methodName.substring(1);
+        return methodName.substring(0, 1).toUpperCase(Locale.ROOT) + methodName.substring(1);
     }
 
 }

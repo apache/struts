@@ -18,6 +18,8 @@
  */
 package org.apache.struts2.validator.annotations;
 
+import java.util.Locale;
+
 /**
  * <code>ValidatorType</code>
  *
@@ -30,7 +32,7 @@ public enum ValidatorType {
 
     @Override
     public String toString() {
-        return super.toString().toUpperCase();
+        return super.toString().toUpperCase(Locale.ROOT);
     }
     
 }

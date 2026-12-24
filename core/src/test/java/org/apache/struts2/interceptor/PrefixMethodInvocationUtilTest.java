@@ -24,6 +24,7 @@ import junit.framework.TestCase;
 import static org.easymock.EasyMock.*;
 
 import java.lang.reflect.Method;
+import java.util.Locale;
 
 /**
  * Test case for PrefixMethodInovcationUtil.
@@ -39,6 +40,16 @@ public class PrefixMethodInvocationUtilTest extends TestCase {
 				PrefixMethodInvocationUtil.capitalizeMethodName("someMethod"));
 		assertEquals("AnotherMethod",
 				PrefixMethodInvocationUtil.capitalizeMethodName("anotherMethod"));
+	}
+
+	public void testCapitalizeMethodNameIndependentOfDefaultLocale() throws Exception {
+		Locale defaultLocale = Locale.getDefault();
+		Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+		try {
+			assertEquals("Input", PrefixMethodInvocationUtil.capitalizeMethodName("input"));
+		} finally {
+			Locale.setDefault(defaultLocale);
+		}
 	}
 
 	// === getPrefixMethod ===

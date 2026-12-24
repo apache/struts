@@ -27,6 +27,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Describes properties supported by the AbstractUITag - base class for all UI tags
@@ -56,7 +57,7 @@ public class AbstractUITagBeanInfo extends SimpleBeanInfo {
             for (Field field : AbstractUITag.class.getDeclaredFields()) {
                 String fieldName = field.getName();
                 if (!"dynamicAttributes".equals(fieldName)) {
-                    String setterName = "set" + fieldName.substring(0, 1).toUpperCase() + fieldName.substring(1);
+                    String setterName = "set" + fieldName.substring(0, 1).toUpperCase(Locale.ROOT) + fieldName.substring(1);
                     Method setter = AbstractUITag.class.getMethod(setterName, String.class);
                     descriptors.add(new PropertyDescriptor(fieldName, null, setter));
                 }

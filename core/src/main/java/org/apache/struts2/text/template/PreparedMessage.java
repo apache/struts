@@ -20,8 +20,8 @@ package org.apache.struts2.text.template;
 
 /**
  * A parsed message bound to a locale, safe to keep and to render from several threads. It is rendered in
- * one pass: each expression is evaluated once, each argument is formatted once, and a value that was put
- * into the output is not read again.
+ * one pass: each expression and each argument element that is rendered is evaluated or formatted once,
+ * and a value that was put into the output is not read again.
  *
  * @since 7.6.0
  */

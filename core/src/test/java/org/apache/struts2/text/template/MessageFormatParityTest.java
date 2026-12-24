@@ -23,17 +23,14 @@ import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
 
-import java.text.MessageFormat;
 import java.util.Date;
 import java.util.List;
-import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @RunWith(Parameterized.class)
 public class MessageFormatParityTest {
 
-    private static final String REJECTED = "<rejected>";
     private static final Object[] ARGUMENTS = {3, "x'{0}", 1234.5, new Date(0), null};
 
     private final String pattern;
@@ -124,23 +121,7 @@ public class MessageFormatParityTest {
 
     @Test
     public void rendersAsMessageFormatDoes() {
-        assertThat(renderedByTemplate()).isEqualTo(renderedByJdk());
-    }
-
-    private String renderedByJdk() {
-        try {
-            return new MessageFormat(pattern, Locale.US).format(ARGUMENTS);
-        } catch (IllegalArgumentException e) {
-            return REJECTED;
-        }
-    }
-
-    private String renderedByTemplate() {
-        try {
-            MessageTemplate template = new StrutsMessageTemplateParserFactory().messageParser('$', '%').parse(pattern);
-            return new StrutsMessageTemplateRenderer().prepare(template, Locale.US).render(ARGUMENTS, expression -> null);
-        } catch (IllegalArgumentException e) {
-            return REJECTED;
-        }
+        assertThat(MessageFormatComparison.renderedByTemplate(pattern, ARGUMENTS))
+                .isEqualTo(MessageFormatComparison.renderedByJdk(pattern, ARGUMENTS));
     }
 }

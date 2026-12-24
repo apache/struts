@@ -24,23 +24,20 @@ import org.junit.runner.RunWith;
 import org.junit.runners.Parameterized;
 import org.junit.runners.Parameterized.Parameters;
 
-import java.text.MessageFormat;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
-import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.Assume.assumeTrue;
 
 /**
- * Compares the format types and styles that {@link MessageFormat} has from JDK 25 on. The renderer has them
+ * Compares the format types and styles that {@link java.text.MessageFormat} has from JDK 25 on. The renderer has them
  * on every JDK, so on an older JDK there is nothing to compare with and the class is skipped.
  */
 @RunWith(Parameterized.class)
 public class NewerFormatTypesParityTest {
 
-    private static final String REJECTED = "<rejected>";
     private static final ZonedDateTime MOMENT =
             ZonedDateTime.of(2026, 12, 24, 10, 15, 30, 0, ZoneId.of("Europe/Warsaw"));
     private static final Object[] ARGUMENTS = {12345, MOMENT, List.of("a", "b", "c"), MOMENT.toLocalDate(), "text", null};
@@ -107,6 +104,12 @@ public class NewerFormatTypesParityTest {
                 "{1,dtf_date,not a pattern {}",
                 "{1,dtf_date,bbbbbbbbbb}",
                 "{0,choice,0#none|1#{1,dtf_date,short} and {2,list}}",
+                "{1,dtf_time,ppHmm}",
+                "{4,choice,0#none|1#at {1,dtf_time,ppHmm}}",
+                "{0,choice,0#none|99999#at {1,dtf_time,ppHmm}}",
+                "{0,number,\u0131nteger}",
+                "{2,l\u0131st}",
+                "{1,iso_wee\u212A_date}",
                 "{0,\t}",
                 "{0, }",
                 "{0, ,x}"
@@ -115,23 +118,7 @@ public class NewerFormatTypesParityTest {
 
     @Test
     public void rendersAsMessageFormatDoes() {
-        assertThat(renderedByTemplate()).isEqualTo(renderedByJdk());
-    }
-
-    private String renderedByJdk() {
-        try {
-            return new MessageFormat(pattern, Locale.US).format(ARGUMENTS);
-        } catch (IllegalArgumentException e) {
-            return REJECTED;
-        }
-    }
-
-    private String renderedByTemplate() {
-        try {
-            MessageTemplate template = new StrutsMessageTemplateParserFactory().messageParser('$', '%').parse(pattern);
-            return new StrutsMessageTemplateRenderer().prepare(template, Locale.US).render(ARGUMENTS, expression -> null);
-        } catch (IllegalArgumentException e) {
-            return REJECTED;
-        }
+        assertThat(MessageFormatComparison.renderedByTemplate(pattern, ARGUMENTS))
+                .isEqualTo(MessageFormatComparison.renderedByJdk(pattern, ARGUMENTS));
     }
 }

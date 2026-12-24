@@ -33,8 +33,9 @@ import java.util.Locale;
  * rules of {@link java.text.MessageFormat} and {@link java.text.ChoiceFormat} apply to the message's own
  * characters only. A message is read the same way on every JDK, by the rules of JDK 25. In a choice a
  * relation character is plain text inside a branch, and a {@code |} that does not end a branch is dropped;
- * JDK 17 and 21 reject the first, and read the second as an empty branch or reject the pattern. A format
- * type of blanks only is rejected, where JDK 17 and 21 read it as no type.
+ * JDK 17 and 21 reject the first, and read the second as an empty branch or reject the pattern. The spaces
+ * in front of a format type are dropped, and a type that then consists of other blanks only, such as a tab,
+ * is rejected, where JDK 17 and 21 read it as no type.
  *
  * @since 7.6.0
  */
@@ -56,6 +57,19 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
     public MessageTemplate parse(String text) {
         TokenizedMessage message = new TokenizedMessage(text, openChars);
         return new MessageTemplate(new Run(message).patternNodes(message.tokens()));
+    }
+
+    private static boolean isLeadingTypeSpace(int token, int segment, TokenBuffer typeTokens) {
+        return token == ' ' && segment == 1 && typeTokens.size() == 0;
+    }
+
+    /**
+     * Folds the letter case of a format type as {@link java.text.MessageFormat} does, through upper case.
+     */
+    private static String canonicalType(String typeText) {
+        String upperCase = typeText.trim().toUpperCase(Locale.ROOT);
+        boolean ascii = upperCase.chars().allMatch(letter -> letter < 0x80);
+        return ascii ? upperCase.toLowerCase(Locale.ROOT) : upperCase;
     }
 
     private static boolean isDoubledQuote(TokenBuffer tokens, int position) {
@@ -104,7 +118,7 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
                 } else if (token == '}' && depth == 0) {
                     nodes.add(elementNode(segments[0], segments[1], segments[2]));
                     return position;
-                } else if (token != ' ' || segment != 1 || segments[1].size() > 0) {
+                } else if (!isLeadingTypeSpace(token, segment, segments[1])) {
                     if (token == '{') {
                         depth++;
                     } else if (token == '}') {
@@ -127,7 +141,7 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
             if (typeText.isEmpty()) {
                 return new Argument(index, typeText, List.of());
             }
-            String type = typeText.trim().toLowerCase(Locale.ROOT);
+            String type = canonicalType(typeText);
             if (type.isEmpty()) {
                 throw new MessageTemplateException("The format type of argument " + index + " is blank");
             }

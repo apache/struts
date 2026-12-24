@@ -22,14 +22,16 @@ import java.util.Locale;
 
 /**
  * Prepares a parsed message for a locale. Preparing checks the format types and the styles the message
- * spells out, and creates their formatters once.
+ * spells out, and creates their formatters once. Inside a choice branch they are checked when the branch
+ * is rendered, as {@link java.text.MessageFormat} does.
  *
  * @since 7.6.0
  */
 public interface MessageTemplateRenderer {
 
     /**
-     * @throws MessageTemplateException when the message asks for a format type or style that does not exist
+     * @throws MessageTemplateException when the message asks, outside a choice branch, for a format type or
+     *                                  style that does not exist
      */
     PreparedMessage prepare(MessageTemplate template, Locale locale);
 }

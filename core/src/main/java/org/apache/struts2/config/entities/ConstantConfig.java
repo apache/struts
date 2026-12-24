@@ -120,6 +120,8 @@ public class ConstantConfig {
     private BeanConfig converterCreator;
     private BeanConfig ConverterHolder;
     private BeanConfig expressionParser;
+    private BeanConfig messageTemplateParserFactory;
+    private BeanConfig messageTemplateRenderer;
     private Pattern allowedActionNames;
     private String defaultActionName;
     private Pattern allowedMethodNames;
@@ -258,6 +260,8 @@ public class ConstantConfig {
         map.put(StrutsConstants.STRUTS_CONVERTER_CREATOR, beanConfToString(converterCreator));
         map.put(StrutsConstants.STRUTS_CONVERTER_HOLDER, beanConfToString(ConverterHolder));
         map.put(StrutsConstants.STRUTS_EXPRESSION_PARSER, beanConfToString(expressionParser));
+        map.put(StrutsConstants.STRUTS_MESSAGE_TEMPLATE_PARSER_FACTORY, beanConfToString(messageTemplateParserFactory));
+        map.put(StrutsConstants.STRUTS_MESSAGE_TEMPLATE_RENDERER, beanConfToString(messageTemplateRenderer));
         map.put(StrutsConstants.STRUTS_ALLOWED_ACTION_NAMES, Objects.toString(allowedActionNames, null));
         map.put(StrutsConstants.STRUTS_DEFAULT_ACTION_NAME, defaultActionName);
         map.put(StrutsConstants.STRUTS_ALLOWED_METHOD_NAMES, Objects.toString(allowedMethodNames, null));
@@ -1129,6 +1133,48 @@ public class ConstantConfig {
 
     public void setExpressionParser(Class<?> clazz) {
         this.expressionParser = new BeanConfig(clazz, clazz.getName());
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    public BeanConfig getMessageTemplateParserFactory() {
+        return messageTemplateParserFactory;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    public void setMessageTemplateParserFactory(BeanConfig messageTemplateParserFactory) {
+        this.messageTemplateParserFactory = messageTemplateParserFactory;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    public void setMessageTemplateParserFactory(Class<?> clazz) {
+        this.messageTemplateParserFactory = new BeanConfig(clazz, clazz.getName());
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    public BeanConfig getMessageTemplateRenderer() {
+        return messageTemplateRenderer;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    public void setMessageTemplateRenderer(BeanConfig messageTemplateRenderer) {
+        this.messageTemplateRenderer = messageTemplateRenderer;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    public void setMessageTemplateRenderer(Class<?> clazz) {
+        this.messageTemplateRenderer = new BeanConfig(clazz, clazz.getName());
     }
 
     public Pattern getAllowedActionNames() {

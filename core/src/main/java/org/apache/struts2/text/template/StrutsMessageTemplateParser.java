@@ -21,6 +21,7 @@ package org.apache.struts2.text.template;
 import org.apache.struts2.text.template.TemplateNode.Argument;
 import org.apache.struts2.text.template.TemplateNode.Branch;
 import org.apache.struts2.text.template.TemplateNode.Choice;
+import org.apache.struts2.text.template.TemplateNode.Invalid;
 import org.apache.struts2.text.template.TokenizedMessage.NodeList;
 
 import java.util.ArrayList;
@@ -40,6 +41,7 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
     private static final char QUOTE = '\'';
     private static final char LESS_THAN_OR_EQUAL = '\u2264';
     private static final String INFINITY = "\u221E";
+    private static final int ARGUMENT_INDEX_LIMIT = 10_000;
 
     private final char[] openChars;
 
@@ -51,6 +53,10 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
     public MessageTemplate parse(String text) {
         TokenizedMessage message = new TokenizedMessage(text, openChars);
         return new MessageTemplate(new Run(message).patternNodes(message.tokens()));
+    }
+
+    private static boolean isDoubledQuote(TokenBuffer tokens, int position) {
+        return tokens.isChar(position, QUOTE) && tokens.isChar(position + 1, QUOTE);
     }
 
     private static final class Run {
@@ -66,13 +72,11 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
             boolean inQuote = false;
             for (int position = 0; position < tokens.size(); position++) {
                 int token = tokens.get(position);
-                if (token == QUOTE) {
-                    if (tokens.isChar(position + 1, QUOTE)) {
-                        nodes.append(QUOTE);
-                        position++;
-                    } else {
-                        inQuote = !inQuote;
-                    }
+                if (isDoubledQuote(tokens, position)) {
+                    nodes.append(QUOTE);
+                    position++;
+                } else if (token == QUOTE) {
+                    inQuote = !inQuote;
                 } else if (token == '{' && !inQuote) {
                     position = element(tokens, position + 1, nodes);
                 } else {
@@ -121,7 +125,7 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
                 return new Argument(index, type, List.of());
             }
             if (CHOICE_TYPE.equals(type)) {
-                return new Choice(index, branches(style));
+                return new Choice(index, new ChoiceParsing(this).branches(style));
             }
             return new Argument(index, type, message.plainNodes(style));
         }
@@ -137,54 +141,82 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
             } catch (NumberFormatException e) {
                 throw new MessageTemplateException("Can't parse argument number: " + text, e);
             }
-            if (index < 0) {
-                throw new MessageTemplateException("Negative argument number: " + text);
+            if (index < 0 || index >= ARGUMENT_INDEX_LIMIT) {
+                throw new MessageTemplateException("Argument number out of range: " + text);
             }
             return index;
         }
 
-        private List<Branch> branches(TokenBuffer style) {
-            List<Branch> branches = new ArrayList<>();
-            TokenBuffer limitTokens = new TokenBuffer();
-            TokenBuffer textTokens = new TokenBuffer();
-            TokenBuffer current = limitTokens;
+        MessageTemplate branchText(TokenBuffer textTokens) {
+            if (!textTokens.contains('{')) {
+                return new MessageTemplate(message.plainNodes(textTokens));
+            }
+            try {
+                return new MessageTemplate(patternNodes(textTokens));
+            } catch (MessageTemplateException e) {
+                return new MessageTemplate(List.of(new Invalid(e.getMessage())));
+            }
+        }
+    }
+
+    private static final class ChoiceParsing {
+
+        private final Run run;
+        private final List<Branch> branches = new ArrayList<>();
+        private final TokenBuffer limitTokens = new TokenBuffer();
+        private final TokenBuffer textTokens = new TokenBuffer();
+        private TokenBuffer current = limitTokens;
+        private double limit;
+        private double previousLimit = Double.NaN;
+
+        ChoiceParsing(Run run) {
+            this.run = run;
+        }
+
+        List<Branch> branches(TokenBuffer style) {
             boolean inQuote = false;
-            double limit = 0;
-            double previousLimit = Double.NaN;
             for (int position = 0; position < style.size(); position++) {
                 int token = style.get(position);
-                if (token == QUOTE) {
-                    if (style.isChar(position + 1, QUOTE)) {
-                        current.append(QUOTE);
-                        position++;
-                    } else {
-                        inQuote = !inQuote;
-                    }
+                if (isDoubledQuote(style, position)) {
+                    current.append(QUOTE);
+                    position++;
+                } else if (token == QUOTE) {
+                    inQuote = !inQuote;
                 } else if (inQuote || TokenBuffer.isExpression(token)) {
                     current.append(token);
-                } else if (token == '<' || token == '#' || token == LESS_THAN_OR_EQUAL) {
-                    limit = limit(limitTokens, token == '<');
-                    if (limit <= previousLimit) {
-                        throw new MessageTemplateException("Choice limits must be in ascending order");
-                    }
-                    limitTokens.clear();
-                    current = textTokens;
+                } else if (token == '#' || token == LESS_THAN_OR_EQUAL) {
+                    startText(parsedLimit());
+                } else if (token == '<') {
+                    startText(nextAbove(parsedLimit()));
                 } else if (token == '|') {
-                    branches.add(new Branch(limit, branchText(textTokens)));
-                    previousLimit = limit;
-                    textTokens.clear();
-                    current = limitTokens;
+                    endBranch();
                 } else {
                     current.append(token);
                 }
             }
             if (current == textTokens) {
-                branches.add(new Branch(limit, branchText(textTokens)));
+                endBranch();
             }
             return branches;
         }
 
-        private double limit(TokenBuffer limitTokens, boolean exclusive) {
+        private void startText(double branchLimit) {
+            if (branchLimit <= previousLimit) {
+                throw new MessageTemplateException("Choice limits must be in ascending order");
+            }
+            limit = branchLimit;
+            limitTokens.clear();
+            current = textTokens;
+        }
+
+        private void endBranch() {
+            branches.add(new Branch(limit, run.branchText(textTokens)));
+            previousLimit = limit;
+            textTokens.clear();
+            current = limitTokens;
+        }
+
+        private double parsedLimit() {
             if (limitTokens.hasExpression()) {
                 throw new MessageTemplateException("A choice limit cannot be an expression");
             }
@@ -196,16 +228,14 @@ public class StrutsMessageTemplateParser implements MessageTemplateParser {
                 return Double.NEGATIVE_INFINITY;
             }
             try {
-                double limit = Double.parseDouble(text);
-                return exclusive ? Math.nextUp(limit) : limit;
+                return Double.parseDouble(text);
             } catch (NumberFormatException e) {
                 throw new MessageTemplateException("Can't parse choice limit: " + text, e);
             }
         }
 
-        private MessageTemplate branchText(TokenBuffer textTokens) {
-            TokenBuffer tokens = textTokens.copy();
-            return new MessageTemplate(tokens.contains('{') ? patternNodes(tokens) : message.plainNodes(tokens));
+        private double nextAbove(double branchLimit) {
+            return Double.isInfinite(branchLimit) ? branchLimit : Math.nextUp(branchLimit);
         }
     }
 }

@@ -21,30 +21,37 @@ package org.apache.struts2.text.template;
 import org.apache.struts2.text.template.TemplateNode.Expression;
 import org.apache.struts2.text.template.TemplateNode.Literal;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Deque;
 import java.util.List;
 
 /**
  * One message with its expressions cut out: the tokens, and the expressions the tokens refer to.
+ *
+ * @since 7.6.0
  */
 final class TokenizedMessage {
 
-    private final char[] openChars;
+    private static final int UNCLOSED = -1;
+
     private final List<Expression> expressions = new ArrayList<>();
     private final TokenBuffer tokens = new TokenBuffer();
 
     TokenizedMessage(String text, char[] openChars) {
-        this.openChars = openChars;
+        String ownText = text == null ? "" : text;
+        int[] closingBraces = closingBraces(ownText);
         int position = 0;
-        while (position < text.length()) {
-            char current = text.charAt(position);
-            int end = isExpressionStart(text, position) ? closingBrace(text, position + 2) : -1;
-            if (end == -1) {
+        while (position < ownText.length()) {
+            char current = ownText.charAt(position);
+            int end = isExpressionStart(ownText, position, openChars) ? closingBraces[position + 1] : UNCLOSED;
+            if (end == UNCLOSED) {
                 tokens.append(current);
                 position++;
             } else {
                 tokens.append(TokenBuffer.expressionToken(expressions.size()));
-                expressions.add(new Expression(current, text.substring(position + 2, end)));
+                expressions.add(new Expression(current, ownText.substring(position + 2, end)));
                 position = end + 1;
             }
         }
@@ -66,7 +73,22 @@ final class TokenizedMessage {
         return new NodeList();
     }
 
-    private boolean isExpressionStart(String text, int position) {
+    private static int[] closingBraces(String text) {
+        int[] closingBraces = new int[text.length()];
+        Arrays.fill(closingBraces, UNCLOSED);
+        Deque<Integer> open = new ArrayDeque<>();
+        for (int position = 0; position < text.length(); position++) {
+            char current = text.charAt(position);
+            if (current == '{') {
+                open.push(position);
+            } else if (current == '}' && !open.isEmpty()) {
+                closingBraces[open.pop()] = position;
+            }
+        }
+        return closingBraces;
+    }
+
+    private static boolean isExpressionStart(String text, int position, char[] openChars) {
         if (position + 1 >= text.length() || text.charAt(position + 1) != '{') {
             return false;
         }
@@ -76,19 +98,6 @@ final class TokenizedMessage {
             }
         }
         return false;
-    }
-
-    private int closingBrace(String text, int from) {
-        int depth = 1;
-        for (int position = from; position < text.length(); position++) {
-            char current = text.charAt(position);
-            if (current == '{') {
-                depth++;
-            } else if (current == '}' && --depth == 0) {
-                return position;
-            }
-        }
-        return -1;
     }
 
     final class NodeList {

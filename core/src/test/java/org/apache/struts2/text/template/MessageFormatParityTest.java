@@ -110,7 +110,17 @@ public class MessageFormatParityTest {
                 "{0,choice,#a}",
                 "{0,choice,x#a}",
                 "{0,choice,0#a#b}",
-                "{0,choice,0#a|3#{x}}"
+                "{0,choice,0#a|3#{x}}",
+                "{0,choice,0#a|3#b|5#{x}}",
+                "{0,choice,0#a|3#b|5#{0,list}}",
+                "{0,choice,0#a|3#b|5#'{'x}",
+                "{0,choice,0#a|3#{0,list}}",
+                "{4,choice,0#{x}}",
+                "{9999}",
+                "{10000}",
+                "{2147483647}",
+                "{0,choice,-Infinity#a|-Infinity<b}",
+                "{0,choice,-\u221E<a|3<b}"
         );
     }
 

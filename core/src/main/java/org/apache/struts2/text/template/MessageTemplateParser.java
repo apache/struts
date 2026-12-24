@@ -27,6 +27,7 @@ package org.apache.struts2.text.template;
 public interface MessageTemplateParser {
 
     /**
+     * @param text the message's own text; {@code null} is read as an empty message
      * @throws MessageTemplateException when the text cannot be parsed
      */
     MessageTemplate parse(String text);

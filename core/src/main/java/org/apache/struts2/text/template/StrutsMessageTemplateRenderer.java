@@ -22,6 +22,7 @@ import org.apache.struts2.text.template.TemplateNode.Argument;
 import org.apache.struts2.text.template.TemplateNode.Branch;
 import org.apache.struts2.text.template.TemplateNode.Choice;
 import org.apache.struts2.text.template.TemplateNode.Expression;
+import org.apache.struts2.text.template.TemplateNode.Invalid;
 import org.apache.struts2.text.template.TemplateNode.Literal;
 import org.apache.struts2.util.BigDecimalBounds;
 
@@ -36,6 +37,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Formats arguments as {@link java.text.MessageFormat} does, with the {@link BigDecimalBounds} integer-digit
@@ -48,6 +50,7 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
     private static final String NUMBER_TYPE = "number";
     private static final String DATE_TYPE = "date";
     private static final String TIME_TYPE = "time";
+    private static final Set<String> KNOWN_TYPES = Set.of(NUMBER_TYPE, DATE_TYPE, TIME_TYPE);
     private static final Map<String, Integer> DATE_TIME_STYLES = Map.of(
             "", DateFormat.DEFAULT,
             "short", DateFormat.SHORT,
@@ -58,27 +61,39 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
     @Override
     public PreparedMessage prepare(MessageTemplate template, Locale locale) {
         Map<Argument, Format> formats = new HashMap<>();
-        collectFormats(template.nodes(), locale, formats);
+        for (TemplateNode node : template.nodes()) {
+            if (node instanceof Argument argument) {
+                prepareFormat(argument, locale, formats);
+            } else if (node instanceof Choice choice) {
+                prepareBranchFormats(choice, locale, formats);
+            }
+        }
         return new Prepared(template, locale, formats);
     }
 
-    private static void collectFormats(List<TemplateNode> nodes, Locale locale, Map<Argument, Format> formats) {
-        for (TemplateNode node : nodes) {
-            if (node instanceof Argument argument && !argument.type().isEmpty()) {
-                requireKnownType(argument);
-                if (hasOwnStyle(argument)) {
-                    formats.computeIfAbsent(argument, typed -> format(typed, ownText(typed.style()), locale));
-                }
-            } else if (node instanceof Choice choice) {
-                for (Branch branch : choice.branches()) {
-                    collectFormats(branch.text().nodes(), locale, formats);
+    private static void prepareBranchFormats(Choice choice, Locale locale, Map<Argument, Format> formats) {
+        for (Branch branch : choice.branches()) {
+            for (TemplateNode node : branch.text().nodes()) {
+                if (node instanceof Argument argument) {
+                    try {
+                        prepareFormat(argument, locale, formats);
+                    } catch (MessageTemplateException e) {
+                        // as with MessageFormat, a branch fails only when it is the one to render
+                    }
+                } else if (node instanceof Choice nested) {
+                    prepareBranchFormats(nested, locale, formats);
                 }
             }
         }
     }
 
-    private static void requireKnownType(Argument argument) {
-        if (!List.of(NUMBER_TYPE, DATE_TYPE, TIME_TYPE).contains(argument.type())) {
+    private static void prepareFormat(Argument argument, Locale locale, Map<Argument, Format> formats) {
+        if (argument.type().isEmpty()) {
+            return;
+        }
+        if (hasOwnStyle(argument)) {
+            formats.computeIfAbsent(argument, typed -> newFormat(typed, ownText(typed.style()), locale));
+        } else if (!KNOWN_TYPES.contains(argument.type())) {
             throw new MessageTemplateException("Unknown format type: " + argument.type());
         }
     }
@@ -95,16 +110,17 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
         return text.toString();
     }
 
-    private static Format format(Argument argument, String style, Locale locale) {
-        String keyword = style.trim().toLowerCase(Locale.ROOT);
-        if (NUMBER_TYPE.equals(argument.type())) {
-            return numberFormat(style, keyword, locale);
-        }
-        return dateFormat(style, keyword, locale, DATE_TYPE.equals(argument.type()));
+    private static Format newFormat(Argument argument, String style, Locale locale) {
+        return switch (argument.type()) {
+            case NUMBER_TYPE -> numberFormat(style, locale);
+            case DATE_TYPE -> dateFormat(style, locale);
+            case TIME_TYPE -> timeFormat(style, locale);
+            default -> throw new MessageTemplateException("Unknown format type: " + argument.type());
+        };
     }
 
-    private static Format numberFormat(String style, String keyword, Locale locale) {
-        return switch (keyword) {
+    private static Format numberFormat(String style, Locale locale) {
+        return switch (keyword(style)) {
             case "" -> NumberFormat.getInstance(locale);
             case "currency" -> NumberFormat.getCurrencyInstance(locale);
             case "percent" -> NumberFormat.getPercentInstance(locale);
@@ -121,16 +137,26 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
         }
     }
 
-    private static Format dateFormat(String style, String keyword, Locale locale, boolean date) {
-        Integer named = DATE_TIME_STYLES.get(keyword);
-        if (named != null) {
-            return date ? DateFormat.getDateInstance(named, locale) : DateFormat.getTimeInstance(named, locale);
-        }
+    private static Format dateFormat(String style, Locale locale) {
+        Integer named = DATE_TIME_STYLES.get(keyword(style));
+        return named != null ? DateFormat.getDateInstance(named, locale) : simpleDateFormat(style, locale);
+    }
+
+    private static Format timeFormat(String style, Locale locale) {
+        Integer named = DATE_TIME_STYLES.get(keyword(style));
+        return named != null ? DateFormat.getTimeInstance(named, locale) : simpleDateFormat(style, locale);
+    }
+
+    private static Format simpleDateFormat(String style, Locale locale) {
         try {
             return new SimpleDateFormat(style, locale);
         } catch (IllegalArgumentException e) {
             throw new MessageTemplateException("Not a date or time style: " + style, e);
         }
+    }
+
+    private static String keyword(String style) {
+        return style.trim().toLowerCase(Locale.ROOT);
     }
 
     private static final class Prepared implements PreparedMessage {
@@ -175,6 +201,8 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
                         append(argument, output);
                     } else if (node instanceof Choice choice) {
                         append(choice, output);
+                    } else if (node instanceof Invalid invalid) {
+                        throw new MessageTemplateException(invalid.reason());
                     }
                 }
             }
@@ -182,7 +210,7 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
             private void append(Argument argument, StringBuilder output) {
                 Format format = format(argument);
                 if (isMissing(argument.index())) {
-                    output.append('{').append(argument.index()).append('}');
+                    appendPlaceholder(argument.index(), output);
                     return;
                 }
                 Object value = arguments[argument.index()];
@@ -209,7 +237,7 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
                 }
                 StringBuilder style = new StringBuilder();
                 append(argument.style(), style);
-                return StrutsMessageTemplateRenderer.format(argument, style.toString(), locale);
+                return newFormat(argument, style.toString(), locale);
             }
 
             private String formatted(Format format, Object value) {
@@ -222,7 +250,7 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
 
             private void append(Choice choice, StringBuilder output) {
                 if (isMissing(choice.index())) {
-                    output.append('{').append(choice.index()).append('}');
+                    appendPlaceholder(choice.index(), output);
                     return;
                 }
                 Object value = arguments[choice.index()];
@@ -242,6 +270,10 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
                     selected++;
                 }
                 append(branches.get(Math.max(selected - 1, 0)).text().nodes(), output);
+            }
+
+            private void appendPlaceholder(int index, StringBuilder output) {
+                output.append('{').append(index).append('}');
             }
 
             private boolean isMissing(int index) {

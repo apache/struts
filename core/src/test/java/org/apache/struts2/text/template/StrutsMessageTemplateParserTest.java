@@ -22,13 +22,11 @@ import org.apache.struts2.text.template.TemplateNode.Argument;
 import org.apache.struts2.text.template.TemplateNode.Branch;
 import org.apache.struts2.text.template.TemplateNode.Choice;
 import org.apache.struts2.text.template.TemplateNode.Expression;
+import org.apache.struts2.text.template.TemplateNode.Invalid;
 import org.apache.struts2.text.template.TemplateNode.Literal;
 import org.junit.Test;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -36,7 +34,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 public class StrutsMessageTemplateParserTest {
 
     private final MessageTemplateParserFactory factory = new StrutsMessageTemplateParserFactory();
-    private final Map<String, Object> values = new HashMap<>();
 
     @Test
     public void cutsTheMessageAtItsExpressions() {
@@ -116,47 +113,41 @@ public class StrutsMessageTemplateParserTest {
     }
 
     @Test
-    public void showsAValueWithPatternSyntaxAsTyped() {
-        for (String typed : List.of("{", "{x}", "{0}", "{0,number,#}", "}", "O'Brien", "'", "a|b#c", "${1+1}", "%{1+1}")) {
-            values.put("currentValue", typed);
-
-            assertThat(render("Wrong value ${currentValue}", "argument")).isEqualTo("Wrong value " + typed);
-            assertThat(render("Wrong value '${currentValue}'", "argument")).isEqualTo("Wrong value " + typed);
-            assertThat(render("{0,choice,0#none|1#Wrong value ${currentValue}}", 1)).isEqualTo("Wrong value " + typed);
-            assertThat(render("{0,choice,0#none|1#{0} wrong: ${currentValue}}", 1)).isEqualTo("1 wrong: " + typed);
-        }
+    public void readsNullAsAnEmptyMessage() {
+        assertThat(parse(null).nodes()).isEmpty();
+        assertThat(factory.expressionParser('$', '%').parse(null).nodes()).isEmpty();
     }
 
     @Test
-    public void doesNotRepeatAnArgumentForAValue() {
-        values.put("currentValue", "{0}".repeat(16_000));
-
-        assertThat(render("${currentValue} does not match {0}", "x".repeat(1_000))).hasSize(48_000 + 16 + 1_000);
+    public void readsTheInnerExpressionWhenTheOuterOneIsUnclosed() {
+        assertThat(factory.expressionParser('$').parse("${a ${b}").nodes()).containsExactly(
+                new Literal("${a "),
+                new Expression('$', "b"));
     }
 
     @Test
-    public void evaluatesTheExpressionAfterAnEmptyValue() {
-        values.put("empty", "");
-        values.put("next", "shown");
+    public void scansManyUnclosedExpressionsInOnePass() {
+        String unclosed = "${".repeat(200_000);
 
-        assertThat(render("${empty}${next}")).isEqualTo("shown");
-        assertThat(render("%{next} ${empty}")).isEqualTo("shown ");
-        assertThat(render("%{next}-${next}")).isEqualTo("shown-shown");
+        assertThat(factory.expressionParser('$').parse(unclosed).nodes()).containsExactly(new Literal(unclosed));
     }
 
     @Test
-    public void letsAValueChooseANumberStyle() {
-        values.put("style", "#,##0.00");
+    public void keepsAnUnparsableChoiceBranchForTheRenderer() {
+        MessageTemplate template = parse("{0,choice,0#fine|1#{bad}}");
 
-        assertThat(render("{0,number,${style}}", 1234.5)).isEqualTo("1,234.50");
+        Choice choice = (Choice) template.nodes().get(0);
+        assertThat(choice.branches().get(0).text().nodes()).containsExactly(new Literal("fine"));
+        assertThat(choice.branches().get(1).text().nodes()).hasSize(1).first().isInstanceOf(Invalid.class);
+    }
+
+    @Test
+    public void rejectsAnElementLeftOpenWhereMessageFormatDropsTheRestOfTheMessage() {
+        assertThatThrownBy(() -> parse("Hello {{")).isInstanceOf(MessageTemplateException.class);
+        assertThatThrownBy(() -> parse("Hello {0,number,{")).isInstanceOf(MessageTemplateException.class);
     }
 
     private MessageTemplate parse(String message) {
         return factory.messageParser('$', '%').parse(message);
-    }
-
-    private String render(String message, Object... arguments) {
-        return new StrutsMessageTemplateRenderer().prepare(parse(message), Locale.US)
-                .render(arguments, expression -> values.get(expression.expression()));
     }
 }

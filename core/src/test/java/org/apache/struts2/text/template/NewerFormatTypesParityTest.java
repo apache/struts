@@ -105,7 +105,7 @@ public class NewerFormatTypesParityTest {
                 "{1,dtf_date,bbbbbbbbbb}",
                 "{0,choice,0#none|1#{1,dtf_date,short} and {2,list}}",
                 "{1,dtf_time,ppHmm}",
-                "{4,choice,0#none|1#at {1,dtf_time,ppHmm}}",
+                "{0,choice,0#none|1#at {1,dtf_time,ppHmm}}",
                 "{0,choice,0#none|99999#at {1,dtf_time,ppHmm}}",
                 "{0,number,\u0131nteger}",
                 "{2,l\u0131st}",

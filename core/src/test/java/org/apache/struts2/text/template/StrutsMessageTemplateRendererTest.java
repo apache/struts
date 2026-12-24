@@ -40,12 +40,17 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.IntFunction;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.Assume.assumeTrue;
 
 public class StrutsMessageTemplateRendererTest {
+
+    private static final ZonedDateTime MOMENT =
+            ZonedDateTime.of(2026, 12, 24, 10, 15, 30, 0, ZoneId.of("Europe/Warsaw"));
+    private static final BigDecimal OVER_THE_BOUND = new BigDecimal("1E" + (BigDecimalBounds.MAX_INTEGER_DIGITS + 10));
 
     private final MessageTemplateParser parser = new StrutsMessageTemplateParserFactory().messageParser('$', '%');
     private final MessageTemplateRenderer renderer = new StrutsMessageTemplateRenderer();
@@ -83,11 +88,10 @@ public class StrutsMessageTemplateRendererTest {
 
     @Test
     public void showsABigDecimalOverTheBoundAsItsOwnText() {
-        BigDecimal overTheBound = new BigDecimal("1E" + (BigDecimalBounds.MAX_INTEGER_DIGITS + 10));
 
-        assertThat(render("{0}", overTheBound)).isEqualTo(overTheBound.toString());
-        assertThat(render("{0,number,#,##0.00}", overTheBound)).isEqualTo(overTheBound.toString());
-        assertThat(render("{0,choice,0#{0,number,integer}}", overTheBound)).isEqualTo(overTheBound.toString());
+        assertThat(render("{0}", OVER_THE_BOUND)).isEqualTo(OVER_THE_BOUND.toString());
+        assertThat(render("{0,number,#,##0.00}", OVER_THE_BOUND)).isEqualTo(OVER_THE_BOUND.toString());
+        assertThat(render("{0,choice,0#{0,number,integer}}", OVER_THE_BOUND)).isEqualTo(OVER_THE_BOUND.toString());
     }
 
     @Test
@@ -106,16 +110,15 @@ public class StrutsMessageTemplateRendererTest {
 
     @Test
     public void formatsJavaTimeValuesOnEveryJdk() {
-        ZonedDateTime moment = ZonedDateTime.of(2026, 12, 24, 10, 15, 30, 0, ZoneId.of("Europe/Warsaw"));
 
-        assertThat(render("{0,iso_local_date}", moment)).isEqualTo("2026-12-24");
-        assertThat(render("{0,ISO_OFFSET_DATE_TIME}", moment)).isEqualTo("2026-12-24T10:15:30+01:00");
-        assertThat(render("{0,basic_iso_date,any style}", moment.toLocalDate())).isEqualTo("20261224");
-        assertThat(render("{0,dtf_date,yyyy/MM/dd}", moment)).isEqualTo("2026/12/24");
-        assertThat(render("{0,dtf_time,HH.mm}", moment.toLocalTime())).isEqualTo("10.15");
-        assertThat(render("{0,dtf_datetime,yyyy-MM-dd HH:mm}", moment)).isEqualTo("2026-12-24 10:15");
-        assertThat(render("{0,dtf_date,short}", moment))
-                .isEqualTo(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Locale.US).format(moment));
+        assertThat(render("{0,iso_local_date}", MOMENT)).isEqualTo("2026-12-24");
+        assertThat(render("{0,ISO_OFFSET_DATE_TIME}", MOMENT)).isEqualTo("2026-12-24T10:15:30+01:00");
+        assertThat(render("{0,basic_iso_date,any style}", MOMENT.toLocalDate())).isEqualTo("20261224");
+        assertThat(render("{0,dtf_date,yyyy/MM/dd}", MOMENT)).isEqualTo("2026/12/24");
+        assertThat(render("{0,dtf_time,HH.mm}", MOMENT.toLocalTime())).isEqualTo("10.15");
+        assertThat(render("{0,dtf_datetime,yyyy-MM-dd HH:mm}", MOMENT)).isEqualTo("2026-12-24 10:15");
+        assertThat(render("{0,dtf_date,short}", MOMENT))
+                .isEqualTo(DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(Locale.US).format(MOMENT));
     }
 
     @Test
@@ -141,19 +144,10 @@ public class StrutsMessageTemplateRendererTest {
     public void rendersCompactNumbersOfOnePreparedMessageFromSeveralThreads() throws Exception {
         PreparedMessage prepared = renderer.prepare(parser.parse("{0,number,compact_short}"), Locale.US);
         NumberFormat expected = NumberFormat.getCompactNumberInstance(Locale.US, NumberFormat.Style.SHORT);
-        ExecutorService threads = Executors.newFixedThreadPool(8);
-        try {
-            List<Future<String>> results = new ArrayList<>();
-            for (int i = 0; i < 20_000; i++) {
-                int amount = 1_000 + i * 37;
-                results.add(threads.submit(() -> prepared.render(new Object[]{amount}, expression -> null)));
-            }
-            for (int i = 0; i < results.size(); i++) {
-                assertThat(results.get(i).get()).isEqualTo(expected.format(1_000 + i * 37));
-            }
-        } finally {
-            threads.shutdownNow();
-        }
+
+        assertRenderedFromSeveralThreads(prepared, 20_000,
+                call -> new Object[]{1_000 + call * 37},
+                call -> expected.format(1_000 + call * 37));
     }
 
     @Test(timeout = 5_000)
@@ -166,19 +160,17 @@ public class StrutsMessageTemplateRendererTest {
     @Test
     public void showsAListElementOverTheBoundAsItsOwnText() {
         assumeTrue(Runtime.version().feature() >= 22);
-        BigDecimal overTheBound = new BigDecimal("1E" + (BigDecimalBounds.MAX_INTEGER_DIGITS + 10));
 
-        assertThat(render("{0,list}", List.of(overTheBound, "b"))).isEqualTo(overTheBound + " and b");
-        assertThat(render("{0,list}", (Object) new Object[]{overTheBound, "b"})).isEqualTo(overTheBound + " and b");
+        assertThat(render("{0,list}", List.of(OVER_THE_BOUND, "b"))).isEqualTo(OVER_THE_BOUND + " and b");
+        assertThat(render("{0,list}", (Object) new Object[]{OVER_THE_BOUND, "b"})).isEqualTo(OVER_THE_BOUND + " and b");
     }
 
     @Test
     public void usesTheMessageLocaleForNamedStyles() {
-        ZonedDateTime moment = ZonedDateTime.of(2026, 12, 24, 10, 15, 30, 0, ZoneId.of("Europe/Warsaw"));
         MessageTemplate template = parser.parse("{0,dtf_date,long} | {1,number,compact_long}");
 
-        assertThat(renderer.prepare(template, Locale.FRANCE).render(new Object[]{moment, 12345}, expression -> null))
-                .isEqualTo(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(Locale.FRANCE).format(moment)
+        assertThat(renderer.prepare(template, Locale.FRANCE).render(new Object[]{MOMENT, 12345}, expression -> null))
+                .isEqualTo(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(Locale.FRANCE).format(MOMENT)
                         + " | " + NumberFormat.getCompactNumberInstance(Locale.FRANCE, NumberFormat.Style.LONG).format(12345))
                 .contains("d\u00e9cembre");
     }
@@ -194,13 +186,12 @@ public class StrutsMessageTemplateRendererTest {
 
     @Test
     public void leavesAJavaTimePatternOnTheDefaultLocaleAsMessageFormatDoes() {
-        ZonedDateTime moment = ZonedDateTime.of(2026, 12, 24, 10, 15, 30, 0, ZoneId.of("Europe/Warsaw"));
         MessageTemplate template = parser.parse("{0,dtf_date,MMMM}");
         Locale defaultLocale = Locale.getDefault();
         try {
             Locale.setDefault(Locale.US);
 
-            assertThat(renderer.prepare(template, Locale.FRANCE).render(new Object[]{moment}, expression -> null))
+            assertThat(renderer.prepare(template, Locale.FRANCE).render(new Object[]{MOMENT}, expression -> null))
                     .isEqualTo("December");
         } finally {
             Locale.setDefault(defaultLocale);
@@ -213,6 +204,9 @@ public class StrutsMessageTemplateRendererTest {
 
         assertThat(render("{0,iso_date}", local.toLocalDate())).isEqualTo("2026-12-24");
         assertThatThrownBy(() -> render("{0,iso_offset_date}", local.toLocalDate()))
+                .isInstanceOf(MessageTemplateException.class);
+        assertThat(render("{0,iso_time}", local.toLocalTime())).isEqualTo("10:15:30");
+        assertThatThrownBy(() -> render("{0,iso_offset_time}", local.toLocalTime()))
                 .isInstanceOf(MessageTemplateException.class);
         assertThat(render("{0,iso_date_time}", local)).isEqualTo("2026-12-24T10:15:30");
         assertThatThrownBy(() -> render("{0,iso_zoned_date_time}", local)).isInstanceOf(MessageTemplateException.class);
@@ -315,16 +309,24 @@ public class StrutsMessageTemplateRendererTest {
     @Test
     public void rendersOnePreparedMessageFromSeveralThreads() throws Exception {
         PreparedMessage prepared = renderer.prepare(parser.parse("{0,number,#,##0.00} on {1,date,yyyy-MM-dd}"), Locale.US);
+        String date = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(0));
+
+        assertRenderedFromSeveralThreads(prepared, 2_000,
+                call -> new Object[]{1000d + call, new Date(0)},
+                call -> String.format(Locale.US, "%,.2f on %s", 1000d + call, date));
+    }
+
+    private void assertRenderedFromSeveralThreads(PreparedMessage prepared, int calls, IntFunction<Object[]> arguments,
+                                                  IntFunction<String> expected) throws Exception {
         ExecutorService threads = Executors.newFixedThreadPool(8);
         try {
             List<Future<String>> results = new ArrayList<>();
-            for (int i = 0; i < 2_000; i++) {
-                double amount = 1000 + i;
-                results.add(threads.submit(() -> prepared.render(new Object[]{amount, new Date(0)}, expression -> null)));
+            for (int call = 0; call < calls; call++) {
+                Object[] callArguments = arguments.apply(call);
+                results.add(threads.submit(() -> prepared.render(callArguments, expression -> null)));
             }
-            String date = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(0));
-            for (int i = 0; i < results.size(); i++) {
-                assertThat(results.get(i).get()).isEqualTo(String.format(Locale.US, "%,.2f on %s", 1000d + i, date));
+            for (int call = 0; call < calls; call++) {
+                assertThat(results.get(call).get()).isEqualTo(expected.apply(call));
             }
         } finally {
             threads.shutdownNow();

@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 
 /**
  * Formats arguments as {@link java.text.MessageFormat} does, with the {@link BigDecimalBounds} integer-digit
@@ -94,7 +95,7 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
         if (hasOwnStyle(argument)) {
             formats.computeIfAbsent(argument, typed -> newFormat(typed, ownText(typed.style()), locale));
         } else if (!KNOWN_TYPES.contains(argument.type())) {
-            throw new MessageTemplateException("Unknown format type: " + argument.type());
+            throw unknownType(argument);
         }
     }
 
@@ -115,8 +116,12 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
             case NUMBER_TYPE -> numberFormat(style, locale);
             case DATE_TYPE -> dateFormat(style, locale);
             case TIME_TYPE -> timeFormat(style, locale);
-            default -> throw new MessageTemplateException("Unknown format type: " + argument.type());
+            default -> throw unknownType(argument);
         };
+    }
+
+    private static MessageTemplateException unknownType(Argument argument) {
+        return new MessageTemplateException("Unknown format type: " + argument.type());
     }
 
     private static Format numberFormat(String style, Locale locale) {
@@ -138,13 +143,16 @@ public class StrutsMessageTemplateRenderer implements MessageTemplateRenderer {
     }
 
     private static Format dateFormat(String style, Locale locale) {
-        Integer named = DATE_TIME_STYLES.get(keyword(style));
-        return named != null ? DateFormat.getDateInstance(named, locale) : simpleDateFormat(style, locale);
+        return namedOrPatternFormat(style, locale, DateFormat::getDateInstance);
     }
 
     private static Format timeFormat(String style, Locale locale) {
-        Integer named = DATE_TIME_STYLES.get(keyword(style));
-        return named != null ? DateFormat.getTimeInstance(named, locale) : simpleDateFormat(style, locale);
+        return namedOrPatternFormat(style, locale, DateFormat::getTimeInstance);
+    }
+
+    private static Format namedOrPatternFormat(String style, Locale locale, BiFunction<Integer, Locale, Format> named) {
+        Integer namedStyle = DATE_TIME_STYLES.get(keyword(style));
+        return namedStyle != null ? named.apply(namedStyle, locale) : simpleDateFormat(style, locale);
     }
 
     private static Format simpleDateFormat(String style, Locale locale) {

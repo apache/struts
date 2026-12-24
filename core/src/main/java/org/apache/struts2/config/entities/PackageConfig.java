@@ -31,6 +31,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -62,6 +63,7 @@ public class PackageConfig extends Located implements Comparable<PackageConfig>,
     private List<String> extensions = List.of();
     private Map<String, String> scopedConstants;
     private Map<String, String> allScopedConstants;
+    private transient Comparator<String> actionNameComparator;
 
     protected PackageConfig(String name) {
         this.name = name;
@@ -98,6 +100,7 @@ public class PackageConfig extends Located implements Comparable<PackageConfig>,
         this.extensions = orig.extensions;
         this.scopedConstants = new LinkedHashMap<>(orig.scopedConstants);
         this.allScopedConstants = orig.allScopedConstants;
+        this.actionNameComparator = orig.actionNameComparator;
     }
 
     public boolean isAbstract() {
@@ -110,6 +113,17 @@ public class PackageConfig extends Located implements Comparable<PackageConfig>,
 
     public Map<String, ActionConfig> getActionConfigs() {
         return actionConfigs;
+    }
+
+    /**
+     * Returns the comparator this package's own actions were ordered with.
+     *
+     * @return the comparator over action names, or empty when the actions are in declaration order
+     * @see Builder#reorderActionConfigs(Comparator)
+     * @since 7.6.0
+     */
+    public Optional<Comparator<String>> getActionNameComparator() {
+        return Optional.ofNullable(actionNameComparator);
     }
 
     /**
@@ -574,7 +588,9 @@ public class PackageConfig extends Located implements Comparable<PackageConfig>,
         /**
          * Re-inserts this package's action configs into a new insertion-ordered map,
          * ordered by the supplied comparator over the action-name keys. Must be called
-         * before {@link #build()}.
+         * before {@link #build()}. Packages given the same comparator instance are also
+         * ordered together when they share a namespace, and are matched after that namespace's
+         * inherited actions and the actions of packages without a comparator.
          *
          * @param byActionName comparator over action names determining match precedence
          * @return this builder
@@ -588,6 +604,7 @@ public class PackageConfig extends Located implements Comparable<PackageConfig>,
                 reordered.put(entry.getKey(), entry.getValue());
             }
             target.actionConfigs = reordered;
+            target.actionNameComparator = byActionName;
             return this;
         }
 

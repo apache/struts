@@ -30,6 +30,9 @@ import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.config.providers.XmlConfigurationProvider;
 import org.apache.struts2.inject.ContainerBuilder;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.DashboardAction;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.OrderAction;
+import org.apache.struts2.interceptor.parameter.StrutsParameter;
 import org.apache.struts2.mock.MockActionInvocation;
 import org.apache.struts2.mock.MockActionProxy;
 import org.apache.struts2.config.StrutsXmlConfigurationProvider;
@@ -212,6 +215,91 @@ public class AliasInterceptorTest extends XWorkTestCase {
                         message.contains("unannotatedTarget"));
             }
         }
+    }
+
+    public void testAliasFromARequestParameterIsCheckedOnTheBoundMember() throws Exception {
+        AliasedDashboardAction action = executeDashboard("aliasFromRequestTest",
+                Map.of("ownerParameter", "other", "titleParameter", "other"), Map.of());
+
+        assertEquals("alice", action.getOwner());
+        assertEquals("other", action.getBottom().getTitle());
+    }
+
+    public void testAliasFromARequestParameterBindsAsBeforeWithoutTheResolvedMemberCheck() throws Exception {
+        AliasedDashboardAction action = executeDashboard("aliasFromRequestTest", Map.of("ownerParameter", "other"),
+                Map.of(StrutsConstants.STRUTS_PARAMETERS_REQUIRE_ANNOTATIONS_RESOLVED_MEMBER, "false"));
+
+        assertEquals("other", action.getOwner());
+    }
+
+    public void testAliasFromAStackValueBindsAsBefore() throws Exception {
+        AliasedDashboardAction action = executeDashboard("aliasFromStackTest", Map.of(), Map.of());
+
+        assertEquals("other", action.getOwner());
+        assertEquals("other", action.getBottom().getTitle());
+    }
+
+    public void testAliasFromAStackValueIsCheckedWithChainingAnnotations() throws Exception {
+        AliasedDashboardAction action = executeDashboard("aliasFromStackTest", Map.of(),
+                Map.of(StrutsConstants.STRUTS_CHAINING_REQUIRE_ANNOTATIONS, "true"));
+
+        assertEquals("alice", action.getOwner());
+        assertEquals("other", action.getBottom().getTitle());
+    }
+
+    public void testAnnotatedAliasBinds() throws Exception {
+        AliasedDashboardAction action = executeDashboard("aliasFromRequestTest", Map.of("titleParameter", "other"), Map.of());
+
+        assertEquals("other", action.getBottom().getTitle());
+    }
+
+    public void testAliasFromARequestParameterBindsToAnUnannotatedModelProperty() throws Exception {
+        OrderAction action = executeAlias("aliasToModelTest", Map.of("customerParameter", "anna"), Map.of());
+
+        assertEquals("anna", action.getModel().customer);
+        assertEquals("guest", action.getCustomer());
+    }
+
+    public void testFailingAliasFromARequestParameterIsReportedInDevMode() throws Exception {
+        AliasedDashboardAction action = executeDashboard("aliasFromRequestTest", Map.of("failingParameter", "other"),
+                Map.of(StrutsConstants.STRUTS_DEVMODE, "true"));
+
+        assertEquals(1, action.getActionMessages().size());
+        assertTrue(action.getActionMessages().iterator().next().contains("failingParameter"));
+        assertEquals(1, action.failures);
+    }
+
+    public void testFailingAliasFromAStackValueIsReportedInDevMode() throws Exception {
+        AliasedDashboardAction action = executeDashboard("failingAliasFromStackTest", Map.of(),
+                Map.of(StrutsConstants.STRUTS_DEVMODE, "true"));
+
+        assertEquals(1, action.getActionMessages().size());
+        assertTrue(action.getActionMessages().iterator().next().contains("source"));
+    }
+
+    private AliasedDashboardAction executeDashboard(String actionName, Map<String, String> request, Map<String, String> settings)
+            throws Exception {
+        return executeAlias(actionName, request, settings);
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T executeAlias(String actionName, Map<String, String> request, Map<String, String> settings)
+            throws Exception {
+        XmlConfigurationProvider provider = new StrutsXmlConfigurationProvider("struts-alias-authorization.xml");
+        container.inject(provider);
+        loadConfigurationProviders(provider, new StubConfigurationProvider() {
+            @Override
+            public void register(ContainerBuilder builder, LocatableProperties props) throws ConfigurationException {
+                props.setProperty(StrutsConstants.STRUTS_PARAMETERS_REQUIRE_ANNOTATIONS, "true");
+                props.setProperty(StrutsConstants.STRUTS_PARAMETERS_REQUIRE_ANNOTATIONS_RESOLVED_MEMBER, "true");
+                settings.forEach(props::setProperty);
+            }
+        });
+        ActionContext extraContext = ActionContext.of().withParameters(HttpParameters.create(request).build());
+
+        ActionProxy proxy = actionProxyFactory.createActionProxy("", actionName, null, extraContext.getContextMap());
+        proxy.execute();
+        return (T) proxy.getAction();
     }
 
     public void testAdditionalExcludeParamsKeepExcludedPatternsOfTheFramework() {
@@ -437,5 +525,22 @@ public class AliasInterceptorTest extends XWorkTestCase {
         ai.destroy();
     }
 
-}
+    public static class AliasedDashboardAction extends DashboardAction {
+        private int failures;
 
+        public String getSource() {
+            return "other";
+        }
+
+        public String getTitleSource() {
+            return "other";
+        }
+
+        @StrutsParameter
+        public void setFailing(String failing) {
+            failures++;
+            throw new IllegalStateException("cannot set " + failing);
+        }
+    }
+
+}

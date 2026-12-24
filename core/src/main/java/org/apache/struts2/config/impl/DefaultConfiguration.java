@@ -98,9 +98,15 @@ import org.apache.struts2.interceptor.ActionExtensionInterceptor;
 import org.apache.struts2.interceptor.httpmethod.HttpMethodInterceptor;
 import org.apache.struts2.interceptor.parameter.OgnlParameterAllowlister;
 import org.apache.struts2.interceptor.parameter.ParameterAllowlister;
+import org.apache.struts2.interceptor.parameter.GuardedParameterBinding;
+import org.apache.struts2.interceptor.parameter.StrutsGuardedParameterBinding;
 import org.apache.struts2.interceptor.parameter.StrutsParameterAuthorizer;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizer;
 import org.apache.struts2.util.StrutsProxyService;
+import org.apache.struts2.text.template.MessageTemplateParserFactory;
+import org.apache.struts2.text.template.MessageTemplateRenderer;
+import org.apache.struts2.text.template.StrutsMessageTemplateParserFactory;
+import org.apache.struts2.text.template.StrutsMessageTemplateRenderer;
 import org.apache.struts2.util.OgnlTextParser;
 import org.apache.struts2.util.PatternMatcher;
 import org.apache.struts2.util.ProxyService;
@@ -412,6 +418,8 @@ public class DefaultConfiguration implements Configuration {
                 .factory(TextProviderFactory.class, StrutsTextProviderFactory.class, Scope.SINGLETON)
                 .factory(LocaleProviderFactory.class, DefaultLocaleProviderFactory.class, Scope.SINGLETON)
                 .factory(TextParser.class, OgnlTextParser.class, Scope.SINGLETON)
+                .factory(MessageTemplateParserFactory.class, StrutsMessageTemplateParserFactory.class, Scope.SINGLETON)
+                .factory(MessageTemplateRenderer.class, StrutsMessageTemplateRenderer.class, Scope.SINGLETON)
 
                 .factory(ObjectTypeDeterminer.class, DefaultObjectTypeDeterminer.class, Scope.SINGLETON)
                 .factory(RootAccessor.class, CompoundRootAccessor.class, Scope.SINGLETON)
@@ -431,6 +439,7 @@ public class DefaultConfiguration implements Configuration {
                 .factory(ParameterNodeGuard.class, StrutsParameterNodeGuard.class, Scope.SINGLETON)
                 .factory(ProviderAllowlist.class, Scope.SINGLETON)
                 .factory(ThreadAllowlist.class, Scope.SINGLETON)
+                .factory(GuardedParameterBinding.class, StrutsGuardedParameterBinding.class, Scope.SINGLETON)
                 .factory(SecurityMemberAccessConfig.class, Scope.SINGLETON)
 
                 .factory(ValueSubstitutor.class, EnvsValueSubstitutor.class, Scope.SINGLETON);
@@ -464,32 +473,23 @@ public class DefaultConfiguration implements Configuration {
     protected synchronized RuntimeConfiguration buildRuntimeConfiguration() throws ConfigurationException {
         validateScopedConstants();
 
-        Map<String, Map<String, ActionConfig>> namespaceActionConfigs = new LinkedHashMap<>();
+        Map<String, NamespaceActionConfigs> actionConfigsByNamespace = new LinkedHashMap<>();
         Map<String, String> namespaceConfigs = new LinkedHashMap<>();
 
         for (PackageConfig packageConfig : packageContexts.values()) {
 
             if (!packageConfig.isAbstract()) {
                 String namespace = packageConfig.getNamespace();
-                Map<String, ActionConfig> configs = namespaceActionConfigs.get(namespace);
-
-                if (configs == null) {
-                    configs = new LinkedHashMap<>();
-                }
-
-                Map<String, ActionConfig> actionConfigs = packageConfig.getAllActionConfigs();
-
-                for (Map.Entry<String, ActionConfig> entry : actionConfigs.entrySet()) {
-                    ActionConfig baseConfig = entry.getValue();
-                    configs.put(entry.getKey(), buildFullActionConfig(packageConfig, baseConfig));
-                }
-
-                namespaceActionConfigs.put(namespace, configs);
+                actionConfigsByNamespace.computeIfAbsent(namespace, key -> new NamespaceActionConfigs())
+                        .add(packageConfig, baseConfig -> buildFullActionConfig(packageConfig, baseConfig));
                 if (packageConfig.getFullDefaultActionRef() != null) {
                     namespaceConfigs.put(namespace, packageConfig.getFullDefaultActionRef());
                 }
             }
         }
+
+        Map<String, Map<String, ActionConfig>> namespaceActionConfigs = new LinkedHashMap<>();
+        actionConfigsByNamespace.forEach((namespace, configs) -> namespaceActionConfigs.put(namespace, configs.inMatchOrder()));
 
         PatternMatcher<int[]> matcher = container.getInstance(PatternMatcher.class);
         boolean appendNamedParameters = Boolean.parseBoolean(

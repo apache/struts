@@ -38,6 +38,18 @@ public class PackageConfigBuilderReorderTest extends TestCase {
         assertEquals(List.of("some/usefull/*", "some/*"), keys);
     }
 
+    public void testReorderActionConfigsRecordsComparator() {
+        Comparator<String> comparator = Comparator.reverseOrder();
+        PackageConfig config = new PackageConfig.Builder("test").reorderActionConfigs(comparator).build();
+
+        assertSame(comparator, config.getActionNameComparator().orElseThrow());
+        assertSame(comparator, new PackageConfig.Builder(config).build().getActionNameComparator().orElseThrow());
+    }
+
+    public void testActionNameComparatorIsEmptyByDefault() {
+        assertTrue(new PackageConfig.Builder("test").build().getActionNameComparator().isEmpty());
+    }
+
     private ActionConfig action(String name) {
         return new ActionConfig.Builder("test", name, "com.example.Action").build();
     }

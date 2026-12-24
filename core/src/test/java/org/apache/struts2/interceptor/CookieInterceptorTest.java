@@ -27,9 +27,19 @@ import org.apache.struts2.security.DefaultAcceptedPatternsChecker;
 import org.apache.struts2.security.DefaultExcludedPatternsChecker;
 import jakarta.servlet.http.Cookie;
 import org.apache.struts2.ServletActionContext;
+import org.apache.struts2.StrutsException;
 import org.apache.struts2.StrutsInternalTestCase;
 import org.apache.struts2.action.CookiesAware;
 import org.apache.struts2.ModelDriven;
+import org.apache.struts2.interceptor.parameter.GuardedParameterBinding;
+import org.apache.struts2.interceptor.parameter.StrutsGuardedParameterBinding;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.AccountAction;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.Invoice;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.InvoiceAction;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.Order;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.OrderAction;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.PlainOrderAction;
+import org.apache.struts2.interceptor.parameter.MemberBindingFixtures.SanityAction;
 import org.apache.struts2.interceptor.parameter.ParameterAllowlister;
 import org.apache.struts2.interceptor.parameter.ParameterAuthorizer;
 import org.apache.struts2.interceptor.parameter.StrutsParameter;
@@ -46,7 +56,9 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
+import static org.apache.struts2.interceptor.parameter.MemberBindingFixtures.proxyOf;
 import static org.easymock.EasyMock.createMock;
 import static org.easymock.EasyMock.expect;
 import static org.easymock.EasyMock.replay;
@@ -56,7 +68,9 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
 
     @Override
     protected Class<?>[] allowlistedFixtureClasses() {
-        return new Class<?>[]{MockActionWithCookieAware.class, ModelDrivenActionWithNestedMember.class, ActionWithUser.class};
+        return new Class<?>[]{MockActionWithCookieAware.class, ModelDrivenActionWithNestedMember.class, ActionWithUser.class,
+                SanityAction.class, PlainOrderAction.class, OrderAction.class, Order.class, InvoiceAction.class, Invoice.class,
+                AccountAction.class, SecretAction.class};
     }
 
     /**
@@ -68,6 +82,7 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
         interceptor.setOgnlUtil(container.getInstance(OgnlUtil.class));
         interceptor.setParameterAuthorizer((name, target, action) -> true);
         interceptor.setParameterAllowlister((name, target) -> {});
+        interceptor.setGuardedParameterBinding(new StrutsGuardedParameterBinding());
     }
 
     public void testIntercepDefault() throws Exception {
@@ -603,13 +618,7 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
         expect(invocation.invoke()).andReturn(Action.SUCCESS);
         replay(invocation);
 
-        CookieInterceptor interceptor = new CookieInterceptor();
-        interceptor.setCookiesName("*");
-        interceptor.setExcludedPatternsChecker(new DefaultExcludedPatternsChecker());
-        interceptor.setAcceptedPatternsChecker(new DefaultAcceptedPatternsChecker());
-        interceptor.setOgnlUtil(container.getInstance(OgnlUtil.class));
-        interceptor.setParameterAuthorizer(container.getInstance(ParameterAuthorizer.class));
-        interceptor.setParameterAllowlister(container.getInstance(ParameterAllowlister.class));
+        CookieInterceptor interceptor = createCookieInterceptor();
         ThreadAllowlist threadAllowlist = container.getInstance(ThreadAllowlist.class);
 
         try {
@@ -702,6 +711,98 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
         }
     }
 
+    public void testCapitalisedCookieNameDoesNotReachTheAction() throws Exception {
+        OrderAction action = new OrderAction();
+
+        interceptCookies(createCookieInterceptor(), action, new Cookie("Customer", "anna"), new Cookie("sanity", "bound"));
+
+        assertEquals("guest", action.getCustomer());
+        assertEquals("bound", action.getSanity());
+    }
+
+    public void testCookieRefusedByAnUnmodifiableMapDoesNotReachTheAction() throws Exception {
+        AccountAction action = new AccountAction(Map.of("currency", "EUR"));
+
+        interceptCookies(createCookieInterceptor(), action, new Cookie("owner", "other"), new Cookie("sanity", "bound"));
+
+        assertEquals("alice", action.getOwner());
+        assertEquals("bound", action.getSanity());
+    }
+
+    public void testCookieForAProxiedModelDoesNotReachTheAction() throws Exception {
+        InvoiceAction action = new InvoiceAction(proxyOf(new Invoice()));
+
+        interceptCookies(createCookieInterceptor(), action, new Cookie("customer", "bob"), new Cookie("sanity", "bound"));
+
+        assertEquals("guest", action.getCustomer());
+        assertEquals("bound", action.getSanity());
+    }
+
+    public void testCookieBoundByAnOverriddenHookDoesNotReachTheAction() throws Exception {
+        CookieInterceptor interceptor = configure(new CookieInterceptor() {
+            @Override
+            protected void populateCookieValueIntoStack(String cookieName, String cookieValue, Map<String, String> cookiesMap, ValueStack stack) {
+                stack.setParameter(cookieName, cookieValue);
+            }
+        });
+        OrderAction action = new OrderAction();
+
+        interceptCookies(interceptor, action, new Cookie("Customer", "anna"), new Cookie("sanity", "bound"));
+
+        assertEquals("guest", action.getCustomer());
+        assertEquals("bound", action.getSanity());
+    }
+
+    public void testAnnotatedCookieBinds() throws Exception {
+        OrderAction action = new OrderAction();
+
+        interceptCookies(createCookieInterceptor(), action, new Cookie("sanity", "bound"), new Cookie("customer", "anna"));
+
+        assertEquals("bound", action.getSanity());
+        assertEquals("anna", action.getModel().customer);
+        assertEquals("guest", action.getCustomer());
+    }
+
+    public void testGuardIsRemovedAfterCookies() throws Exception {
+        SecretAction action = new SecretAction();
+
+        String secretSetInInvoke = interceptCookies(createCookieInterceptor(), action, action::setSecretOnStack,
+                new Cookie("sanity", "bound"));
+
+        assertEquals("bound", action.getSanity());
+        assertEquals("x", action.secretSetInWithCookies);
+        assertEquals("x", secretSetInInvoke);
+    }
+
+    public void testGuardIsRemovedAfterACookieSetterThrows() throws Exception {
+        SecretAction action = new SecretAction();
+
+        String secretSetInInvoke = interceptCookies(createCookieInterceptor(), action, action::setSecretOnStack,
+                new Cookie("failing", "value"));
+
+        assertEquals(1, action.failures);
+        assertEquals("x", action.secretSetInWithCookies);
+        assertEquals("x", secretSetInInvoke);
+    }
+
+    public void testGuardIsRemovedWhenACookieSetterFailureIsPropagated() throws Exception {
+        CookieInterceptor interceptor = configure(new CookieInterceptor() {
+            @Override
+            protected void populateCookieValueIntoStack(String cookieName, String cookieValue, Map<String, String> cookiesMap, ValueStack stack) {
+                stack.setValue(cookieName, cookieValue, true);
+            }
+        });
+        SecretAction action = new SecretAction();
+
+        try {
+            interceptCookies(interceptor, action, new Cookie("failing", "value"));
+            fail("binding should have failed");
+        } catch (StrutsException e) {
+            assertEquals(1, action.failures);
+            assertEquals("x", action.setSecretOnStack());
+        }
+    }
+
     private CookieInterceptor createCookieInterceptor() {
         return configure(new CookieInterceptor());
     }
@@ -713,6 +814,7 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
         interceptor.setOgnlUtil(container.getInstance(OgnlUtil.class));
         interceptor.setParameterAuthorizer(container.getInstance(ParameterAuthorizer.class));
         interceptor.setParameterAllowlister(container.getInstance(ParameterAllowlister.class));
+        interceptor.setGuardedParameterBinding(container.getInstance(GuardedParameterBinding.class));
         return interceptor;
     }
 
@@ -720,16 +822,30 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
      * @return whether method execution was denied when the action was invoked
      */
     private boolean interceptCookie(CookieInterceptor interceptor, ActionWithUser action, Cookie cookie) throws Exception {
+        return interceptCookies(interceptor, action, CookieInterceptorTest::isMethodExecutionDenied, cookie);
+    }
+
+    private void interceptCookies(CookieInterceptor interceptor, ActionSupport action, Cookie... cookies) throws Exception {
+        interceptCookies(interceptor, action, () -> null, cookies);
+    }
+
+    /**
+     * @return what {@code duringInvoke} returned when the action was invoked
+     */
+    private <T> T interceptCookies(CookieInterceptor interceptor, ActionSupport action, Supplier<T> duringInvoke, Cookie... cookies) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setCookies(cookie);
+        request.setCookies(cookies);
         ServletActionContext.setRequest(request);
         ActionContext.getContext().getValueStack().push(action);
+        if (action instanceof ModelDriven<?> modelDriven) {
+            ActionContext.getContext().getValueStack().push(modelDriven.getModel());
+        }
 
-        List<Boolean> deniedInInvoke = new ArrayList<>();
+        List<T> observed = new ArrayList<>();
         ActionInvocation invocation = createMock(ActionInvocation.class);
         expect(invocation.getAction()).andReturn(action);
         expect(invocation.invoke()).andAnswer(() -> {
-            deniedInInvoke.add(isMethodExecutionDenied());
+            observed.add(duringInvoke.get());
             return Action.SUCCESS;
         });
         replay(invocation);
@@ -740,7 +856,7 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
             container.getInstance(ThreadAllowlist.class).clearAllowlist();
         }
         verify(invocation);
-        return deniedInInvoke.get(0);
+        return observed.get(0);
     }
 
     private static boolean isMethodExecutionDenied() {
@@ -749,6 +865,29 @@ public class CookieInterceptorTest extends StrutsInternalTestCase {
 
     private static void setMethodExecutionDenied(boolean denied) {
         ReflectionContextState.setDenyMethodExecution(ActionContext.getContext().getValueStack().getContext(), denied);
+    }
+
+    public static class SecretAction extends SanityAction implements CookiesAware {
+        private String secret;
+        String secretSetInWithCookies;
+        int failures;
+
+        public void setSecret(String secret) { this.secret = secret; }
+
+        @StrutsParameter
+        public void setFailing(String value) {
+            failures++;
+            throw new IllegalStateException(value);
+        }
+
+        @Override
+        public void withCookies(Map<String, String> cookies) { secretSetInWithCookies = setSecretOnStack(); }
+
+        String setSecretOnStack() {
+            secret = null;
+            ActionContext.getContext().getValueStack().setValue("secret", "x");
+            return secret;
+        }
     }
 
     public static class ActionWithUser extends ActionSupport implements CookiesAware {

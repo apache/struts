@@ -21,10 +21,16 @@ package org.apache.struts2.text;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.Unchainable;
 import org.apache.struts2.inject.Inject;
+import org.apache.struts2.text.template.MessageTemplate;
+import org.apache.struts2.text.template.MessageTemplateParserFactory;
+import org.apache.struts2.text.template.MessageTemplateRenderer;
+import org.apache.struts2.text.template.StrutsMessageTemplateParserFactory;
+import org.apache.struts2.text.template.StrutsMessageTemplateRenderer;
 import org.apache.struts2.util.ValueStack;
 
+import java.io.IOException;
+import java.io.ObjectInputStream;
 import java.io.Serializable;
-import java.text.MessageFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -34,14 +40,18 @@ import static java.util.Objects.requireNonNullElse;
 
 /**
  * DefaultTextProvider gets texts from only the default resource bundles associated with the default bundles.
- * The methods that take a default value and arguments return the key unchanged when there is neither a message nor a
- * default value.
  */
 public class DefaultTextProvider implements TextProvider, Serializable, Unchainable {
+
+    // Pinned to the value implicitly computed for the Struts 7.5.1 class shape, so its serialized form still reads.
+    private static final long serialVersionUID = -6761367197671570496L;
 
     private static final Object[] EMPTY_ARGS = new Object[0];
 
     protected LocalizedTextProvider localizedTextProvider;
+
+    private transient MessageTemplateParserFactory messageTemplateParserFactory = new StrutsMessageTemplateParserFactory();
+    private transient MessageTemplateRenderer messageTemplateRenderer = new StrutsMessageTemplateRenderer();
 
     public DefaultTextProvider() {
     }
@@ -49,6 +59,34 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
     @Inject
     public void setLocalizedTextProvider(LocalizedTextProvider localizedTextProvider) {
         this.localizedTextProvider = localizedTextProvider;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    @Inject
+    public void setMessageTemplateParserFactory(MessageTemplateParserFactory messageTemplateParserFactory) {
+        this.messageTemplateParserFactory = messageTemplateParserFactory;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    @Inject
+    public void setMessageTemplateRenderer(MessageTemplateRenderer messageTemplateRenderer) {
+        this.messageTemplateRenderer = messageTemplateRenderer;
+    }
+
+    private String formatDefaultValue(String defaultValue, Object[] args) {
+        MessageTemplate template = messageTemplateParserFactory.messageParser().parse(defaultValue);
+        return messageTemplateRenderer.prepare(template, ActionContext.getContext().getLocale())
+                .render(args, expression -> null);
+    }
+
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        in.defaultReadObject();
+        messageTemplateParserFactory = new StrutsMessageTemplateParserFactory();
+        messageTemplateRenderer = new StrutsMessageTemplateRenderer();
     }
 
     @Override
@@ -90,32 +128,28 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
         return localizedTextProvider.findDefaultText(key, ActionContext.getContext().getLocale(), params);
     }
 
+    /**
+     * Returns the key unchanged when there is neither a message nor a default value.
+     */
     @Override
     public String getText(String key, String defaultValue, List<?> args) {
         String text = getText(key, args);
         if (text != null) {
             return text;
         }
-        return defaultText(key, defaultValue, args != null ? args.toArray() : EMPTY_ARGS);
+        if (defaultValue == null) {
+            return key;
+        }
+        return formatDefaultValue(defaultValue, args != null ? args.toArray() : EMPTY_ARGS);
     }
 
     @Override
     public String getText(String key, String defaultValue, String[] args) {
         String text = getText(key, args);
-        if (text != null) {
-            return text;
+        if (text == null && defaultValue != null) {
+            return formatDefaultValue(defaultValue, requireNonNullElse(args, EMPTY_ARGS));
         }
-        return defaultText(key, defaultValue, requireNonNullElse(args, EMPTY_ARGS));
-    }
-
-    private String defaultText(String key, String defaultValue, Object[] params) {
-        if (defaultValue == null) {
-            return key;
-        }
-        MessageFormat format = new MessageFormat(defaultValue);
-        format.setLocale(ActionContext.getContext().getLocale());
-        format.applyPattern(defaultValue);
-        return BoundedMessageFormat.format(format, params);
+        return text;
     }
 
     @Override

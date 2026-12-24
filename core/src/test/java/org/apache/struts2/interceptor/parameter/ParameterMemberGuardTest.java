@@ -25,14 +25,18 @@ import org.apache.struts2.XWorkTestCase;
 import org.apache.struts2.dispatcher.HttpParameters;
 import org.apache.struts2.dispatcher.Parameter;
 import org.apache.struts2.ognl.ParameterMemberGuard;
+import org.apache.struts2.util.CreateIfNull;
+import org.apache.struts2.util.KeyProperty;
 import org.apache.struts2.util.MemberAccessValueStack;
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.util.ValueStackFactory;
 import org.apache.struts2.util.reflection.ReflectionContextState;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -74,6 +78,12 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
     private void bindOn(Object action, String name) {
         stack.push(action);
         bind(action, action, name);
+    }
+
+    private void bindWithoutAnnotationsOn(Object action, String name) {
+        authorizer.setRequireAnnotations(Boolean.FALSE.toString());
+        bindOn(action, name);
+        authorizer.setRequireAnnotations(Boolean.TRUE.toString());
     }
 
     public void testAnnotatedSetterBinds() {
@@ -211,8 +221,7 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
     }
 
     public void testInterceptorFailsClosedWhenThePredictionHasDrifted() {
-        var interceptor = driftedInterceptor();
-        interceptor.setRequireAnnotationsOnResolvedMember(Boolean.TRUE.toString());
+        var interceptor = driftedInterceptor(Boolean.TRUE.toString());
         var action = new GuardedAction();
         stack.push(action);
 
@@ -222,7 +231,7 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
     }
 
     public void testInterceptorBindsAsBeforeWhileTheFlagIsOff() {
-        var interceptor = driftedInterceptor();
+        var interceptor = driftedInterceptor(Boolean.FALSE.toString());
         var action = new GuardedAction();
         stack.push(action);
 
@@ -232,9 +241,8 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
     }
 
     public void testFlagNeedsRequireAnnotations() {
-        var interceptor = driftedInterceptor();
+        var interceptor = driftedInterceptor(Boolean.TRUE.toString());
         interceptor.setRequireAnnotations(Boolean.FALSE.toString());
-        interceptor.setRequireAnnotationsOnResolvedMember(Boolean.TRUE.toString());
         var action = new GuardedAction();
         stack.push(action);
 
@@ -307,6 +315,16 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         assertEquals(1, action.notifications);
     }
 
+    public void testRefusalNamesTheSettingInDevMode() {
+        authorizer.setDevMode(Boolean.TRUE.toString());
+        var action = new CountingAction();
+        container.inject(action);
+
+        bindOn(action, "secret");
+
+        assertTrue(action.lastNotification.contains("struts.parameters.requireAnnotations.enforceOnResolvedMember"));
+    }
+
     public void testRefusedRootGetterIsReportedOnceAndNotCreatedInDevMode() {
         authorizer.setDevMode(Boolean.TRUE.toString());
         var action = new CountingAction();
@@ -325,6 +343,208 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         assertTrue(permitsAfterRootGetter(action, StoringAction.class.getMethod("setNested", Nested.class)));
         assertFalse(permitsAfterRootGetter(action, StoringAction.class.getMethod("putNested", Nested.class)));
         assertFalse(permitsAfterRootGetter(action, StoringAction.class.getMethod("setNested", String.class)));
+    }
+
+    public void testCreatedRootIsStoredThroughASetterTakingASubtypeOfWhatTheGetterReturns() {
+        var action = new ItemsAction();
+        bindOn(action, "items[0].name");
+        assertNotNull(action.items);
+        assertEquals("value", action.items.get(0).name);
+    }
+
+    public void testCreatedRootIsStoredThroughTheOverriddenSetterOfAGenericBase() {
+        var action = new NestedItemAction();
+        bindOn(action, "item.name");
+        assertNotNull(action.stored);
+        assertEquals("value", action.stored.name);
+    }
+
+    public void testCreatedRootIsStoredThroughThePublicFieldOfTheProperty() {
+        var action = new FieldStoringAction();
+        bindOn(action, "item.name");
+        assertNotNull(action.item);
+        assertEquals("value", action.item.name);
+    }
+
+    public void testCreatedRootIsNotStoredThroughAnotherPublicField() throws Exception {
+        var action = new FieldStoringAction();
+        stack.push(action);
+        var guard = authorizer.memberGuard("item.name", action, action, stack.getRoot());
+        assertTrue(guard.permits(action, FieldStoringAction.class.getMethod("getItem"), "item"));
+
+        assertTrue(guard.permits(action, FieldStoringAction.class.getField("item"), "item"));
+        assertFalse(guard.permits(action, FieldStoringAction.class.getField("other"), "other"));
+    }
+
+    public void testPublicFieldAloneDoesNotBind() {
+        var action = new FieldStoringAction();
+        bindOn(action, "label");
+        bind(action, action, "other.name");
+        assertEquals("existing", action.label);
+        assertEquals("existing", action.other.name);
+
+        var twin = new FieldStoringAction();
+        bindWithoutAnnotationsOn(twin, "label");
+        bindWithoutAnnotationsOn(twin, "other.name");
+        assertEquals("value", twin.label);
+        assertEquals("value", twin.other.name);
+    }
+
+    public void testCreatedRootIsStoredThroughAccessorsOverridingAGenericBase() {
+        var action = new OverridingItemAction();
+        bindOn(action, "item.name");
+        assertNotNull(action.stored);
+        assertEquals("value", action.stored.name);
+    }
+
+    public void testRootIsCreatedBetweenUnrelatedObjects() {
+        var action = new ItemsAction();
+        stack.push(new CountingAction());
+        stack.push(action);
+        stack.push(new CountingAction());
+
+        bind(action, action, "items[0].name");
+
+        assertNotNull(action.items);
+        assertEquals("value", action.items.get(0).name);
+    }
+
+    public void testGetterOnlyObjectAboveKeepsTheRootFromBeingCreatedWithAndWithoutTheCheck() {
+        for (var requireAnnotations : List.of("true", "false")) {
+            authorizer.setRequireAnnotations(requireAnnotations);
+            var below = new AnnotatedUpperAction();
+            stack.push(below);
+
+            bindOn(new GetterOnlyAction(), "nested.name");
+
+            assertNull(below.nested);
+        }
+    }
+
+    public void testBackReferenceDoesNotReachTheSetterTakingASubtypeOfTheGetter() {
+        var action = new CollectionGetterAction();
+        var items = action.items;
+        bindOn(action, "items[0].owner.items");
+        assertSame(items, action.items);
+
+        bindWithoutAnnotationsOn(action, "items[0].owner.items");
+        assertNotSame(items, action.items);
+    }
+
+    public void testBackReferenceDoesNotReachTheSetterOfTheGettersType() {
+        var action = new ListGetterAction();
+        var items = action.items;
+        bindOn(action, "items[0].owner.items");
+        assertSame(items, action.items);
+
+        bindWithoutAnnotationsOn(action, "items[0].owner.items");
+        assertNotSame(items, action.items);
+    }
+
+    public void testBackReferenceDoesNotReachThePublicField() {
+        var action = new ListFieldAction();
+        var items = action.items;
+        bindOn(action, "items[0].owner.items");
+        assertSame(items, action.items);
+
+        bindWithoutAnnotationsOn(action, "items[0].owner.items");
+        assertNotSame(items, action.items);
+    }
+
+    public void testGetterReturningItsOwnerDoesNotReachANarrowerSetter() {
+        var action = new SelfSetterAction();
+        bindOn(action, "self.self");
+        assertEquals("existing", action.stored);
+
+        bindWithoutAnnotationsOn(action, "self.self");
+        assertEquals("value", action.stored);
+    }
+
+    public void testGetterReturningItsOwnerDoesNotReachANarrowerPublicField() {
+        var action = new SelfFieldAction();
+        bindOn(action, "self.self");
+        assertEquals("existing", action.self);
+
+        bindWithoutAnnotationsOn(action, "self.self");
+        assertEquals("value", action.self);
+    }
+
+    public void testRepeatedPropertyNameDoesNotReachThePublicFieldOfAnotherObject() {
+        var peer = new PeerFieldAction();
+        var action = new PeerAction(peer);
+        stack.push(peer);
+        bindOn(action, "nested.peer.nested");
+        assertEquals("existing", peer.nested);
+
+        bindWithoutAnnotationsOn(action, "nested.peer.nested");
+        assertEquals("value", peer.nested);
+    }
+
+    public void testRepeatedPropertyNameBindsThroughTheAnnotatedPublicFieldOfAnotherObject() {
+        var peer = new AnnotatedPeerFieldAction();
+        stack.push(peer);
+        bindOn(new PeerAction(peer), "nested.peer.nested");
+        assertEquals("value", peer.nested);
+    }
+
+    public void testRepeatedPropertyNameBindsThroughAFinalPublicFieldOfAnotherObject() {
+        var action = new FinalFieldAction();
+        stack.push(action.nested);
+        bindOn(action, "nested.nested.name");
+        assertEquals("value", action.nested.nested.name);
+    }
+
+    public void testKeyPropertyNameThroughAnUnannotatedGetterDoesNotBind() {
+        var action = new KeyedAction();
+        bindOn(action, "keyed(1).name");
+        assertTrue(action.keyed.isEmpty());
+
+        authorizer.setRequireAnnotations(Boolean.FALSE.toString());
+        bind(action, action, "keyed(1).name");
+        assertEquals("value", action.keyed.get(0).getName());
+    }
+
+    public void testCreatedRootIsNotStoredThroughAnUnannotatedSetterOfAnotherObject() {
+        var lower = new LowerAction();
+        var upper = new UpperAction();
+        stack.push(lower);
+        stack.push(upper);
+
+        bind(upper, upper, "nested.name");
+
+        assertNull(upper.nested);
+    }
+
+    public void testCreatedRootIsStoredThroughAnAnnotatedSetterOfAnotherObject() {
+        var lower = new LowerAction();
+        var upper = new AnnotatedUpperAction();
+        stack.push(lower);
+        stack.push(upper);
+
+        bind(upper, upper, "nested.name");
+
+        assertEquals("value", upper.nested.name);
+    }
+
+    public void testCreatedRootIsStoredThroughAnUnannotatedSetterOfTheModel() {
+        var action = new LowerModelAction();
+        stack.push(action);
+        stack.push(action.getModel());
+
+        bind(action.getModel(), action, "nested.name");
+
+        assertEquals("value", action.getModel().nested.name);
+        assertNull(action.getNested());
+    }
+
+    public void testRepeatedPropertyNameBindsThroughANestedObjectAlsoInTheRoot() {
+        var action = new DeepAction();
+        stack.push(action.nested);
+        stack.push(action);
+
+        bind(action, action, "nested.nested.name");
+
+        assertEquals("value", action.nested.nested.name);
     }
 
     public void testOgnlValueStackAppliesTheGuard() {
@@ -350,11 +570,16 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         return guard.permits(action, candidate, "nested");
     }
 
-    private ParametersInterceptor driftedInterceptor() {
+    private ParametersInterceptor driftedInterceptor(String enforceOnResolvedMember) {
         var interceptor = new ParametersInterceptor();
         container.inject(interceptor);
         interceptor.setRequireAnnotations(Boolean.TRUE.toString());
-        interceptor.setParameterAuthorizer(new DriftedAuthorizer(authorizer));
+        var drifted = new DriftedAuthorizer(authorizer);
+        interceptor.setParameterAuthorizer(drifted);
+        var binding = new StrutsGuardedParameterBinding();
+        binding.setParameterAuthorizer(drifted);
+        binding.setEnforceOnResolvedMember(enforceOnResolvedMember);
+        interceptor.setGuardedParameterBinding(binding);
         return interceptor;
     }
 
@@ -492,6 +717,7 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         private String secret;
         private Nested unannotated;
         private int notifications;
+        private String lastNotification;
 
         public void setSecret(String secret) {
             this.secret = secret;
@@ -508,6 +734,7 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
         @Override
         public void addActionMessage(String message) {
             notifications++;
+            lastNotification = message;
         }
     }
 
@@ -528,6 +755,262 @@ public class ParameterMemberGuardTest extends XWorkTestCase {
 
         public void putNested(Nested nested) {
             this.nested = nested;
+        }
+    }
+
+    public static class LowerAction {
+        private Nested nested;
+
+        @StrutsParameter(depth = 1)
+        public Nested getNested() {
+            return nested;
+        }
+
+        public void setNested(Nested nested) {
+            this.nested = nested;
+        }
+    }
+
+    public static class LowerModelAction extends LowerAction implements ModelDriven<UpperAction> {
+        private final UpperAction model = new UpperAction();
+
+        @Override
+        public UpperAction getModel() {
+            return model;
+        }
+    }
+
+    public static class UpperAction {
+        private Nested nested;
+
+        public void setNested(Nested nested) {
+            this.nested = nested;
+        }
+    }
+
+    public static class AnnotatedUpperAction {
+        private Nested nested;
+
+        @StrutsParameter(depth = 1)
+        public void setNested(Nested nested) {
+            this.nested = nested;
+        }
+    }
+
+    public static class NestedHolder extends Nested {
+        private final Nested nested = new Nested();
+
+        public Nested getNested() {
+            return nested;
+        }
+    }
+
+    public static class DeepAction {
+        private final NestedHolder nested = new NestedHolder();
+
+        @StrutsParameter(depth = 2)
+        public NestedHolder getNested() {
+            return nested;
+        }
+    }
+
+    public static class ItemsAction {
+        private List<Nested> items;
+
+        @StrutsParameter(depth = 2)
+        public Collection<Nested> getItems() {
+            return items;
+        }
+
+        public void setItems(List<Nested> items) {
+            this.items = items;
+        }
+    }
+
+    public abstract static class ItemAction<T> {
+        T stored;
+
+        @StrutsParameter(depth = 1)
+        public T getItem() {
+            return stored;
+        }
+
+        public void setItem(T item) {
+            this.stored = item;
+        }
+    }
+
+    public static class NestedItemAction extends ItemAction<Nested> {
+        @Override
+        public void setItem(Nested item) {
+            super.setItem(item);
+        }
+    }
+
+    public static class FieldStoringAction {
+        public Nested item;
+        public Nested other = existing();
+        public String label = "existing";
+
+        @StrutsParameter(depth = 1)
+        public Nested getItem() {
+            return item;
+        }
+
+        private static Nested existing() {
+            var nested = new Nested();
+            nested.setName("existing");
+            return nested;
+        }
+    }
+
+    public static class OverridingItemAction extends ItemAction<Nested> {
+        @Override
+        @StrutsParameter(depth = 1)
+        public Nested getItem() {
+            return super.getItem();
+        }
+
+        @Override
+        public void setItem(Nested item) {
+            super.setItem(item);
+        }
+    }
+
+    public static class GetterOnlyAction {
+        @StrutsParameter(depth = 1)
+        public Nested getNested() {
+            return null;
+        }
+    }
+
+    public record OwnedItem(Object holder) {
+        public Object getOwner() {
+            return holder;
+        }
+    }
+
+    public static class CollectionGetterAction {
+        private List<Object> items = new ArrayList<>(List.of(new OwnedItem(this)));
+
+        @StrutsParameter(depth = 3)
+        public Collection<Object> getItems() {
+            return items;
+        }
+
+        public void setItems(List<Object> items) {
+            this.items = items;
+        }
+    }
+
+    public static class ListGetterAction {
+        private List<Object> items = new ArrayList<>(List.of(new OwnedItem(this)));
+
+        @StrutsParameter(depth = 3)
+        public List<Object> getItems() {
+            return items;
+        }
+
+        public void setItems(List<Object> items) {
+            this.items = items;
+        }
+    }
+
+    public static class ListFieldAction {
+        public List<Object> items = new ArrayList<>(List.of(new OwnedItem(this)));
+
+        @StrutsParameter(depth = 3)
+        public List<Object> getItems() {
+            return items;
+        }
+    }
+
+    public static class SelfSetterAction {
+        private String stored = "existing";
+
+        @StrutsParameter(depth = 1)
+        public Object getSelf() {
+            return this;
+        }
+
+        public void setSelf(String self) {
+            this.stored = self;
+        }
+    }
+
+    public static class SelfFieldAction {
+        public String self = "existing";
+
+        @StrutsParameter(depth = 1)
+        public Object getSelf() {
+            return this;
+        }
+    }
+
+    public static class PeerFieldAction {
+        public String nested = "existing";
+    }
+
+    public static class AnnotatedPeerFieldAction {
+        @StrutsParameter(depth = 2)
+        public String nested = "existing";
+    }
+
+    public record PeerHolder(Object other) {
+        public Object getPeer() {
+            return other;
+        }
+    }
+
+    public static class PeerAction {
+        private final PeerHolder nested;
+
+        PeerAction(Object peer) {
+            this.nested = new PeerHolder(peer);
+        }
+
+        @StrutsParameter(depth = 2)
+        public PeerHolder getNested() {
+            return nested;
+        }
+    }
+
+    public static class FinalFieldHolder {
+        public final Nested nested = new Nested();
+    }
+
+    public static class FinalFieldAction {
+        private final FinalFieldHolder nested = new FinalFieldHolder();
+
+        @StrutsParameter(depth = 2)
+        public FinalFieldHolder getNested() {
+            return nested;
+        }
+    }
+
+    public static class Keyed extends Nested {
+        private Integer id;
+
+        public Integer getId() {
+            return id;
+        }
+
+        public void setId(Integer id) {
+            this.id = id;
+        }
+    }
+
+    public static class KeyedAction {
+        private List<Keyed> keyed = new ArrayList<>();
+
+        @KeyProperty("id")
+        @CreateIfNull
+        public List<Keyed> getKeyed() {
+            return keyed;
+        }
+
+        public void setKeyed(List<Keyed> keyed) {
+            this.keyed = keyed;
         }
     }
 }

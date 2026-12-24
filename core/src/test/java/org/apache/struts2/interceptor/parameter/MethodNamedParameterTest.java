@@ -167,8 +167,8 @@ public class MethodNamedParameterTest extends StrutsJUnit4InternalTestCase {
     }
 
     @Test
-    public void nestedBeanBindsWithResolvedMemberEnforcement() {
-        interceptor.setRequireAnnotationsOnResolvedMember("true");
+    public void nestedBeanBindsWithoutResolvedMemberEnforcement() {
+        interceptor.setGuardedParameterBinding(MemberBindingFixtures.bindingWithoutResolvedMemberCheck(container));
         bind("user.address.city", "Paris");
         assertThat(user.address.city).isEqualTo("Paris");
     }

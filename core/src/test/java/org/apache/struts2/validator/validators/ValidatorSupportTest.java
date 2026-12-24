@@ -99,7 +99,7 @@ public class ValidatorSupportTest extends XWorkTestCase {
 
         validator.validate(action);
 
-        assertEquals(List.of("${fieldName} is not a valid address"), action.getFieldErrors().get("email"));
+        assertEquals(List.of("'${fieldName}' is not a valid address"), action.getFieldErrors().get("email"));
     }
 
     public void testKeyedMessageShowsCurrentValueAsText() throws Exception {
@@ -109,7 +109,29 @@ public class ValidatorSupportTest extends XWorkTestCase {
 
         validator.validate(action);
 
-        assertEquals(List.of("Wrong value ${fieldName}"), action.getFieldErrors().get("email"));
+        assertEquals(List.of("Wrong value '${fieldName}'"), action.getFieldErrors().get("email"));
+    }
+
+    public void testKeyedMessageShowsPatternSyntaxInAValueAsText() throws Exception {
+        assertPatternSyntaxInAValueIsShownAsText("message.current", null);
+    }
+
+    public void testDefaultTextOfAMissingKeyShowsPatternSyntaxInAValueAsText() throws Exception {
+        assertPatternSyntaxInAValueIsShownAsText("message.absent", "Wrong value ${currentValue}");
+    }
+
+    private void assertPatternSyntaxInAValueIsShownAsText(String messageKey, String defaultMessage) throws Exception {
+        for (String typed : List.of("{", "{x}", "{0}", "{0,number,#}", "}", "O'Brien", "a|b#c")) {
+            action.clearErrorsAndMessages();
+            action.setEmail(typed);
+            EmailValidator validator = emailValidator();
+            validator.setMessageKey(messageKey);
+            validator.setDefaultMessage(defaultMessage);
+
+            validator.validate(action);
+
+            assertEquals(List.of("Wrong value " + typed), action.getFieldErrors().get("email"));
+        }
     }
 
     public void testKeyedMessageResolvesValidatorProperties() throws Exception {

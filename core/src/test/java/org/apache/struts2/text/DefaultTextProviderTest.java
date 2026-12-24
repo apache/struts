@@ -21,6 +21,7 @@ package org.apache.struts2.text;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.XWorkTestCase;
 
+import java.io.ObjectStreamClass;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.*;
@@ -118,6 +119,24 @@ public class DefaultTextProviderTest extends XWorkTestCase {
         assertEquals("this is default Santa speaking loud", tp.getText("not.in.bundle", "this is default {0} speaking {1}", args, null));
     }
 
+    public void testDefaultValueIsReadAsAMessagePattern() {
+        assertEquals("it's Santa", tp.getText("not.in.bundle", "it''s {0}", List.of("Santa")));
+        assertEquals("it's Santa", tp.getText("not.in.bundle", "it''s {0}", new String[]{"Santa"}));
+        assertEquals("{0} Santa", tp.getText("not.in.bundle", "'{0}' {0}", List.of("Santa")));
+    }
+
+    public void testNoDefaultValueAndNoTextIsNoText() {
+        assertNull(tp.getText("not.in.bundle", null, new String[]{"Santa"}));
+    }
+
+    public void testSerializedFormOfTheReleasedClassShapeStillReads() {
+        assertEquals(-6761367197671570496L, ObjectStreamClass.lookup(DefaultTextProvider.class).getSerialVersionUID());
+    }
+
+    public void testArgumentOfADefaultValueIsNotReadAsAPattern() {
+        assertEquals("v={1} 'x'", tp.getText("not.in.bundle", "v={0}", List.of("{1} 'x'", "unused")));
+    }
+
     public void testKeyWithSingleQuoteIsReturnedUnchanged() {
         assertKeyIsReturnedUnchanged("it's.not.in.bundle");
     }
@@ -139,20 +158,11 @@ public class DefaultTextProviderTest extends XWorkTestCase {
         assertEquals(key, tp.getText(key, null, args, null));
     }
 
-    public void testKeyIsReturnedUnchangedWithArrayArgs() {
+    public void testKeyIsReturnedUnchangedWithArrayArgsAndValueStack() {
         String key = "it's.not.in.bundle.{0}";
         String[] args = {"Santa"};
 
         assertEquals(key, tp.getText(key, null, args, null));
-        assertEquals(key, tp.getText(key, null, args));
-        assertEquals(key, tp.getText(key, null, (String[]) null));
-    }
-
-    public void testDefaultValueIsStillAMessagePattern() {
-        String[] array = {"Santa"};
-
-        assertEquals("it's Santa", tp.getText("it's.not.in.bundle", "it''s {0}", array));
-        assertEquals("it's Santa", tp.getText("it's.not.in.bundle", "it''s {0}", List.of(array)));
     }
 
     public void testMessageIsUsedWithoutDefaultValue() {

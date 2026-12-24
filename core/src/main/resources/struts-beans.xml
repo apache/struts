@@ -186,10 +186,16 @@
           class="org.apache.struts2.ognl.StrutsParameterNodeGuard"/>
     <bean class="org.apache.struts2.ognl.ProviderAllowlist"/>
     <bean class="org.apache.struts2.ognl.ThreadAllowlist"/>
+    <bean type="org.apache.struts2.interceptor.parameter.GuardedParameterBinding"
+          class="org.apache.struts2.interceptor.parameter.StrutsGuardedParameterBinding"/>
     <bean class="org.apache.struts2.ognl.SecurityMemberAccessConfig"/>
 
     <bean type="org.apache.struts2.util.TextParser" name="struts"
           class="org.apache.struts2.util.OgnlTextParser" scope="singleton"/>
+    <bean type="org.apache.struts2.text.template.MessageTemplateParserFactory" name="struts"
+          class="org.apache.struts2.text.template.StrutsMessageTemplateParserFactory" scope="singleton"/>
+    <bean type="org.apache.struts2.text.template.MessageTemplateRenderer" name="struts"
+          class="org.apache.struts2.text.template.StrutsMessageTemplateRenderer" scope="singleton"/>
 
     <bean type="org.apache.struts2.ognl.accessor.RootAccessor" name="struts"
           class="org.apache.struts2.ognl.accessor.CompoundRootAccessor"/>

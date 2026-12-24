@@ -647,6 +647,61 @@ public class StrutsLocalizedTextProviderTest extends XWorkTestCase {
         assertEquals("Miss cache grew on repeat ?", 1, provider.classHierarchyCacheSize());
     }
 
+    public void testMessageShowingAValueIsPreparedOnce() {
+        TestStrutsLocalizedTextProvider provider = new TestStrutsLocalizedTextProvider();
+        ValueStack valueStack = ActionContext.getContext().getValueStack();
+
+        for (int i = 0; i < 50; i++) {
+            valueStack.set("typed", "value " + i + " {0}");
+
+            assertEquals("Wrong value value " + i + " {0}", provider.findText(CacheFixture.class, "cache.missing",
+                    Locale.ENGLISH, "Wrong value ${typed}", null, valueStack));
+        }
+
+        assertEquals("one message prepared once per value ?", 1, provider.preparedMessagesSize());
+    }
+
+    public void testMessageDoesNotRepeatAnArgumentForAValue() {
+        TestStrutsLocalizedTextProvider provider = new TestStrutsLocalizedTextProvider();
+        ValueStack valueStack = ActionContext.getContext().getValueStack();
+        valueStack.set("typed", "{0}".repeat(1_000));
+
+        String text = provider.findText(CacheFixture.class, "cache.missing", Locale.ENGLISH,
+                "${typed} does not match {0}", new Object[]{"x".repeat(100)}, valueStack);
+
+        assertEquals("{0}".repeat(1_000) + " does not match " + "x".repeat(100), text);
+    }
+
+    public void testMessageEvaluatesBothKindsOfExpressionInAnyOrder() {
+        TestStrutsLocalizedTextProvider provider = new TestStrutsLocalizedTextProvider();
+        ValueStack valueStack = ActionContext.getContext().getValueStack();
+        valueStack.set("first", "one");
+        valueStack.set("second", "two");
+
+        assertEquals("one-two", provider.findText(CacheFixture.class, "cache.missing", Locale.ENGLISH,
+                "%{first}-${second}", null, valueStack));
+        assertEquals("one-two", provider.findText(CacheFixture.class, "cache.missing", Locale.ENGLISH,
+                "${first}-%{second}", null, valueStack));
+    }
+
+    public void testMessageEvaluatesTheExpressionAfterAnEmptyValue() {
+        TestStrutsLocalizedTextProvider provider = new TestStrutsLocalizedTextProvider();
+        ValueStack valueStack = ActionContext.getContext().getValueStack();
+        valueStack.set("empty", "");
+        valueStack.set("second", "two");
+
+        assertEquals("two", provider.findText(CacheFixture.class, "cache.missing", Locale.ENGLISH,
+                "${empty}${second}", null, valueStack));
+    }
+
+    public void testMessageRenderedAsTheTextNullIsNoMessage() {
+        TestStrutsLocalizedTextProvider provider = new TestStrutsLocalizedTextProvider();
+
+        assertNull(provider.formatMessage("{0}", Locale.ENGLISH, null, new Object[]{null}));
+        assertEquals("null and void", provider.formatMessage("{0} and void", Locale.ENGLISH, null, new Object[]{null}));
+    }
+
+    @SuppressWarnings({"removal", "java:S5738"}) // deliberate: the deprecated hook stays covered until WW-6006 removes it
     public void testBuildMessageFormatDoesNotHandOutTheCachedInstance() {
         TestStrutsLocalizedTextProvider provider = new TestStrutsLocalizedTextProvider();
 
@@ -891,7 +946,7 @@ public class StrutsLocalizedTextProviderTest extends XWorkTestCase {
         assertTrue("packageHierarchyCache not bounded ?", provider.packageHierarchyCacheSize() <= 2000);
         assertTrue("bundlesMap not bounded ?", provider.bundlesMapSize() <= 2000);
         assertTrue("missingBundles not bounded ?", provider.missingBundlesSize() <= 2000);
-        assertTrue("messageFormats not bounded ?", provider.messageFormatsSize() <= 2000);
+        assertTrue("preparedMessages not bounded ?", provider.preparedMessagesSize() <= 2000);
     }
 
     public void testCorrectTextStillReturnedUnderEviction() {

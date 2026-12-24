@@ -39,6 +39,7 @@ import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -1164,6 +1165,44 @@ abstract class AbstractMultiPartRequestTest {
         multiPart.parse(mockRequest, tempDir);
 
         assertThat(multiPart.getParameterValues("text")).containsExactly("zażółć");
+    }
+
+    @Test
+    public void truncatedUploadLeavesNoTemporaryFiles() throws IOException {
+        // given - a file part that is cut off before its closing boundary, e.g. the client went away
+        File freshSaveDir = Files.createTempDirectory("struts-partial-upload-test").toFile();
+        String content = formFile("file1", "test1.csv", "1,2,3,4".repeat(1000));
+        mockRequest.setContent(content.getBytes(StandardCharsets.UTF_8));
+
+        // when
+        multiPart.setBufferSize("1"); // always write files into disk
+        multiPart.parse(mockRequest, freshSaveDir.getAbsolutePath());
+        multiPart.cleanUp();
+
+        // then - the failure is reported and the half-written file is not left behind
+        assertThat(multiPart.getErrors()).isNotEmpty();
+        assertThat(freshSaveDir).isEmptyDirectory();
+        Files.delete(freshSaveDir.toPath());
+    }
+
+    @Test
+    public void unexpectedExceptionLeavesNoTemporaryFilesFromEarlierParts() throws IOException {
+        // given - two valid files followed by a part whose file name is rejected with an unchecked exception
+        File freshSaveDir = Files.createTempDirectory("struts-invalid-name-test").toFile();
+        String content = formFile("file1", "test1.csv", "1,2,3,4") +
+                formFile("file2", "test2.csv", "5,6,7,8") +
+                formFile("file3", "bad\0name.csv", "9,10,11,12") +
+                endline + "--" + boundary + "--";
+        mockRequest.setContent(content.getBytes(StandardCharsets.UTF_8));
+
+        // when - the exception escapes parse(), so no request wrapper exists to call cleanUp() later
+        multiPart.setBufferSize("1"); // always write files into disk
+        assertThatThrownBy(() -> multiPart.parse(mockRequest, freshSaveDir.getAbsolutePath()))
+                .isInstanceOf(InvalidPathException.class);
+
+        // then
+        assertThat(freshSaveDir).isEmptyDirectory();
+        Files.delete(freshSaveDir.toPath());
     }
 
     protected String formFile(String fieldName, String filename, String content) {

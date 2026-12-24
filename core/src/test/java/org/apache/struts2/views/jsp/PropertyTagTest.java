@@ -507,6 +507,31 @@ public class PropertyTagTest extends StrutsInternalTestCase {
 
     }
 
+    public void testEscapeMode_clearTagStateSet() throws Exception {
+        Foo foo = new Foo();
+        foo.setTitle("\"");
+        stack.push(foo);
+        StringWriter sw = new StringWriter();
+        StrutsMockPageContext pageContext = new StrutsMockPageContext(null, request, null);
+        pageContext.setJspWriter(new MockJspWriter(sw));
+
+        PropertyTag tag = new PropertyTag();
+        tag.setPerformClearTagStateForTagPoolingServers(true);  // Explicitly request tag state clearing.
+        tag.setEscapeMode("js,html");
+        tag.setPageContext(pageContext);
+        tag.setValue("%{formatTitle()}");
+        tag.doStartTag();
+        setComponentTagClearTagState(tag, true);  // Ensure component tag state clearing is set true (to match tag).
+        tag.doEndTag();
+
+        assertEquals("Foo is: \\&quot;", sw.toString());
+
+        PropertyTag freshTag = new PropertyTag();
+        freshTag.setPerformClearTagStateForTagPoolingServers(true);
+        freshTag.setPageContext(pageContext);
+        assertTrue(objectsAreReflectionEqual(tag, freshTag));
+    }
+
     public void testEscapeJavaScript_clearTagStateSet() throws Exception {
         // setups
         Foo foo = new Foo();

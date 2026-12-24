@@ -39,6 +39,7 @@ public class TextTag extends ContextBeanTag {
     private boolean escapeJavaScript = false;
     private boolean escapeXml = false;
     private boolean escapeCsv = false;
+    private String escapeMode;
     protected Boolean escapeHtmlParams;
 
     @Override
@@ -56,6 +57,7 @@ public class TextTag extends ContextBeanTag {
         text.setEscapeJavaScript(escapeJavaScript);
         text.setEscapeXml(escapeXml);
         text.setEscapeCsv(escapeCsv);
+        text.setEscapeMode(escapeMode);
         if (escapeHtmlParams != null) {
             text.setEscapeHtmlParams(escapeHtmlParams);
         }
@@ -84,6 +86,13 @@ public class TextTag extends ContextBeanTag {
     /**
      * @since 7.6.0
      */
+    public void setEscapeMode(String escapeMode) {
+        this.escapeMode = escapeMode;
+    }
+
+    /**
+     * @since 7.6.0
+     */
     public void setEscapeHtmlParams(boolean escapeHtmlParams) {
         this.escapeHtmlParams = escapeHtmlParams;
     }
@@ -107,6 +116,7 @@ public class TextTag extends ContextBeanTag {
         this.escapeJavaScript = false;
         this.escapeXml = false;
         this.escapeCsv = false;
+        this.escapeMode = null;
         this.escapeHtmlParams = null;
      }
 

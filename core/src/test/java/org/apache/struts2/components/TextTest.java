@@ -176,6 +176,30 @@ public class TextTest extends StrutsInternalTestCase {
         assertEquals("<b><i></b> 5", render(text, ""));
     }
 
+    public void testEscapeModeAppliesInTheGivenOrder() {
+        Text text = newParamsText("\"", 5);
+        text.setEscapeMode("js,html");
+
+        assertEquals("&lt;b&gt;\\&quot;&lt;\\/b&gt; 5", render(text, ""));
+    }
+
+    public void testEscapeHtmlParamsSkippedWhenEscapeModeEscapesHtml() {
+        Text text = newParamsText("<i>", 5);
+        text.setEscapeHtmlParams(true);
+        text.setEscapeMode("js,html");
+
+        assertEquals("&lt;b&gt;&lt;i&gt;&lt;\\/b&gt; 5", render(text, ""));
+    }
+
+    public void testEscapeHtmlParamsKeptWhenEscapeModeHasNoHtml() {
+        Text text = newParamsText("<i>", 5);
+        text.setEscapeHtml(true);
+        text.setEscapeHtmlParams(true);
+        text.setEscapeMode("js");
+
+        assertEquals("<b>&lt;i&gt;<\\/b> 5", render(text, ""));
+    }
+
     private Text newParamsText(Object first, Object second) {
         ActionContext.getContext().getValueStack().push(new TestAction());
         Text text = newText("foo.escape.params");

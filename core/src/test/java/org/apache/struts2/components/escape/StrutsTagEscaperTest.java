@@ -23,6 +23,8 @@ import org.apache.logging.log4j.Level;
 import org.apache.struts2.test.LogCapture;
 import org.junit.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class StrutsTagEscaperTest {
@@ -169,5 +171,19 @@ public class StrutsTagEscaperTest {
 
         assertThat(custom.escape(textConfig, "v")).isEqualTo("v|html:TEXT|js:TEXT|csv:TEXT");
         assertThat(custom.escape(xmlConfig, "v")).isEqualTo("v|xml:TEXT");
+    }
+
+    @Test
+    public void explicitModesApplyLeftToRight() {
+        assertThat(escaper.escape(config().modes(List.of(EscapeMode.JAVASCRIPT, EscapeMode.HTML)).build(), "a\"b"))
+                .isEqualTo("a\\&quot;b");
+        assertThat(escaper.escape(config().modes(List.of(EscapeMode.HTML, EscapeMode.JAVASCRIPT)).build(), "a\"b"))
+                .isEqualTo("a&quot;b");
+    }
+
+    @Test
+    public void explicitModesApplyBothHtmlAndXml() {
+        assertThat(escaper.escape(config().modes(List.of(EscapeMode.HTML, EscapeMode.XML)).build(), "<"))
+                .isEqualTo("&amp;lt;");
     }
 }

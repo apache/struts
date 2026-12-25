@@ -19,6 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
+import static java.util.Objects.requireNonNull;
+
 /**
  * <p>Basic OGNL cache implementation.</p>
  *
@@ -48,7 +50,16 @@ public class OgnlDefaultCache<K, V> implements OgnlCache<K, V> {
 
     @Override
     public V computeIfAbsent(K key, Function<? super K, ? extends V> mappingFunction) {
-        return ognlCache.computeIfAbsent(key, mappingFunction);
+        requireNonNull(mappingFunction);
+        V existing = ognlCache.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        V value = ognlCache.computeIfAbsent(key, mappingFunction);
+        if (value != null) {
+            clearIfEvictionLimitExceeded();
+        }
+        return value;
     }
 
     @Override
@@ -86,6 +97,7 @@ public class OgnlDefaultCache<K, V> implements OgnlCache<K, V> {
     @Override
     public void setEvictionLimit(int newCacheEvictionLimit) {
         cacheEvictionLimit.set(newCacheEvictionLimit);
+        clearIfEvictionLimitExceeded();
     }
 
     /**

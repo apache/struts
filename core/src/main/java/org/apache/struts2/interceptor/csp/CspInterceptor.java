@@ -19,6 +19,7 @@
 package org.apache.struts2.interceptor.csp;
 
 import org.apache.struts2.ActionInvocation;
+import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.interceptor.AbstractInterceptor;
 import org.apache.struts2.util.ClassLoaderUtil;
@@ -48,7 +49,9 @@ public final class CspInterceptor extends AbstractInterceptor {
     private static final Logger LOG = LogManager.getLogger(CspInterceptor.class);
 
     private boolean prependServletContext = true;
-    private boolean enforcingMode;
+    private CspMode mode = CspMode.REPORT;
+    private Boolean disabled;
+    private Boolean enforcingMode;
     private String reportUri;
     private String reportTo;
 
@@ -62,6 +65,20 @@ public final class CspInterceptor extends AbstractInterceptor {
     @Inject
     public void setContextPathProvider(ContextPathProvider contextPathProvider) {
         this.contextPathProvider = contextPathProvider;
+    }
+
+    /**
+     * @param mode name of the {@link CspMode} used unless {@code disabled} or {@code enforcingMode} is set
+     * @since 7.6.0
+     */
+    @Inject(value = StrutsConstants.STRUTS_CSP_MODE, required = false)
+    public void useMode(String mode) {
+        this.mode = CspMode.of(mode);
+    }
+
+    @Override
+    public boolean shouldIntercept(ActionInvocation invocation) {
+        return effectiveMode() != CspMode.DISABLED;
     }
 
     @Override
@@ -99,8 +116,9 @@ public final class CspInterceptor extends AbstractInterceptor {
         HttpServletRequest request = invocation.getInvocationContext().getServletRequest();
         HttpServletResponse response = invocation.getInvocationContext().getServletResponse();
 
-        LOG.trace("Applying: {} to enforcingMode", enforcingMode);
-        cspSettings.setEnforcingMode(enforcingMode);
+        boolean enforcing = effectiveMode() == CspMode.ENFORCE;
+        LOG.trace("Applying: {} to enforcingMode", enforcing);
+        cspSettings.setEnforcingMode(enforcing);
 
         if (reportUri != null) {
             LOG.trace("Applying: {} to reportUri", reportUri);
@@ -123,6 +141,22 @@ public final class CspInterceptor extends AbstractInterceptor {
             LOG.trace("Applying CSP header: {} to the request", cspSettings);
             cspSettings.addCspHeaders(request, response);
         });
+    }
+
+    private CspMode effectiveMode() {
+        if (Boolean.TRUE.equals(disabled)) {
+            return CspMode.DISABLED;
+        }
+        if (enforcingMode != null) {
+            return enforcingMode ? CspMode.ENFORCE : CspMode.REPORT;
+        }
+        boolean enabledExplicitly = disabled != null;
+        return enabledExplicitly && mode == CspMode.DISABLED ? CspMode.REPORT : mode;
+    }
+
+    @Override
+    public void setDisabled(String disable) {
+        this.disabled = Boolean.parseBoolean(disable);
     }
 
     public void setReportUri(String reportUri) {
@@ -158,7 +192,8 @@ public final class CspInterceptor extends AbstractInterceptor {
     }
 
     /**
-     * Enables enforcing mode, by default all exceptions are only reported
+     * Sets whether the policy is enforced or only reported, by default as selected with
+     * {@link StrutsConstants#STRUTS_CSP_MODE}
      *
      * @param enforcingMode {@code true} to enable enforcing mode, {@code false} to keep reporting mode.
      */

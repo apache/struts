@@ -45,7 +45,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Iterator;
-import java.util.Objects;
+import java.util.List;
 
 import static org.apache.struts2.interceptor.ResourceIsolationPolicy.DEST_DOCUMENT;
 import static org.apache.struts2.interceptor.ResourceIsolationPolicy.DEST_EMPTY;
@@ -262,16 +262,22 @@ public class FetchMetadataInterceptorTest extends XWorkTestCase {
         assertEquals("Expected different vary header value", response.getHeader(VARY_HEADER), VARY_HEADER_VALUE);
     }
 
-    public void testVaryHeaderReplaced() throws Exception {
+    public void testVaryHeaderKeepsExistingValue() throws Exception {
         request.addHeader(SEC_FETCH_SITE_HEADER, "foo");
         response.addHeader(VARY_HEADER, ACCEPT_ENCODING_VALUE);  // Simulate Vary header present due to processing before this interceptor.
-        assertEquals("Initial vary response header addition failed ?", response.getHeader(VARY_HEADER), ACCEPT_ENCODING_VALUE);
 
         interceptor.intercept(mai);
 
-        assertTrue("Expected vary header to be included", response.containsHeader(VARY_HEADER));
-        assertFalse("Expected original vary header content to be replaced", Objects.requireNonNull(response.getHeader(VARY_HEADER)).contains(ACCEPT_ENCODING_VALUE));
-        assertTrue("Expected added vary header content to be present", Objects.requireNonNull(response.getHeader(VARY_HEADER)).contains(VARY_HEADER_VALUE));
+        assertEquals(List.of(ACCEPT_ENCODING_VALUE, VARY_HEADER_VALUE), response.getHeaders(VARY_HEADER));
+    }
+
+    public void testVaryHeaderAddedOnceWhenInterceptorRunsTwice() throws Exception {
+        response.addHeader(VARY_HEADER, ACCEPT_ENCODING_VALUE);
+
+        interceptor.intercept(mai);
+        interceptor.intercept(mai);
+
+        assertEquals(List.of(ACCEPT_ENCODING_VALUE, VARY_HEADER_VALUE), response.getHeaders(VARY_HEADER));
     }
 
     public void testSetExemptedPathsInjectionIndirectly() throws Exception {

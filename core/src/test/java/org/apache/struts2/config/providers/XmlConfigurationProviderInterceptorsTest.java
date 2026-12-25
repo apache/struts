@@ -39,6 +39,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 /**
  * Created by IntelliJ IDEA.
@@ -231,6 +233,15 @@ public class XmlConfigurationProviderInterceptorsTest extends ConfigurationTestB
         ActionConfig ac2 = (ActionConfig) actionConfigs.get("TestInterceptorParam");
         assertEquals(defaultStack2.getInterceptors(), ac2.getInterceptors());
 
+    }
+
+    public void testUnknownRefParamIsReportedAtTheRef() {
+        ConfigurationException e = catchThrowableOfType(ConfigurationException.class,
+            () -> buildConfigurationProvider("org/apache/struts2/config/providers/struts-interceptor-ref-unknown-param.xml"));
+
+        assertThat(e).hasMessageContaining("Param [nope] of interceptor [lazy]");
+        assertThat(e.getLocation().getURI()).endsWith("struts-interceptor-ref-unknown-param.xml");
+        assertThat(e.getLocation().getLineNumber()).isEqualTo(32);
     }
 
     public void testMultiLineCommaDelimitedParam() {

@@ -21,6 +21,7 @@ package org.apache.struts2.factory;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.config.entities.InterceptorConfig;
 import org.apache.struts2.interceptor.Interceptor;
+import org.apache.struts2.util.location.LocatableParams;
 
 import java.util.Map;
 
@@ -39,7 +40,8 @@ public interface InterceptorFactory {
      *
      * @param interceptorConfig    the InterceptorConfig from the configuration
      * @param interceptorRefParams a Map of params provided in the Interceptor reference in the
-     *                             Action mapping or InterceptorStack definition
+     *                             Action mapping or InterceptorStack definition. The configuration passes
+     *                             {@link LocatableParams}, so an error in one of them can point at the reference
      *
      * @return interceptor
      *

@@ -32,9 +32,10 @@
 		${p}
 	</#list></td></tr>
 
-	<tr><td>Default location:</td><td> <a href="${base}${namespace}/${actionName}<#if extension != ''>.${extension}</#if>">
-		${base}${namespace}/${actionName}<#if extension != "">.${extension}</#if>
-	</a>
+	<tr><td>Default location:</td><td>
+	<#list defaultLocationExtensions as ext>
+		<a href="${base}${namespace}/${actionName}<#if ext != ''>.${ext}</#if>">${base}${namespace}/${actionName}<#if ext != "">.${ext}</#if></a><#if ext_has_next><br></#if>
+	</#list>
 	</td></tr>
 </table>
 

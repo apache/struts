@@ -1195,6 +1195,66 @@ public class JSONInterceptorTest extends StrutsTestCase {
         assertEquals(0, action.getBean().getIntField());
     }
 
+    public void testJsonRpcContentTypeStripsExtraParametersFromCharset() throws Exception {
+        this.request.addHeader("Content-Type", "application/json-rpc;charset=UTF-8;foo=bar");
+
+        JSONInterceptor interceptor = createInterceptor();
+        this.invocation.setAction(new SMDActionTest1());
+
+        interceptor.intercept(this.invocation);
+
+        assertEquals("application/json;charset=UTF-8", this.response.getContentType());
+    }
+
+    public void testJsonRpcContentTypeFallsBackOnUnsupportedCharset() throws Exception {
+        this.request.addHeader("Content-Type", "application/json-rpc;charset=not-a-real-charset");
+
+        JSONInterceptor interceptor = createInterceptor();
+        this.invocation.setAction(new SMDActionTest1());
+
+        interceptor.intercept(this.invocation);
+
+        assertEquals("application/json;charset=UTF-8", this.response.getContentType());
+    }
+
+    public void testJsonRpcContentTypeFallsBackOnControlCharsInCharset() throws Exception {
+        this.request.addHeader("Content-Type", "application/json-rpc;charset=UTF-8\r\nX-Injected: 1");
+
+        JSONInterceptor interceptor = createInterceptor();
+        this.invocation.setAction(new SMDActionTest1());
+
+        interceptor.intercept(this.invocation);
+
+        assertEquals("application/json;charset=UTF-8", this.response.getContentType());
+    }
+
+    public void testJsonRpcContentTypeParsesQuotedAndSpacedCharset() throws Exception {
+        this.request.addHeader("Content-Type", "application/json-rpc; CHARSET=\"iso-8859-1\"; version=2");
+
+        JSONInterceptor interceptor = createInterceptor();
+        this.invocation.setAction(new SMDActionTest1());
+
+        interceptor.intercept(this.invocation);
+
+        assertEquals("application/json;charset=ISO-8859-1", this.response.getContentType());
+    }
+
+    public void testReadContentTypeEncodingIgnoresLookalikeAndEmptyCharset() {
+        JSONInterceptor interceptor = createInterceptor();
+
+        MockHttpServletRequest lookalike = new MockHttpServletRequest();
+        lookalike.addHeader("Content-Type", "application/json-rpc;mycharset=ISO-8859-1");
+        assertEquals("UTF-8", interceptor.readContentTypeEncoding(lookalike));
+
+        MockHttpServletRequest empty = new MockHttpServletRequest();
+        empty.addHeader("Content-Type", "application/json-rpc;charset=\"\"");
+        assertEquals("UTF-8", interceptor.readContentTypeEncoding(empty));
+
+        MockHttpServletRequest unclosedQuote = new MockHttpServletRequest();
+        unclosedQuote.addHeader("Content-Type", "application/json-rpc;charset=\"ISO-8859-1");
+        assertEquals("UTF-8", interceptor.readContentTypeEncoding(unclosedQuote));
+    }
+
     @Override
     protected void setUp() throws Exception {
         super.setUp();

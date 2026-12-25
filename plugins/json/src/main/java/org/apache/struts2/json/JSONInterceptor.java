@@ -48,6 +48,7 @@ import java.beans.IntrospectionException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
+import java.nio.charset.Charset;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -412,17 +413,56 @@ public class JSONInterceptor extends AbstractInterceptor {
     }
 
     protected String readContentTypeEncoding(HttpServletRequest request) {
-        String contentTypeEncoding = request.getHeader("Content-Type");
-        LOG.debug("Content Type encoding from request: {}", contentTypeEncoding);
-
-        if (contentTypeEncoding != null && contentTypeEncoding.contains(";charset=")) {
-            contentTypeEncoding = contentTypeEncoding.substring(contentTypeEncoding.indexOf(";charset=") + ";charset=".length()).trim();
-        } else {
-            contentTypeEncoding = defaultEncoding;
+        String contentType = request.getHeader("Content-Type");
+        if (LOG.isDebugEnabled()) {
+            LOG.debug("Content Type encoding from request: {}", normalizeSpace(contentType));
         }
 
-        LOG.debug("Content Type encoding to be used in de-serialisation: {}", contentTypeEncoding);
-        return contentTypeEncoding;
+        String candidate = extractCharsetParameter(contentType);
+        String resolved = resolveCharset(candidate);
+
+        LOG.debug("Content Type encoding to be used in de-serialisation: {}", resolved);
+        return resolved;
+    }
+
+    private String extractCharsetParameter(String contentType) {
+        if (contentType == null) {
+            return null;
+        }
+        int semicolon = contentType.indexOf(';');
+        if (semicolon < 0) {
+            return null;
+        }
+        for (String param : contentType.substring(semicolon + 1).split(";")) {
+            int eq = param.indexOf('=');
+            if (eq < 0) {
+                continue;
+            }
+            if ("charset".equalsIgnoreCase(param.substring(0, eq).trim())) {
+                return stripQuotes(param.substring(eq + 1).trim());
+            }
+        }
+        return null;
+    }
+
+    private static String stripQuotes(String value) {
+        if (value.length() >= 2 && value.startsWith("\"") && value.endsWith("\"")) {
+            return value.substring(1, value.length() - 1).trim();
+        }
+        return value;
+    }
+
+    private String resolveCharset(String candidate) {
+        if (candidate == null || candidate.isEmpty()) {
+            return defaultEncoding;
+        }
+        try {
+            return Charset.forName(candidate).name();
+        } catch (IllegalArgumentException e) {
+            LOG.warn("Unsupported or invalid Content-Type charset [{}]; falling back to [{}]",
+                    normalizeSpace(candidate), defaultEncoding);
+            return defaultEncoding;
+        }
     }
 
     @SuppressWarnings("unchecked")

@@ -30,13 +30,16 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.jsp.PageContext;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.struts2.ServletActionContext;
+import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsException;
 import org.apache.struts2.StrutsStatics;
 import org.apache.struts2.dispatcher.Dispatcher;
 import org.apache.struts2.dispatcher.HttpParameters;
 import org.apache.struts2.dispatcher.RequestMap;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
+import org.apache.struts2.dispatcher.mapper.ActionNameChecker;
 import org.apache.struts2.views.annotations.StrutsTag;
 import org.apache.struts2.views.annotations.StrutsTagAttribute;
 
@@ -118,6 +121,7 @@ public class ActionComponent extends ContextBean {
 
     protected ValueStackFactory valueStackFactory;
     protected ActionProxyFactory actionProxyFactory;
+    private ActionNameChecker actionNameChecker;
     protected ActionProxy proxy;
     protected String name;
     protected String namespace;
@@ -143,6 +147,11 @@ public class ActionComponent extends ContextBean {
     @Inject
     public void setValueStackFactory(ValueStackFactory valueStackFactory) {
         this.valueStackFactory = valueStackFactory;
+    }
+
+    @Inject
+    public void setActionNameChecker(ActionNameChecker actionNameChecker) {
+        this.actionNameChecker = actionNameChecker;
     }
 
     @Override
@@ -252,6 +261,10 @@ public class ActionComponent extends ContextBean {
         // execute at this point, after params have been set
         ActionInvocation inv = ActionContext.getContext().getActionInvocation();
         try {
+            if (this.namespace != null) {
+                requireAllowedNamespace(namespace);
+            }
+            requireAllowedActionName(actionName);
 
             proxy = actionProxyFactory.createActionProxy(namespace, actionName, methodName, createExtraContext(), executeResult, true);
             // set the new stack into the request for the taglib to use
@@ -276,6 +289,20 @@ public class ActionComponent extends ContextBean {
 
         if ((getVar() != null) && (proxy != null)) {
             putInContext(proxy.getAction());
+        }
+    }
+
+    private void requireAllowedNamespace(String targetNamespace) {
+        if (targetNamespace != null && !actionNameChecker.isAllowedNamespace(targetNamespace)) {
+            throw new StrutsException("Action tag target namespace [" + StringUtils.normalizeSpace(targetNamespace)
+                    + "] does not match " + StrutsConstants.STRUTS_ALLOWED_NAMESPACE_NAMES);
+        }
+    }
+
+    private void requireAllowedActionName(String targetActionName) {
+        if (!actionNameChecker.isAllowedActionName(targetActionName)) {
+            throw new StrutsException("Action tag target action name [" + StringUtils.normalizeSpace(targetActionName)
+                    + "] does not match " + StrutsConstants.STRUTS_ALLOWED_ACTION_NAMES);
         }
     }
 

@@ -37,6 +37,8 @@ import org.apache.struts2.conversion.impl.DateConverter;
 import org.apache.struts2.conversion.impl.InstantiatingNullHandler;
 import org.apache.struts2.conversion.impl.NumberConverter;
 import org.apache.struts2.conversion.impl.StringConverter;
+import org.apache.struts2.dispatcher.mapper.ActionNameChecker;
+import org.apache.struts2.dispatcher.mapper.StrutsActionNameChecker;
 import org.apache.struts2.inject.ContainerBuilder;
 import org.apache.struts2.inject.Scope;
 import org.apache.struts2.ognl.ObjectProxy;
@@ -169,6 +171,7 @@ public class StrutsDefaultConfigurationProvider implements ConfigurationProvider
                 .factory(UrlEncoder.class, StrutsUrlEncoder.class, Scope.SINGLETON)
                 .factory(UrlDecoder.class, StrutsUrlDecoder.class, Scope.SINGLETON)
                 .factory(ContextPathProvider.class, StrutsContextPathProvider.class, Scope.SINGLETON)
+                .factory(ActionNameChecker.class, StrutsActionNameChecker.class, Scope.SINGLETON)
 
                 .factory(ExecutorProvider.class, StrutsExecutorProvider.class, Scope.SINGLETON)
 

@@ -18,21 +18,26 @@
  */
 package org.apache.struts2.result;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.ActionProxy;
 import org.apache.struts2.ServletActionContext;
+import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsInternalTestCase;
-import org.apache.struts2.dispatcher.mapper.ActionExtensionResolver;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
 import org.apache.struts2.dispatcher.mapper.DefaultActionMapper;
-import org.apache.struts2.url.ContextPathProvider;
+import org.apache.struts2.interceptor.csp.CspNonceReader.NonceValue;
+import org.apache.struts2.interceptor.csp.CspSettings;
 import org.apache.struts2.util.ValueStack;
 import org.easymock.IMocksControl;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockServletContext;
+
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.easymock.EasyMock.createControl;
 import static org.easymock.EasyMock.expect;
@@ -61,9 +66,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         expect(mockActionProxy.getNamespace()).andReturn("${1-1}");
 
         control.replay();
-        result.setActionMapper(container.getInstance(ActionMapper.class));
-        result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
-        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
+        container.inject(result);
         result.execute(mockInvocation);
         assertEquals("<!DOCTYPE html><html><body><form action=\"${1-1}/myAction0.action\" method=\"POST\">" +
                 "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
@@ -91,9 +94,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         expect(mockInvocation.getStack()).andReturn(stack).anyTimes();
 
         control.replay();
-        result.setActionMapper(container.getInstance(ActionMapper.class));
-        result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
-        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
+        container.inject(result);
         result.execute(mockInvocation);
         assertEquals("<!DOCTYPE html><html><body><form action=\"myNamespace0/myAction0.action\" method=\"POST\">" +
                 "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
@@ -127,9 +128,8 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         control.replay();
         DefaultActionMapper mapper = (DefaultActionMapper) container.getInstance(ActionMapper.class);
         mapper.setAllowDynamicMethodCalls("true");
+        container.inject(result);
         result.setActionMapper(mapper);
-        result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
-        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
         result.execute(mockInvocation);
         assertEquals("<!DOCTYPE html><html><body><form action=\"/myNamespace${1-1}/myAction${1-1}!myMethod${1-1}.action\" method=\"POST\">" +
                 "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
@@ -167,9 +167,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         expect(mockInvocation.getStack()).andReturn(stack).anyTimes();
 
         control.replay();
-        result.setActionMapper(container.getInstance(ActionMapper.class));
-        result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
-        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
+        container.inject(result);
         result.execute(mockInvocation);
         assertEquals("<!DOCTYPE html><html><body><form action=\"/first/myAction.action\" method=\"POST\">" +
                 "<script>setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
@@ -203,8 +201,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         expect(mockInvocation.getStack()).andReturn(stack).anyTimes();
 
         control.replay();
-        result.setActionMapper(container.getInstance(ActionMapper.class));
-        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
+        container.inject(result);
         result.execute(mockInvocation);
 
         assertEquals("<!DOCTYPE html><html><body><form action=\"/shop/gateway/register\" method=\"POST\">" +
@@ -234,9 +231,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         expect(mockInvocation.getStack()).andReturn(stack).anyTimes();
 
         control.replay();
-        result.setActionMapper(container.getInstance(ActionMapper.class));
-        result.setActionExtensionResolver(container.getInstance(ActionExtensionResolver.class));
-        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
+        container.inject(result);
         result.execute(mockInvocation);
 
         assertEquals("<!DOCTYPE html><html><body><form action=\"/shop/myNamespace/myAction.action\" method=\"POST\">" +
@@ -258,7 +253,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
 
         PostbackResult result = new PostbackResult();
         result.setLocation(location);
-        result.setContextPathProvider(container.getInstance(ContextPathProvider.class));
+        container.inject(result);
 
         IMocksControl control = createControl();
         ActionInvocation mockInvocation = control.createMock(ActionInvocation.class);
@@ -307,7 +302,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         expect(mockInvocation.getStack()).andReturn(stack).anyTimes();
 
         control.replay();
-        result.setActionMapper(container.getInstance(ActionMapper.class));
+        container.inject(result);
 
         // Call doExecute directly with a malicious location containing all critical chars
         result.doExecute("/test\"onmouseover=\"alert(1)\"&param=<script>", mockInvocation);
@@ -341,7 +336,7 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         control.replay();
 
         PostbackResult result = new PostbackResult();
-        result.setActionMapper(container.getInstance(ActionMapper.class));
+        container.inject(result);
         result.doExecute("/path?a=1&b=2\"<>", mockInvocation);
 
         String output = res.getContentAsString();
@@ -371,13 +366,60 @@ public class PostbackResultTest extends StrutsInternalTestCase {
         control.replay();
 
         PostbackResult result = new PostbackResult();
-        result.setActionMapper(container.getInstance(ActionMapper.class));
+        container.inject(result);
         result.doExecute("/clean/path/action.do", mockInvocation);
 
         String output = res.getContentAsString();
 
         assertTrue("Clean location should render as-is in action attribute",
                 output.contains("action=\"/clean/path/action.do\""));
+
+        control.verify();
+    }
+
+    public void testScriptCarriesTheNonceOfTheCspHeaderKeptInTheSession() throws Exception {
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        req.getSession(true);
+
+        assertScriptCarriesTheNonceOfTheCspHeader("session", req);
+    }
+
+    public void testScriptCarriesTheNonceOfTheCspHeaderKeptInTheRequest() throws Exception {
+        assertScriptCarriesTheNonceOfTheCspHeader("request", new MockHttpServletRequest());
+    }
+
+    private void assertScriptCarriesTheNonceOfTheCspHeader(String nonceSource, MockHttpServletRequest req) throws Exception {
+        initDispatcher(Map.of(
+                "config", "struts-default.xml,struts-csp-postback.xml",
+                StrutsConstants.STRUTS_CSP_NONCE_SOURCE, nonceSource));
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        dispatcher.serviceAction(req, res, new ActionMapping("postback", "/csp", null, new HashMap<>()));
+
+        String nonce = StringUtils.substringBetween(res.getHeader(CspSettings.CSP_REPORT_HEADER), "'nonce-", "'");
+        assertNotNull(nonce);
+        assertEquals("<!DOCTYPE html><html><body><form action=\"/target.action\" method=\"POST\">" +
+                "<script nonce=\"" + nonce + "\">setTimeout(function(){document.forms[0].submit();},0);</script></html>", res.getContentAsString());
+    }
+
+    public void testNonceIsEscaped() throws Exception {
+        ActionContext context = ActionContext.getContext();
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        context.put(ServletActionContext.HTTP_REQUEST, new MockHttpServletRequest());
+        context.put(ServletActionContext.HTTP_RESPONSE, res);
+
+        IMocksControl control = createControl();
+        ActionInvocation mockInvocation = control.createMock(ActionInvocation.class);
+        expect(mockInvocation.getInvocationContext()).andReturn(context).anyTimes();
+
+        control.replay();
+
+        PostbackResult result = new PostbackResult();
+        container.inject(result);
+        result.setCspNonceReader(stack -> NonceValue.ofRequest("\"><b>"));
+        result.doExecute("/target.action", mockInvocation);
+
+        assertTrue(res.getContentAsString(), res.getContentAsString().contains("<script nonce=\"&quot;&gt;&lt;b&gt;\">"));
 
         control.verify();
     }

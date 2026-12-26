@@ -301,7 +301,8 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
         ValueStack stack = invocation.getStack();
         ValueStackDataSource stackDataSource = null;
 
-        Connection conn = (Connection) stack.findValue(connection);
+        Connection conn = connection == null ? null
+                : (Connection) stack.withoutExprOverrides(() -> stack.findValue(connection));
         if (conn == null && dataSource != null) {
             boolean evaluated = parsedDataSource != null && !parsedDataSource.equals(dataSource);
             boolean reevaluate = !evaluated || isAcceptableExpression(parsedDataSource);
@@ -343,7 +344,8 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
         // Add any report parameters from action to param map.
         boolean evaluated = parsedReportParameters != null && !parsedReportParameters.equals(reportParameters);
         boolean reevaluate = !evaluated || isAcceptableExpression(parsedReportParameters);
-        Map reportParams = reevaluate ? (Map) stack.findValue(parsedReportParameters) : null;
+        Map reportParams = reevaluate ? (Map) stack.withoutExprOverrides(
+                () -> stack.findValue(parsedReportParameters)) : null;
         if (reportParams != null) {
             LOG.debug("Found report parameters; adding to parameters...");
             parameters.putAll(reportParams);
@@ -428,7 +430,8 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
 
             evaluated = parsedExportParameters != null && !parsedExportParameters.equals(exportParameters);
             reevaluate = !evaluated || isAcceptableExpression(parsedExportParameters);
-            Map exportParams = reevaluate ? (Map) stack.findValue(parsedExportParameters) : null;
+            Map exportParams = reevaluate ? (Map) stack.withoutExprOverrides(
+                    () -> stack.findValue(parsedExportParameters)) : null;
             if (exportParams != null) {
                 LOG.debug("Found export parameters; adding to exporter parameters...");
                 exporter.getParameters().putAll(exportParams);

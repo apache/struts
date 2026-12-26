@@ -25,6 +25,7 @@ import org.apache.logging.log4j.Logger;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.inject.Inject;
 import org.apache.struts2.security.NotExcludedAcceptedPatternsChecker;
+import org.apache.struts2.util.ValueStack;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -247,7 +248,11 @@ public class StreamResult extends StrutsResultSupport {
 
         if (inputStream == null && reevaluate) {
             LOG.debug("Find the inputstream from the invocation variable stack");
-            inputStream = (InputStream) invocation.getStack().findValue(parsedInputName);
+            // The stream is the property value, not the submitted text
+            // kept in the override map after a conversion error.
+            ValueStack stack = invocation.getStack();
+            inputStream = (InputStream) stack.withoutExprOverrides(
+                    () -> stack.findValue(parsedInputName));
         }
 
         if (inputStream == null) {

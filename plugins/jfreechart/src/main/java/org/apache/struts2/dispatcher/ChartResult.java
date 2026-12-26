@@ -24,6 +24,7 @@ import org.apache.struts2.ActionInvocation;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.LogManager;
 import org.apache.struts2.result.StrutsResultSupport;
+import org.apache.struts2.util.ValueStack;
 import org.jfree.chart.ChartUtils;
 import org.jfree.chart.JFreeChart;
 
@@ -184,8 +185,11 @@ public class ChartResult extends StrutsResultSupport {
         String finalWidth = conditionalParse(width, invocation);
         String finalType = type == null ? DEFAULT_TYPE : conditionalParse(type, invocation);
 
-        if (!chartSet) // if our chart hasn't been set (by the testcase), we'll look it up in the value stack
-            chart = (JFreeChart) invocation.getStack().findValue(value, JFreeChart.class);
+        if (!chartSet) { // if our chart hasn't been set (by the testcase), we'll look it up in the value stack
+            ValueStack stack = invocation.getStack();
+            chart = (JFreeChart) stack.withoutExprOverrides(
+                    () -> stack.findValue(value, JFreeChart.class));
+        }
         if (chart == null) // we need to have a chart object - if not, blow up
             throw new NullPointerException("No JFreeChart object found on the stack with name " + value);
         // make sure we have some value for the width and height

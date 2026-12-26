@@ -169,7 +169,8 @@ public class JasperReport7Result extends StrutsResultSupport implements JasperRe
         LOG.debug("Creating JasperReport for dataSource: {} and format: {}", dataSource, parsedFormat);
         // Construct the data source for the report.
         ValueStack stack = invocation.getStack();
-        Connection reportConnection = (Connection) stack.findValue(connection);
+        Connection reportConnection = connection == null ? null
+                : (Connection) stack.withoutExprOverrides(() -> stack.findValue(connection));
         ValueStackDataSource reportDataSource = null;
         if (reportConnection == null && dataSource != null) {
             reportDataSource = prepareDataSource(stack);
@@ -277,7 +278,8 @@ public class JasperReport7Result extends StrutsResultSupport implements JasperRe
     protected void applyCustomParameters(ValueStack stack, Map<String, Object> parameters) {
         boolean evaluated = parsedReportParameters != null && !parsedReportParameters.equals(reportParameters);
         boolean reevaluate = !evaluated || isAcceptableExpression(parsedReportParameters);
-        Map<String, Object> reportParams = reevaluate ? (Map<String, Object>) stack.findValue(parsedReportParameters) : null;
+        Map<String, Object> reportParams = reevaluate ? (Map<String, Object>) stack.withoutExprOverrides(
+                () -> stack.findValue(parsedReportParameters)) : null;
         if (reportParams != null) {
             LOG.debug("Found report parameters: {}", reportParams);
             parameters.putAll(reportParams);

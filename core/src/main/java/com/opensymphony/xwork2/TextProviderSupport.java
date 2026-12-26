@@ -18,6 +18,7 @@
  */
 package com.opensymphony.xwork2;
 
+import org.apache.commons.lang3.ObjectUtils;
 import com.opensymphony.xwork2.inject.Inject;
 import com.opensymphony.xwork2.util.ValueStack;
 
@@ -124,7 +125,7 @@ public class TextProviderSupport implements ResourceBundleTextProvider {
      * @return value of named text or the provided key if no value is found
      */
     public String getText(String key) {
-        return getText(key, key, Collections.emptyList());
+        return ObjectUtils.getIfNull(getText(key, null, Collections.emptyList()), key);
     }
 
     /**
@@ -174,7 +175,7 @@ public class TextProviderSupport implements ResourceBundleTextProvider {
      * @return value of named text or the provided key if no value is found
      */
     public String getText(String key, List<?> args) {
-        return getText(key, key, args);
+        return ObjectUtils.getIfNull(getText(key, null, args), key);
     }
 
     /**
@@ -190,7 +191,7 @@ public class TextProviderSupport implements ResourceBundleTextProvider {
      * @return value of named text or the provided key if no value is found
      */
     public String getText(String key, String[] args) {
-        return getText(key, key, args);
+        return ObjectUtils.getIfNull(getText(key, null, args), key);
     }
 
     /**

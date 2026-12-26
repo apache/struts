@@ -18,6 +18,7 @@
  */
 package com.opensymphony.xwork2;
 
+import org.apache.commons.lang3.ObjectUtils;
 import com.opensymphony.xwork2.util.ValueStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -83,7 +84,7 @@ public class CompositeTextProvider implements TextProvider {
      * @see com.opensymphony.xwork2.TextProvider#getText(String)
      */
     public String getText(String key) {
-        return getText(key, key, Collections.emptyList());
+        return ObjectUtils.getIfNull(getText(key, null, Collections.emptyList()), key);
     }
 
     /**
@@ -128,7 +129,7 @@ public class CompositeTextProvider implements TextProvider {
      * @see com.opensymphony.xwork2.TextProvider#getText(String, java.util.List)
      */
     public String getText(String key, List<?> args) {
-        return getText(key, key, args);
+        return ObjectUtils.getIfNull(getText(key, null, args), key);
     }
 
     /**
@@ -141,7 +142,7 @@ public class CompositeTextProvider implements TextProvider {
      * @see com.opensymphony.xwork2.TextProvider#getText(String, String[])
      */
     public String getText(String key, String[] args) {
-        return getText(key, key, args);
+        return ObjectUtils.getIfNull(getText(key, null, args), key);
     }
 
 

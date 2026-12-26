@@ -19,6 +19,7 @@
 package com.opensymphony.xwork2;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
@@ -45,6 +46,41 @@ public class CompositeTextProviderTest extends XWorkTestCase {
         assertEquals(textProvider.getText("someNonExistingKey"), "someNonExistingKey");
     }
 
+
+    public void testMissingKeyIsReturnedAsWritten() {
+        assertReturnedAsWritten("it's.missing");
+        assertReturnedAsWritten("missing.{");
+        assertReturnedAsWritten("missing.{0}");
+        assertReturnedAsWritten("missing.${name}");
+    }
+
+    private void assertReturnedAsWritten(String key) {
+        assertEquals(key, textProvider.getText(key));
+        assertEquals(key, textProvider.getText(key, Collections.singletonList("Santa")));
+        assertEquals(key, textProvider.getText(key, new String[]{"Santa"}));
+    }
+
+    public void testKeyMissingInTheFirstProviderIsAskedOfTheNext() {
+        TextProviderFactory tpf = container.getInstance(TextProviderFactory.class);
+        String key = "it's.only.in.the.second";
+        CompositeTextProvider composite = new CompositeTextProvider(new TextProvider[]{
+                tpf.createInstance(ResourceBundle.getBundle("com.opensymphony.xwork2.validator.CompositeTextProviderTestResourceBundle1")),
+                new StubTextProvider(Collections.singletonMap(key, "from the second"))
+        });
+
+        assertEquals("from the second", composite.getText(key));
+        assertEquals("from the second", composite.getText(key, Collections.singletonList("Santa")));
+        assertEquals("from the second", composite.getText(key, new String[]{"Santa"}));
+    }
+
+    public void testMessageEqualToItsKeyIsFound() {
+        CompositeTextProvider composite = new CompositeTextProvider(new TextProvider[]{
+                new StubTextProvider(Collections.singletonMap("same", "same")),
+                new StubTextProvider(Collections.singletonMap("same", "from the second"))
+        });
+
+        assertEquals("same", composite.getText("same"));
+    }
 
     public void testGetTextWithDefaultValues() throws Exception {
         assertEquals(textProvider.getText("name", "some default name"), "1 name");

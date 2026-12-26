@@ -26,6 +26,7 @@ import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.ActionProxy;
 import org.apache.struts2.ServletActionContext;
+import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsException;
 import org.apache.struts2.TestAction;
 import org.apache.struts2.TestActionTagResult;
@@ -35,6 +36,7 @@ import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.dispatcher.HttpParameters;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.DefaultActionMapper;
+import org.apache.struts2.result.LocationRecordingResult;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -721,6 +723,94 @@ public class ActionTagTest extends AbstractTagTest {
         assertTrue("Tag state after doEndTag() and explicit tag state clearing is inequal to new Tag with pageContext/parent set.  " +
                         "May indicate that clearTagStateForTagPoolingServers() calls are not working properly.",
                 strutsBodyTagsAreReflectionEqual(tag, freshTag));
+    }
+
+    public void testRunsAWildcardActionForAComputedNameOfTheAllowedPattern() throws Exception {
+        ActionTag tag = wildcardItemTag("books");
+        tag.setNamespace("/items");
+        tag.setName("item-%{foo}");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals("/pages/item-books.jsp", LocationRecordingResult.lastLocation());
+    }
+
+    public void testRefusesAComputedNameOutsideTheAllowedPattern() throws Exception {
+        ActionTag tag = wildcardItemTag("%{1 + 1}");
+        tag.setNamespace("/items");
+        tag.setName("item-%{foo}");
+        tag.setRethrowException(true);
+
+        try {
+            tag.doStartTag();
+            tag.doEndTag();
+            fail("an action name outside the allowed pattern was run");
+        } catch (StrutsException e) {
+            assertEquals("Action tag target action name [item-%{1 + 1}] does not match struts.allowed.action.names",
+                    e.getCause().getMessage());
+        }
+        assertNull(LocationRecordingResult.lastLocation());
+    }
+
+    public void testDoesNotRunARefusedNameWhenTheExceptionIsNotRethrown() throws Exception {
+        ActionTag tag = wildcardItemTag("%{1 + 1}");
+        tag.setNamespace("/items");
+        tag.setName("item-%{foo}");
+
+        tag.doStartTag();
+        ActionComponent component = (ActionComponent) tag.getComponent();
+        tag.doEndTag();
+
+        assertNull(component.getProxy());
+        assertNull(LocationRecordingResult.lastLocation());
+    }
+
+    public void testRefusesAComputedNamespaceOutsideTheAllowedPattern() throws Exception {
+        ActionTag tag = wildcardItemTag("%{1 + 1}");
+        tag.setNamespace("%{foo}");
+        tag.setName("item-books");
+        tag.setRethrowException(true);
+
+        try {
+            tag.doStartTag();
+            tag.doEndTag();
+            fail("a namespace outside the allowed pattern was used");
+        } catch (StrutsException e) {
+            assertEquals("Action tag target namespace [%{1 + 1}] does not match struts.allowed.namespace.names",
+                    e.getCause().getMessage());
+        }
+        assertNull(LocationRecordingResult.lastLocation());
+    }
+
+    public void testPassesAMissingNamespaceOn() throws Exception {
+        ActionTag tag = wildcardItemTag("books");
+        tag.setNamespace("%{missing}");
+        tag.setName("item-books");
+        tag.setRethrowException(true);
+
+        try {
+            tag.doStartTag();
+            tag.doEndTag();
+            fail("the action is not in the namespace the tag fell back to");
+        } catch (StrutsException e) {
+            assertTrue(e.getCause().getMessage(), e.getCause().getMessage().startsWith("There is no Action mapped for"));
+        }
+    }
+
+    private ActionTag wildcardItemTag(String foo) throws Exception {
+        Map<String, String> params = new HashMap<>();
+        params.put("config", "struts-default.xml,struts-chain-target-names.xml");
+        params.put(StrutsConstants.STRUTS_ALLOWLIST_CLASSES, TestAction.class.getName());
+        initDispatcher(params);
+        createMocks();
+        LocationRecordingResult.reset();
+        ((TestAction) action).setFoo(foo);
+
+        ActionTag tag = new ActionTag();
+        tag.setPageContext(pageContext);
+        tag.setExecuteResult(true);
+        return tag;
     }
 
     @Override

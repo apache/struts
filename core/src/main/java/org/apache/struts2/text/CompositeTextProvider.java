@@ -129,7 +129,7 @@ public class CompositeTextProvider implements TextProvider {
      *
      * @param key the message key
      * @param args additional arguments
-     * @return the first valid message for the key
+     * @return the first valid message for the key, or the key if no provider has one
      * @see TextProvider#getText(String, java.util.List)
      */
     @Override
@@ -143,7 +143,7 @@ public class CompositeTextProvider implements TextProvider {
      *
      * @param key the message key
      * @param args additional arguments
-     * @return the first valid message for the key or default value
+     * @return the first valid message for the key, or the key if no provider has one
      * @see TextProvider#getText(String, String[])
      */
     @Override

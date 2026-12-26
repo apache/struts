@@ -217,6 +217,22 @@ public class ActionConfigMatcherTest extends XWorkTestCase {
         assertEquals("paramOne", matched.getResults().get("successparamOne").getParams().get("first"));
     }
 
+    public void testMatchedTextWithReplacementCharactersIsInsertedAsItIs() {
+        Map<String, ActionConfig> map = new HashMap<>();
+        ActionConfig config = new ActionConfig.Builder("package", "item-*", "foo.bar.Action")
+                .addResultConfig(new ResultConfig.Builder("success", "foo.bar.Result")
+                        .addParam("location", "/pages/item-{1}.jsp")
+                        .build())
+                .build();
+        map.put("item-*", config);
+        ActionConfigMatcher wildcardMatcher = new ActionConfigMatcher(new WildcardHelper(), map, false);
+
+        ActionConfig matched = wildcardMatcher.match("item-a$1\\b");
+
+        assertNotNull("ActionConfig should be matched", matched);
+        assertEquals(Map.of("location", "/pages/item-a$1\\b.jsp"), matched.getResults().get("success").getParams());
+    }
+
     public void testForwardResultParamsAreNotSubstitutedFromUrl() {
         Map<String, ActionConfig> map = new HashMap<>();
         ActionConfig config = new ActionConfig.Builder("package", "go/{a}", "foo.bar.Action")

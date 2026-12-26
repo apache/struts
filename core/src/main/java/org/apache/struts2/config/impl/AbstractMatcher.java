@@ -207,7 +207,7 @@ public abstract class AbstractMatcher<E> implements Serializable {
 
         StringBuilder result = new StringBuilder();
         while (wildcardMatcher.find()) {
-            wildcardMatcher.appendReplacement(result, vars.getOrDefault(wildcardMatcher.group(1), ""));
+            wildcardMatcher.appendReplacement(result, Matcher.quoteReplacement(vars.getOrDefault(wildcardMatcher.group(1), "")));
         }
         wildcardMatcher.appendTail(result);
 

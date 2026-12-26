@@ -99,6 +99,71 @@ public class RestActionMapperTest {
     }
 
     @Test
+    public void testNotAllowedActionNameUsesDefaultActionByDefault() {
+        req.setRequestURI("/myapp/animals/d~g");
+        req.setServletPath("/animals/d~g");
+
+        ActionMapping mapping = mapper.getMapping(req, configManager);
+
+        assertEquals("/animals", mapping.getNamespace());
+        assertEquals("index", mapping.getName());
+    }
+
+    @Test
+    public void testNotAllowedActionNameGivesNoMappingWhenEnabled() {
+        req.setRequestURI("/myapp/animals/d~g");
+        req.setServletPath("/animals/d~g");
+        mapper.setRefuseNotAllowedActionNames("true");
+
+        assertNull(mapper.getMapping(req, configManager));
+    }
+
+    @Test
+    public void testNotAllowedActionNameWithIdGivesNoMappingWhenEnabled() {
+        req.setRequestURI("/myapp/animals/d~g/123");
+        req.setServletPath("/animals/d~g/123");
+        mapper.setRefuseNotAllowedActionNames("true");
+
+        assertNull(mapper.getMapping(req, configManager));
+    }
+
+    @Test
+    public void testIdIsNotCheckedAsActionNameWhenEnabled() {
+        req.setRequestURI("/myapp/animals/dog/a~b");
+        req.setServletPath("/animals/dog/a~b");
+        mapper.setRefuseNotAllowedActionNames("true");
+
+        ActionMapping mapping = mapper.getMapping(req, configManager);
+
+        assertEquals("dog", mapping.getName());
+        assertEquals("a~b", ((String[]) mapping.getParams().get("id"))[0]);
+    }
+
+    @Test
+    public void testNotAllowedActionPrefixGivesNoMappingWhenEnabled() {
+        req.setRequestURI("/myapp/animals/dog");
+        req.setServletPath("/animals/dog");
+        req.addParameter("action:c~t", "");
+        mapper.setAllowActionPrefix("true");
+        mapper.setRefuseNotAllowedActionNames("true");
+
+        assertNull(mapper.getMapping(req, configManager));
+    }
+
+    @Test
+    public void testAllowedActionNameIsUnchangedWhenEnabled() {
+        req.setRequestURI("/myapp/animals/dog");
+        req.setServletPath("/animals/dog");
+        mapper.setRefuseNotAllowedActionNames("true");
+
+        ActionMapping mapping = mapper.getMapping(req, configManager);
+
+        assertEquals("/animals", mapping.getNamespace());
+        assertEquals("dog", mapping.getName());
+        assertEquals("index", mapping.getMethod());
+    }
+
+    @Test
     public void testGetMapping() throws Exception {
         req.setRequestURI("/myapp/animals/dog");
         req.setServletPath("/animals/dog");

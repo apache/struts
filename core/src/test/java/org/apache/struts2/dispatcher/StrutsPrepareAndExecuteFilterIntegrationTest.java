@@ -146,6 +146,56 @@ public class StrutsPrepareAndExecuteFilterIntegrationTest {
     }
 
     @Test
+    public void testNotAllowedActionNameIsServedByDefaultActionByDefault() throws ServletException, IOException {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterConfig filterConfig = new MockFilterConfig();
+        filterConfig.addInitParameter("struts.default.action.name", "hello");
+        MockFilterChain filterChain = new MockFilterChain() {
+            @Override
+            public void doFilter(ServletRequest req, ServletResponse res) {
+                fail("Shouldn't get here");
+            }
+        };
+
+        request.setRequestURI("/h~llo.action");
+        request.setServletPath("/h~llo.action");
+        StrutsPrepareAndExecuteFilter filter = new StrutsPrepareAndExecuteFilter();
+        filter.init(filterConfig);
+        filter.doFilter(request, response, filterChain);
+        assertEquals(200, response.getStatus());
+        assertEquals("hello.jsp", response.getForwardedUrl());
+        assertNull(ActionContext.getContext());
+        assertNull(Dispatcher.getInstance());
+    }
+
+    @Test
+    public void testNotAllowedActionNameIsPassedDownTheChainWhenRefused() throws ServletException, IOException {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        MockFilterConfig filterConfig = new MockFilterConfig();
+        filterConfig.addInitParameter("struts.default.action.name", "hello");
+        filterConfig.addInitParameter("struts.mapper.refuseNotAllowedActionNames", "true");
+        MockFilterChain filterChain = new MockFilterChain() {
+            @Override
+            public void doFilter(ServletRequest req, ServletResponse res) {
+                req.setAttribute("i_was", "invoked");
+            }
+        };
+
+        request.setRequestURI("/h~llo.action");
+        request.setServletPath("/h~llo.action");
+        StrutsPrepareAndExecuteFilter filter = new StrutsPrepareAndExecuteFilter();
+        filter.init(filterConfig);
+        filter.doFilter(request, response, filterChain);
+        assertEquals(200, response.getStatus());
+        assertEquals("invoked", request.getAttribute("i_was"));
+        assertNull(response.getForwardedUrl());
+        assertNull(ActionContext.getContext());
+        assertNull(Dispatcher.getInstance());
+    }
+
+    @Test
     public void testStaticFallthrough() throws ServletException, IOException {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();

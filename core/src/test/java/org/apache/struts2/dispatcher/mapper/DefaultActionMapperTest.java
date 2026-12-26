@@ -24,6 +24,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import org.apache.struts2.ServletActionContext;
+import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsInternalTestCase;
 import org.apache.struts2.test.LogCapture;
 import org.apache.struts2.views.jsp.StrutsMockHttpServletRequest;
@@ -1031,6 +1032,158 @@ public class DefaultActionMapperTest extends StrutsInternalTestCase {
 
         // then
         assertEquals("error", result);
+    }
+
+    public void testNotAllowedActionNameIsRefusedWhenEnabled() {
+        DefaultActionMapper mapper = new DefaultActionMapper();
+        mapper.setAllowedActionNames("[a-z]*");
+        mapper.setDefaultActionName("error");
+        mapper.setRefuseNotAllowedActionNames("true");
+
+        try (LogCapture logs = new LogCapture(DefaultActionMapper.class)) {
+            assertNull(mapper.cleanupActionName("action2"));
+
+            assertEquals(1, logs.messages().size());
+            assertTrue(logs.messages().get(0), logs.messages().get(0).contains("will not be mapped to an action"));
+        }
+        assertEquals("action", mapper.cleanupActionName("action"));
+    }
+
+    public void testGetMappingWithNotAllowedActionNameUsesDefaultActionByDefault() {
+        req.setRequestURI("/my/namespace/a~b.action");
+        req.setServletPath("/my/namespace/a~b.action");
+
+        ActionMapping mapping = new DefaultActionMapper().getMapping(req, configManager);
+
+        assertEquals("/my/namespace", mapping.getNamespace());
+        assertEquals("index", mapping.getName());
+    }
+
+    public void testGetMappingWithNotAllowedActionNameGivesNoMappingWhenEnabled() {
+        req.setRequestURI("/my/namespace/a~b.action");
+        req.setServletPath("/my/namespace/a~b.action");
+
+        DefaultActionMapper mapper = new DefaultActionMapper();
+        mapper.setRefuseNotAllowedActionNames("true");
+
+        assertNull(mapper.getMapping(req, configManager));
+    }
+
+    public void testGetMappingWithNotAllowedActionNameGivesNoMappingWhenEnabledWithAlwaysSelectFullNamespace() {
+        req.setRequestURI("/my/other/a~b.action");
+        req.setServletPath("/my/other/a~b.action");
+
+        DefaultActionMapper mapper = new DefaultActionMapper();
+        mapper.setAlwaysSelectFullNamespace("true");
+        mapper.setRefuseNotAllowedActionNames("true");
+
+        assertNull(mapper.getMapping(req, configManager));
+    }
+
+    public void testGetMappingWithAllowedActionNameIsUnchangedWhenEnabled() {
+        req.setRequestURI("/my/namespace/actionName.action");
+        req.setServletPath("/my/namespace/actionName.action");
+
+        DefaultActionMapper mapper = new DefaultActionMapper();
+        mapper.setRefuseNotAllowedActionNames("true");
+        ActionMapping mapping = mapper.getMapping(req, configManager);
+
+        assertEquals("/my/namespace", mapping.getNamespace());
+        assertEquals("actionName", mapping.getName());
+        assertNull(mapping.getMethod());
+    }
+
+    public void testGetMappingWithEmptyActionNameIsUnchangedWhenEnabled() {
+        req.setRequestURI("/my/namespace/");
+        req.setServletPath("/my/namespace/");
+
+        DefaultActionMapper mapper = new DefaultActionMapper();
+        mapper.setRefuseNotAllowedActionNames("true");
+        ActionMapping mapping = mapper.getMapping(req, configManager);
+
+        assertEquals("/my/namespace", mapping.getNamespace());
+        assertEquals("", mapping.getName());
+    }
+
+    public void testGetMappingWithBangAndAllowedActionNameIsUnchangedWhenEnabled() {
+        req.setRequestURI("/my/namespace/actionName!add.action");
+        req.setServletPath("/my/namespace/actionName!add.action");
+
+        DefaultActionMapper mapper = new DefaultActionMapper();
+        mapper.setAllowDynamicMethodCalls("true");
+        mapper.setRefuseNotAllowedActionNames("true");
+        ActionMapping mapping = mapper.getMapping(req, configManager);
+
+        assertEquals("actionName", mapping.getName());
+        assertEquals("add", mapping.getMethod());
+    }
+
+    public void testActionPrefixWithNotAllowedActionNameUsesDefaultActionByDefault() {
+        StrutsMockHttpServletRequest request = new StrutsMockHttpServletRequest();
+        request.setParameterMap(Map.of(DefaultActionMapper.ACTION_PREFIX + "a~b", ""));
+        request.setServletPath("/someServletPath.action");
+
+        DefaultActionMapper mapper = new DefaultActionMapper();
+        mapper.setAllowActionPrefix("true");
+        ActionMapping mapping = mapper.getMapping(request, configManager);
+
+        assertEquals("index", mapping.getName());
+    }
+
+    public void testActionPrefixWithNotAllowedActionNameGivesNoMappingWhenEnabled() {
+        StrutsMockHttpServletRequest request = new StrutsMockHttpServletRequest();
+        request.setParameterMap(Map.of(DefaultActionMapper.ACTION_PREFIX + "a~b", ""));
+        request.setServletPath("/someServletPath.action");
+
+        DefaultActionMapper mapper = new DefaultActionMapper();
+        mapper.setAllowActionPrefix("true");
+        mapper.setRefuseNotAllowedActionNames("true");
+
+        assertNull(mapper.getMapping(request, configManager));
+    }
+
+    public void testActionPrefixWithAllowedActionNameIsUnchangedWhenEnabled() {
+        StrutsMockHttpServletRequest request = new StrutsMockHttpServletRequest();
+        request.setParameterMap(Map.of(DefaultActionMapper.ACTION_PREFIX + "myAction", ""));
+        request.setServletPath("/someServletPath.action");
+
+        DefaultActionMapper mapper = new DefaultActionMapper();
+        mapper.setAllowActionPrefix("true");
+        mapper.setRefuseNotAllowedActionNames("true");
+        ActionMapping mapping = mapper.getMapping(request, configManager);
+
+        assertEquals("myAction", mapping.getName());
+    }
+
+    public void testNotAllowedActionNameInPathGivesNoMappingWhenEnabledEvenWithAllowedActionPrefix() {
+        StrutsMockHttpServletRequest request = new StrutsMockHttpServletRequest();
+        request.setParameterMap(Map.of(DefaultActionMapper.ACTION_PREFIX + "myAction", ""));
+        request.setServletPath("/a~b.action");
+
+        DefaultActionMapper mapper = new DefaultActionMapper();
+        mapper.setAllowActionPrefix("true");
+        mapper.setRefuseNotAllowedActionNames("true");
+
+        assertNull(mapper.getMapping(request, configManager));
+    }
+
+    public void testRefuseNotAllowedActionNamesIsOffInDefaultConfiguration() {
+        req.setRequestURI("/my/namespace/a~b.action");
+        req.setServletPath("/my/namespace/a~b.action");
+
+        ActionMapper mapper = container.getInstance(ActionMapper.class);
+
+        assertEquals("index", mapper.getMapping(req, configManager).getName());
+    }
+
+    public void testRefuseNotAllowedActionNamesIsReadFromConfiguration() {
+        initDispatcher(Map.of(StrutsConstants.STRUTS_MAPPER_REFUSE_NOT_ALLOWED_ACTION_NAMES, "true"));
+        req.setRequestURI("/my/namespace/a~b.action");
+        req.setServletPath("/my/namespace/a~b.action");
+
+        ActionMapper mapper = container.getInstance(ActionMapper.class);
+
+        assertNull(mapper.getMapping(req, configManager));
     }
 
     public void testTestAllowedMethodName() {

@@ -18,15 +18,33 @@
  */
 package org.apache.struts2.dispatcher.mapper;
 
+import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsJUnit4InternalTestCase;
 import org.junit.Test;
 
+import java.util.Map;
+
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public class ActionNameCheckerWiringTest extends StrutsJUnit4InternalTestCase {
 
     @Test
     public void theContainerProvidesTheStrutsChecker() {
         assertEquals(StrutsActionNameChecker.class, container.getInstance(ActionNameChecker.class).getClass());
+    }
+
+    @Test
+    public void configuredPatternsReachTheChecker() {
+        initDispatcher(Map.of(
+                StrutsConstants.STRUTS_ALLOWED_ACTION_NAMES, "[a-z ]*",
+                StrutsConstants.STRUTS_ALLOWED_NAMESPACE_NAMES, "[a-z/!]*"));
+        ActionNameChecker checker = container.getInstance(ActionNameChecker.class);
+
+        assertTrue(checker.isAllowedActionName("item books"));
+        assertFalse(checker.isAllowedActionName("/a!b"));
+        assertTrue(checker.isAllowedNamespace("/a!b"));
+        assertFalse(checker.isAllowedNamespace("item books"));
     }
 }

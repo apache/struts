@@ -152,6 +152,29 @@ public class ChainResultTest extends XWorkTestCase {
         }
     }
 
+    public void testAMissingNamespaceOfTheCurrentActionIsPassedOn() throws Exception {
+        ActionChainResult result = new ActionChainResult();
+        result.setActionNameChecker(container.getInstance(ActionNameChecker.class));
+        result.setActionName("testActionName");
+
+        Mock actionProxyMock = new Mock(ActionProxy.class);
+        actionProxyMock.expect("execute");
+        actionProxyMock.expectAndReturn("getNamespace", null);
+        actionProxyMock.expectAndReturn("getActionName", "testActionName");
+        actionProxyMock.expectAndReturn("getMethod", null);
+
+        ActionProxy actionProxy = (ActionProxy) actionProxyMock.proxy();
+        result.setActionProxyFactory(new NamespaceActionNameTestActionProxyFactory(null, "testActionName", actionProxy));
+
+        Mock invocationMock = new Mock(ActionInvocation.class);
+        invocationMock.matchAndReturn("getProxy", actionProxy);
+        invocationMock.matchAndReturn("getInvocationContext", ActionContext.getContext());
+
+        result.execute((ActionInvocation) invocationMock.proxy());
+
+        actionProxyMock.verify();
+    }
+
     public void testRecursiveChain() throws Exception {
         ActionProxy proxy = actionProxyFactory.createActionProxy("", "InfiniteRecursionChain", null, null);
 

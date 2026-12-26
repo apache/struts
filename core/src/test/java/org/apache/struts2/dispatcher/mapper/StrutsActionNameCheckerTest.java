@@ -18,10 +18,13 @@
  */
 package org.apache.struts2.dispatcher.mapper;
 
+import org.apache.struts2.StrutsException;
 import org.junit.Before;
 import org.junit.Test;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public class StrutsActionNameCheckerTest {
@@ -63,6 +66,28 @@ public class StrutsActionNameCheckerTest {
         assertFalse(checker.isAllowedNamespace("%{ns}"));
         assertFalse(checker.isAllowedNamespace("/a!b"));
         assertFalse(checker.isAllowedNamespace(null));
+    }
+
+    @Test
+    public void requiringAnAllowedValueReturnsIt() {
+        assertEquals("item-books", checker.requireAllowedActionName("Chain target", "item-books"));
+        assertEquals("/items", checker.requireAllowedNamespace("Chain target", "/items"));
+    }
+
+    @Test
+    public void requiringARefusedActionNameNamesTheSettingAndTheNameOnOneLine() {
+        StrutsException refused = assertThrows(StrutsException.class,
+                () -> checker.requireAllowedActionName("Chain target", "item\nbooks"));
+
+        assertEquals("Chain target action name [item books] does not match struts.allowed.action.names", refused.getMessage());
+    }
+
+    @Test
+    public void requiringARefusedNamespaceNamesTheSettingAndTheNamespaceOnOneLine() {
+        StrutsException refused = assertThrows(StrutsException.class,
+                () -> checker.requireAllowedNamespace("Action tag target", "/it\nems"));
+
+        assertEquals("Action tag target namespace [/it ems] does not match struts.allowed.namespace.names", refused.getMessage());
     }
 
     @Test

@@ -32,7 +32,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.struts2.ServletActionContext;
-import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsException;
 import org.apache.struts2.StrutsStatics;
 import org.apache.struts2.dispatcher.Dispatcher;
@@ -115,6 +114,7 @@ import java.util.Map;
 @StrutsTag(name = "action", tldTagClass = "org.apache.struts2.views.jsp.ActionTag", description = "Execute an action from within a view")
 public class ActionComponent extends ContextBean {
     private static final Logger LOG = LogManager.getLogger(ActionComponent.class);
+    private static final String CHECK_OWNER = "Action tag target";
 
     protected HttpServletResponse res;
     protected HttpServletRequest req;
@@ -261,10 +261,10 @@ public class ActionComponent extends ContextBean {
         // execute at this point, after params have been set
         ActionInvocation inv = ActionContext.getContext().getActionInvocation();
         try {
-            if (this.namespace != null) {
-                requireAllowedNamespace(namespace);
+            if (this.namespace != null && namespace != null) {
+                actionNameChecker.requireAllowedNamespace(CHECK_OWNER, namespace);
             }
-            requireAllowedActionName(actionName);
+            actionNameChecker.requireAllowedActionName(CHECK_OWNER, actionName);
 
             proxy = actionProxyFactory.createActionProxy(namespace, actionName, methodName, createExtraContext(), executeResult, true);
             // set the new stack into the request for the taglib to use
@@ -292,26 +292,12 @@ public class ActionComponent extends ContextBean {
         }
     }
 
-    private void requireAllowedNamespace(String targetNamespace) {
-        if (targetNamespace != null && !actionNameChecker.isAllowedNamespace(targetNamespace)) {
-            throw new StrutsException("Action tag target namespace [" + StringUtils.normalizeSpace(targetNamespace)
-                    + "] does not match " + StrutsConstants.STRUTS_ALLOWED_NAMESPACE_NAMES);
-        }
-    }
-
-    private void requireAllowedActionName(String targetActionName) {
-        if (!actionNameChecker.isAllowedActionName(targetActionName)) {
-            throw new StrutsException("Action tag target action name [" + StringUtils.normalizeSpace(targetActionName)
-                    + "] does not match " + StrutsConstants.STRUTS_ALLOWED_ACTION_NAMES);
-        }
-    }
-
-    @StrutsTagAttribute(required = true, description = "Name of the action to be executed (without the extension suffix eg. .action)")
+    @StrutsTagAttribute(required = true, description = "Name of the action to be executed (without the extension suffix eg. .action); a name that does not match struts.allowed.action.names is refused")
     public void setName(String name) {
         this.name = name;
     }
 
-    @StrutsTagAttribute(description = "Namespace for action to call", defaultValue = "namespace from where tag is used")
+    @StrutsTagAttribute(description = "Namespace for action to call; a namespace that does not match struts.allowed.namespace.names is refused", defaultValue = "namespace from where tag is used")
     public void setNamespace(String namespace) {
         this.namespace = namespace;
     }

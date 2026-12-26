@@ -76,6 +76,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 /**
@@ -703,7 +704,7 @@ public class PackageBasedActionConfigBuilder implements ActionConfigBuilder {
     }
 
     protected void buildConfiguration(Set<Class<?>> classes) {
-        Map<String, PackageConfig.Builder> packageConfigs = new HashMap<>();
+        Map<String, PackageConfig.Builder> packageConfigs = new TreeMap<>();
 
         for (Class<?> actionClass : classes) {
             Actions actionsAnnotation = actionClass.getAnnotation(Actions.class);
@@ -795,15 +796,40 @@ public class PackageBasedActionConfigBuilder implements ActionConfigBuilder {
         }
         providerAllowlist.registerAllowlist(this, allowlistClasses);
 
+        describeDuplicateActions(packageConfigs.values().stream().map(PackageConfig.Builder::build).toList()).forEach(LOG::warn);
+
         buildIndexActions(packageConfigs);
 
         reorderActionConfigsBySpecificity(packageConfigs);
 
         // Add the new actions to the configuration
-        Set<String> packageNames = packageConfigs.keySet();
-        for (String packageName : packageNames) {
-            configuration.addPackageConfig(packageName, packageConfigs.get(packageName).build());
+        packageConfigs.forEach((packageName, packageConfig) -> configuration.addPackageConfig(packageName, packageConfig.build()));
+    }
+
+    /**
+     * Describes the action names declared by several packages of one namespace.
+     *
+     * @param packages the packages in the order they are added to the configuration, where the last one wins
+     * @return one message for each such action name
+     * @since 7.6.0
+     */
+    static List<String> describeDuplicateActions(List<PackageConfig> packages) {
+        Map<String, Map<String, List<String>>> classesByNamespaceAndName = new TreeMap<>();
+        for (PackageConfig packageConfig : packages) {
+            Map<String, List<String>> classesByName =
+                    classesByNamespaceAndName.computeIfAbsent(packageConfig.getNamespace(), key -> new TreeMap<>());
+            packageConfig.getActionConfigs().forEach((name, action) ->
+                    classesByName.computeIfAbsent(name, key -> new ArrayList<>()).add(action.getClassName()));
         }
+
+        List<String> duplicates = new ArrayList<>();
+        classesByNamespaceAndName.forEach((namespace, classesByName) -> classesByName.forEach((name, classes) -> {
+            if (classes.size() > 1) {
+                duplicates.add("Action [%s] in namespace [%s] is declared by %s. [%s] is used, its package name sorts last."
+                        .formatted(name, namespace, classes, classes.get(classes.size() - 1)));
+            }
+        }));
+        return duplicates;
     }
 
     /**

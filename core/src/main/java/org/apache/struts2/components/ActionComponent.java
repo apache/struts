@@ -149,6 +149,10 @@ public class ActionComponent extends ContextBean {
         this.valueStackFactory = valueStackFactory;
     }
 
+    /**
+     * @param actionNameChecker checks the action name and the namespace of the target
+     * @since 7.6.0
+     */
     @Inject
     public void setActionNameChecker(ActionNameChecker actionNameChecker) {
         this.actionNameChecker = actionNameChecker;
@@ -297,7 +301,7 @@ public class ActionComponent extends ContextBean {
         this.name = name;
     }
 
-    @StrutsTagAttribute(description = "Namespace for action to call; a namespace that does not match struts.allowed.namespace.names is refused", defaultValue = "namespace from where tag is used")
+    @StrutsTagAttribute(description = "Namespace for action to call; a namespace given here that does not match struts.allowed.namespace.names is refused", defaultValue = "namespace from where tag is used")
     public void setNamespace(String namespace) {
         this.namespace = namespace;
     }

@@ -86,9 +86,6 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
 
     public String getText(String key, String defaultValue, List<?> args) {
         String text = getText(key, args);
-        if(text == null && defaultValue == null) {
-            defaultValue = key;
-        }
         if (text == null && defaultValue != null) {
 
             MessageFormat format = new MessageFormat(defaultValue);
@@ -109,7 +106,7 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
 
     public String getText(String key, String defaultValue, String[] args) {
         String text = getText(key, args);
-        if (text == null) {
+        if (text == null && defaultValue != null) {
             MessageFormat format = new MessageFormat(defaultValue);
             format.setLocale(ActionContext.getContext().getLocale());
             format.applyPattern(defaultValue);
@@ -137,7 +134,7 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
 
     public String getText(String key, String defaultValue, String[] args, ValueStack stack) {
         //we're not using the value stack here
-        List<Object> values = new ArrayList<Object>(Arrays.asList(args));
+        List<Object> values = args != null ? new ArrayList<Object>(Arrays.asList(args)) : null;
         return getText(key, defaultValue, values);
     }
 

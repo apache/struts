@@ -22,15 +22,22 @@ import org.apache.struts2.action.Action;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.ActionProxy;
+import org.apache.struts2.ActionSupport;
 import org.apache.struts2.ObjectFactory;
 import org.apache.struts2.Validateable;
 import org.apache.struts2.XWorkTestCase;
 import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.entities.InterceptorConfig;
+import org.apache.struts2.mock.MockActionInvocation;
+import org.apache.struts2.mock.MockActionProxy;
 import org.apache.struts2.validator.ValidationInterceptor;
 import org.easymock.EasyMock;
+import org.springframework.aop.MethodBeforeAdvice;
+import org.springframework.aop.framework.ProxyFactory;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 
 /**
  * Test ValidationInterceptor's prefix method invocation capabilities.
@@ -63,10 +70,50 @@ public class ValidationInterceptorPrefixMethodInvocationTest extends XWorkTestCa
         assertEquals("okok", result);
     }
 
+    public void testSecondPrefixMethodHiddenByProxyIsCalledOnceWithAdvice() throws Exception {
+        List<String> calls = new ArrayList<>();
+        ProxyFactory proxyFactory = new ProxyFactory(new HiddenValidateDoSaveAction(calls));
+        proxyFactory.addAdvice((MethodBeforeAdvice) (method, args, target) -> {
+            if (method.getName().startsWith("validate")) {
+                calls.add("advice:" + method.getName());
+            }
+        });
+        MockActionProxy actionProxy = new MockActionProxy();
+        actionProxy.setActionName("action");
+        actionProxy.setMethod("save");
+        MockActionInvocation actionInvocation = new MockActionInvocation();
+        actionInvocation.setProxy(actionProxy);
+        actionInvocation.setAction(proxyFactory.getProxy());
+        actionInvocation.setResultCode("okok");
+
+        assertEquals("okok", create().intercept(actionInvocation));
+        assertEquals(List.of("advice:validateDoSave", "validateDoSave", "advice:validate", "validate"), calls);
+    }
+
     protected ValidationInterceptor create() {
         ObjectFactory objectFactory = container.getInstance(ObjectFactory.class);
         return (ValidationInterceptor) objectFactory.buildInterceptor(
             new InterceptorConfig.Builder("model", ValidationInterceptor.class.getName()).build(), new HashMap<>());
+    }
+
+    /**
+     * The prefixed method is on no interface, so a JDK dynamic proxy does not have it.
+     */
+    public static class HiddenValidateDoSaveAction extends ActionSupport {
+        private final List<String> calls;
+
+        public HiddenValidateDoSaveAction(List<String> calls) {
+            this.calls = calls;
+        }
+
+        @Override
+        public void validate() {
+            calls.add("validate");
+        }
+
+        public void validateDoSave() {
+            calls.add("validateDoSave");
+        }
     }
 
     private interface ValidateAction extends Action, Validateable, ValidationAware {

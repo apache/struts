@@ -25,6 +25,7 @@ import org.apache.struts2.inject.Inject;
 import org.apache.struts2.interceptor.MethodFilterInterceptor;
 import org.apache.struts2.interceptor.PrefixMethodInvocationUtil;
 import org.apache.struts2.interceptor.ValidationAware;
+import org.apache.struts2.util.ProxyService;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -69,7 +70,8 @@ import org.apache.logging.log4j.Logger;
  * be invoked, otherwise it will not.</li>
  *
  * <li>programmatic - Defaults to true. If true and the action is Validateable call validate(),
- * and any method that starts with "validate".
+ * and the validate{MethodName} or validateDo{MethodName} method of the invoked action method. That method is also
+ * found when the action is behind a Spring proxy, whether or not an interface declares it.
  * </li>
  *
  * <li>declarative - Defaults to true. Perform validation based on xml or annotations.</li>
@@ -140,6 +142,7 @@ public class ValidationInterceptor extends MethodFilterInterceptor {
     private boolean validateAnnotatedMethodOnly;
 
     private ActionValidatorManager actionValidatorManager;
+    private ProxyService proxyService;
 
     private boolean alwaysInvokeValidate = true;
     private boolean programmatic = true;
@@ -148,6 +151,15 @@ public class ValidationInterceptor extends MethodFilterInterceptor {
     @Inject
     public void setActionValidatorManager(ActionValidatorManager mgr) {
         this.actionValidatorManager = mgr;
+    }
+
+    /**
+     * @param proxyService finds the prefixed method on the class behind a proxied action
+     * @since 7.6.0
+     */
+    @Inject
+    public void setProxyService(ProxyService proxyService) {
+        this.proxyService = proxyService;
     }
 
     /**
@@ -236,7 +248,7 @@ public class ValidationInterceptor extends MethodFilterInterceptor {
             LOG.debug("Invoking validate() on action {}", validateable);
 
             try {
-                PrefixMethodInvocationUtil.invokePrefixMethod(invocation, new String[]{VALIDATE_PREFIX, ALT_VALIDATE_PREFIX});
+                PrefixMethodInvocationUtil.invokePrefixMethod(invocation, new String[]{VALIDATE_PREFIX, ALT_VALIDATE_PREFIX}, proxyService);
             }
             catch(Exception e) {
                 // If any exception occurred while doing reflection, we want

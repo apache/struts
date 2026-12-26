@@ -129,6 +129,27 @@ public class DefaultTextProviderTest extends XWorkTestCase {
         assertNull(tp.getText("not.in.bundle", null, new String[]{"Santa"}));
     }
 
+    public void testMissingKeyWithoutDefaultValueIsNoText() {
+        assertNoText("it's.missing");
+        assertNoText("missing.{");
+        assertNoText("missing.{0}");
+    }
+
+    private void assertNoText(String key) {
+        List<String> args = List.of("Santa");
+
+        assertNull(tp.getText(key, null, args));
+        assertNull(tp.getText(key, null, "Santa"));
+        assertNull(tp.getText(key, null, args, null));
+        assertNull(tp.getText(key, null, new String[]{"Santa"}, null));
+    }
+
+    public void testArrayArgsWithStackMayBeAbsent() {
+        assertEquals("Hello World", tp.getText("hello", "this is default", (String[]) null, null));
+        assertEquals("this is default", tp.getText("not.in.bundle", "this is default", (String[]) null, null));
+        assertNull(tp.getText("not.in.bundle", null, (String[]) null, null));
+    }
+
     public void testSerializedFormOfTheReleasedClassShapeStillReads() {
         assertEquals(-6761367197671570496L, ObjectStreamClass.lookup(DefaultTextProvider.class).getSerialVersionUID());
     }

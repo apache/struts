@@ -20,9 +20,14 @@ package org.apache.struts2.views.jsp.ui;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.struts2.TestAction;
+import org.apache.struts2.components.DoubleSelect;
 import org.apache.struts2.views.jsp.AbstractUITagTest;
 
 /**
@@ -763,6 +768,93 @@ public class DoubleSelectTest extends AbstractUITagTest {
         DoubleSelectTag tag = new DoubleSelectTag();
         prepareTagGeneric(tag);
         verifyGenericProperties(tag, "xhtml", new String[]{"value"});
+    }
+
+    public void testPrefixedDynamicAttributeIsEvaluatedOnce() throws Exception {
+        pushNote("%{1 + 1}");
+        DoubleSelectTag tag = franceWithParisTag();
+        tag.setDynamicAttribute(null, "data-note", "%{note}");
+        tag.setDynamicAttribute(null, "second-data-note", "%{note}");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals(2, StringUtils.countMatches(writer.toString(), " data-note=\"%{1 + 1}\""));
+    }
+
+    public void testPrefixedDynamicAttributeOfFreemarkerTagIsRenderedAsWritten() throws Exception {
+        pushNote("%{1 + 1}");
+        Map<String, Object> attributes = franceWithParisAttributes();
+        attributes.put("data-note", "%{note}");
+        attributes.put("second-data-note", "%{note}");
+
+        renderAsFreemarkerTag(attributes);
+
+        assertEquals(2, StringUtils.countMatches(writer.toString(), " data-note=\"%{note}\""));
+    }
+
+    public void testPrefixedDynamicAttributeOfFreemarkerTagKeepsNonStringValue() throws Exception {
+        Map<String, Object> attributes = franceWithParisAttributes();
+        attributes.put("second-data-count", 5);
+
+        renderAsFreemarkerTag(attributes);
+
+        assertEquals(1, StringUtils.countMatches(writer.toString(), " data-count=\"5\""));
+    }
+
+    private void pushNote(String note) {
+        Map<String, Object> noteHolder = new HashMap<>();
+        noteHolder.put("note", note);
+        stack.push(noteHolder);
+    }
+
+    private void setFranceWithParis() {
+        List<Region> regions = new ArrayList<>();
+        regions.add(new Region("Paris", "PA"));
+        List<Country> countries = new ArrayList<>();
+        countries.add(new Country("France", "FR", regions));
+        ((TestAction) action).setList2(countries);
+    }
+
+    private DoubleSelectTag franceWithParisTag() {
+        setFranceWithParis();
+        DoubleSelectTag tag = new DoubleSelectTag();
+        tag.setPageContext(pageContext);
+        tag.setTheme("simple");
+        tag.setName("country");
+        tag.setDoubleName("region");
+        tag.setList("list2");
+        tag.setDoubleList("regions");
+        tag.setListKey("iso");
+        tag.setDoubleListKey("key");
+        tag.setListValue("name");
+        tag.setDoubleListValue("name");
+        tag.setFormName("inputForm");
+        return tag;
+    }
+
+    private Map<String, Object> franceWithParisAttributes() {
+        setFranceWithParis();
+        Map<String, Object> attributes = new LinkedHashMap<>();
+        attributes.put("theme", "simple");
+        attributes.put("name", "country");
+        attributes.put("doubleName", "region");
+        attributes.put("list", "list2");
+        attributes.put("doubleList", "regions");
+        attributes.put("listKey", "iso");
+        attributes.put("doubleListKey", "key");
+        attributes.put("listValue", "name");
+        attributes.put("doubleListValue", "name");
+        attributes.put("formName", "inputForm");
+        return attributes;
+    }
+
+    private void renderAsFreemarkerTag(Map<String, Object> attributes) {
+        DoubleSelect doubleSelect = new DoubleSelect(stack, request, response);
+        container.inject(doubleSelect);
+        doubleSelect.copyAttributes(attributes);
+        doubleSelect.start(writer);
+        doubleSelect.end(writer, "");
     }
 
     private void prepareTagGeneric(DoubleSelectTag tag) {

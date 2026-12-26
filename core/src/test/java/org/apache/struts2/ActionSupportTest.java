@@ -207,6 +207,13 @@ public class ActionSupportTest extends XWorkTestCase {
         assertEquals("Hello World", mas.getText("hello", (String[]) null));
     }
 
+    public void testGetTextReturnsAMissingKeyAsWritten() {
+        assertEquals("it's.missing", as.getText("it's.missing"));
+        assertEquals("missing.{", as.getText("missing.{"));
+        assertEquals("missing.{0}", as.getText("missing.{0}", List.of("Santa")));
+        assertEquals("missing.{0}", as.getText("missing.{0}", new String[]{"Santa"}));
+    }
+
     public void testGetTextsWithArgs() {
         assertEquals("Hello World", mas.getText("hello", "this is default", "from me")); // no args in bundle
         assertEquals("Hello World from me", mas.getText("hello.0", "this is default", "from me"));

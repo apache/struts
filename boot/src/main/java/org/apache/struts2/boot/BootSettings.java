@@ -32,6 +32,7 @@ public final class BootSettings {
     private static final String CONTEXT_PATH_KEY = PREFIX + "context-path";
     private static final String ADDRESS_KEY = PREFIX + "address";
     private static final String ARGUMENT_PREFIX = "--";
+    private static final int MAX_PORT = 65535;
 
     private final int port;
     private final String contextPath;
@@ -98,11 +99,16 @@ public final class BootSettings {
     }
 
     private static int parsePort(String value) {
+        int port;
         try {
-            return Integer.parseInt(value.trim());
+            port = Integer.parseInt(value.trim());
         } catch (NumberFormatException e) {
             throw new ConfigurationException("Invalid " + PORT_KEY + ": '" + value + "' is not a number", e);
         }
+        if (port < 0 || port > MAX_PORT) {
+            throw new ConfigurationException("Invalid " + PORT_KEY + ": '" + value + "' is not between 0 and " + MAX_PORT);
+        }
+        return port;
     }
 
     private static Properties readStrutsProperties() {

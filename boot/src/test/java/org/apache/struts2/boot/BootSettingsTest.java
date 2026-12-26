@@ -113,6 +113,26 @@ public class BootSettingsTest {
     }
 
     @Test
+    public void testPortRangeLimitsAreAccepted() {
+        for (int port : new int[]{0, 65535}) {
+            String[] args = {"--struts.boot.port=" + port};
+
+            assertThat(BootSettings.load(new Properties(), args).port()).isEqualTo(port);
+        }
+    }
+
+    @Test
+    public void testPortOutsideRangeThrows() {
+        for (String port : new String[]{"-1", "65536"}) {
+            String[] args = {"--struts.boot.port=" + port};
+
+            assertThatThrownBy(() -> BootSettings.load(new Properties(), args))
+                    .isInstanceOf(ConfigurationException.class)
+                    .hasMessageContaining("struts.boot.port").hasMessageContaining(port);
+        }
+    }
+
+    @Test
     public void testNonNumericPortThrows() {
         Properties fileProperties = new Properties();
         String[] args = {"--struts.boot.port=abc"};

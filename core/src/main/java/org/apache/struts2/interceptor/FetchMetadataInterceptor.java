@@ -101,11 +101,11 @@ public class FetchMetadataInterceptor extends AbstractInterceptor {
     }
 
     /**
-     * Sets {@link ResourceIsolationPolicy#SEC_FETCH_DEST_HEADER}, {@link ResourceIsolationPolicy#SEC_FETCH_MODE_HEADER},
+     * Adds {@link ResourceIsolationPolicy#SEC_FETCH_DEST_HEADER}, {@link ResourceIsolationPolicy#SEC_FETCH_MODE_HEADER},
      * {@link ResourceIsolationPolicy#SEC_FETCH_SITE_HEADER}, and {@link ResourceIsolationPolicy#SEC_FETCH_USER_HEADER}
-     * elements in the provided ActionInvocation's HttpServletResponse {@link ResourceIsolationPolicy#VARY_HEADER} response header.
+     * elements to the provided ActionInvocation's HttpServletResponse {@link ResourceIsolationPolicy#VARY_HEADER} response header.
      * <p>
-     * Note: This method will replace any previous Vary header content already set for the response.
+     * Note: Any previous Vary header content already set for the response is kept.
      * Note: In order to be effective, the Vary header modification must take place at (or very near) the start of this
      * interceptor's processing.
      *
@@ -114,13 +114,9 @@ public class FetchMetadataInterceptor extends AbstractInterceptor {
      */
     private void addVaryHeaders(ActionInvocation invocation) {
         HttpServletResponse response = invocation.getInvocationContext().getServletResponse();
-        // TODO: Whenever servlet 3.x becomes the baseline for Struts, consider revising this method to use
-        //       getHeader(VARY_HEADER) and preserve any VARY_HEADER content already set in the response.
-        //       This will probably require some tokenization logic for the header contents.
-        if (LOG.isDebugEnabled() && response.containsHeader(VARY_HEADER)) {
-            LOG.debug("HTTP response already has header: {} set, the old value will be overwritten (replaced)", VARY_HEADER);
+        if (!response.getHeaders(VARY_HEADER).contains(VARY_HEADER_VALUE)) {
+            response.addHeader(VARY_HEADER, VARY_HEADER_VALUE);
         }
-        response.setHeader(VARY_HEADER, VARY_HEADER_VALUE);
     }
 
 }

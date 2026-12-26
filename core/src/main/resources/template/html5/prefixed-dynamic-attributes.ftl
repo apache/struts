@@ -25,11 +25,7 @@
 <#list aKeys as aKey>
 <#if aKey?starts_with(prefix)>
 <#assign keyValue = attributes.dynamicAttributes.get(aKey)/>
-<#if keyValue?is_string>
- <#assign value = keyValue/><#t/>
-<#else>
- <#assign value = keyValue?string/><#t/>
-</#if>
+<#assign value = keyValue?string/>
  ${aKey?keep_after(prefix)}="${value}"<#rt/>
 </#if>
 </#list>

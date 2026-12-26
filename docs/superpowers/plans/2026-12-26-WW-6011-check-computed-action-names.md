@@ -122,7 +122,7 @@ Same command. Expected: exit 0.
 </action>
 ```
 
-plus `sourceWithNamespace` (chain params `namespace` = `${kind}`, `actionName` = `item-books`), `sourceWithSpace` (chain `actionName` = `item books`, no expression) and `sourceWithMethod` (chain `actionName` = `item-books!input`). `location` is a result type declared in the package for the nested test class `LocationResult extends StrutsResultSupport`, which records the final location it is given and renders nothing. `KindAction extends ActionSupport` has a `kind` property whose setter carries `@StrutsParameter`; the test supplies `kind` as a request parameter of the mock request.
+plus `sourceWithNamespace` (chain params `namespace` = `${kind}`, `actionName` = `item-books`), `sourceWithSpace` (chain `actionName` = `item books`, no expression) and `sourceWithMethod` (chain `actionName` = `item-books!input`). `location` is a result type declared in the package for the nested test class `LocationResult extends StrutsResultSupport`, which records the final location it is given and renders nothing. `KindAction extends ActionSupport` has a `kind` property; the test sets it on the action of the proxy before it executes the proxy.
 
 Each test loads the configuration, executes `source…` through `ActionProxyFactory.createActionProxy("/items", name, null, context, true, false)` and asserts:
 

@@ -817,6 +817,22 @@ public class DoubleSelectTest extends AbstractUITagTest {
         assertTrue(html.contains("countryGroup[0][0].setAttribute(\"title\",\"Paris\");"));
     }
 
+    public void testSecondListCssAndTitleRenderAnItemValueAsText() throws Exception {
+        DoubleSelectTag tag = franceWithParisTag();
+        setFranceWith(new Region("%{1 + 1}", "PA"));
+        tag.setDoubleListCssClass("name");
+        tag.setDoubleListCssStyle("name");
+        tag.setDoubleListTitle("name");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        String html = writer.toString();
+        assertTrue(html.contains("countryGroup[0][0].setAttribute(\"class\",\"%{1 + 1}\");"));
+        assertTrue(html.contains("countryGroup[0][0].setAttribute(\"style\",\"%{1 + 1}\");"));
+        assertTrue(html.contains("countryGroup[0][0].setAttribute(\"title\",\"%{1 + 1}\");"));
+    }
+
     public void testSecondListCssAndTitleAreEvaluatedOnce() throws Exception {
         ((TestAction) action).setFoo("key");
         DoubleSelectTag tag = franceWithParisTag();
@@ -840,8 +856,12 @@ public class DoubleSelectTest extends AbstractUITagTest {
     }
 
     private void setFranceWithParis() {
+        setFranceWith(new Region("Paris", "PA"));
+    }
+
+    private void setFranceWith(Region region) {
         List<Region> regions = new ArrayList<>();
-        regions.add(new Region("Paris", "PA"));
+        regions.add(region);
         List<Country> countries = new ArrayList<>();
         countries.add(new Country("France", "FR", regions));
         ((TestAction) action).setList2(countries);

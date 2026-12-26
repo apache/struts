@@ -176,43 +176,8 @@ public class ServletRedirectResult extends StrutsResultSupport implements Reflec
         HttpServletRequest request = ctx.getServletRequest();
         HttpServletResponse response = ctx.getServletResponse();
 
-        if (isPathUrl(finalLocation)) {
-            if (!finalLocation.startsWith("/")) {
-                ActionMapping mapping = actionMapper.getMapping(request, Dispatcher.getInstance().getConfigurationManager());
-                String namespace = null;
-                if (mapping != null) {
-                    namespace = mapping.getNamespace();
-                }
-
-                if (namespace != null && !namespace.isEmpty() && !"/".equals(namespace)) {
-                    finalLocation = namespace + "/" + finalLocation;
-                } else {
-                    finalLocation = "/" + finalLocation;
-                }
-            }
-
-            // if the URL's are relative to the servlet context, append the servlet context path
-            if (prependServletContext) {
-                finalLocation = contextPathProvider.getContextPath(request) + finalLocation;
-            }
-        }
-        ResultConfig resultConfig = invocation.getProxy().getConfig().getResults().get(invocation.getResultCode());
-        if (resultConfig != null) {
-            Map<String, String> resultConfigParams = resultConfig.getParams();
-
-            List<String> prohibitedResultParams = getProhibitedResultParams();
-            for (Map.Entry<String, String> e : resultConfigParams.entrySet()) {
-                if (!prohibitedResultParams.contains(e.getKey())) {
-                    Collection<String> values = conditionalParseCollection(e.getValue(), invocation, suppressEmptyParameters);
-                    if (!suppressEmptyParameters || !values.isEmpty()) {
-                        requestParameters.put(e.getKey(), values);
-                    }
-                }
-            }
-        }
-
-        StringBuilder tmpLocation = new StringBuilder(finalLocation);
-        queryStringBuilder.build(requestParameters, tmpLocation, "&");
+        StringBuilder tmpLocation = new StringBuilder(resolveLocation(finalLocation, request));
+        queryStringBuilder.build(collectQueryParameters(invocation), tmpLocation, "&");
 
         // add the anchor
         String finalAnchor = conditionalParse(anchor, invocation);
@@ -220,11 +185,42 @@ public class ServletRedirectResult extends StrutsResultSupport implements Reflec
             tmpLocation.append('#').append(finalAnchor);
         }
 
-        finalLocation = response.encodeRedirectURL(tmpLocation.toString());
+        String redirectUrl = response.encodeRedirectURL(tmpLocation.toString());
 
-        LOG.debug("Redirecting to finalLocation: {}", finalLocation);
+        LOG.debug("Redirecting to finalLocation: {}", redirectUrl);
 
-        sendRedirect(response, finalLocation);
+        sendRedirect(response, redirectUrl);
+    }
+
+    private String resolveLocation(String location, HttpServletRequest request) {
+        if (!isPathUrl(location)) {
+            return location;
+        }
+        String path = location.startsWith("/") ? location : currentNamespacePath(request) + location;
+        return prependServletContext ? contextPathProvider.getContextPath(request) + path : path;
+    }
+
+    private String currentNamespacePath(HttpServletRequest request) {
+        ActionMapping mapping = actionMapper.getMapping(request, Dispatcher.getInstance().getConfigurationManager());
+        String namespace = mapping == null ? null : mapping.getNamespace();
+        return namespace == null || namespace.isEmpty() || "/".equals(namespace) ? "/" : namespace + "/";
+    }
+
+    private Map<String, Object> collectQueryParameters(ActionInvocation invocation) {
+        Map<String, Object> queryParameters = new LinkedHashMap<>(requestParameters);
+        ResultConfig resultConfig = invocation.getProxy().getConfig().getResults().get(invocation.getResultCode());
+        if (resultConfig != null) {
+            List<String> prohibitedResultParams = getProhibitedResultParams();
+            for (Map.Entry<String, String> e : resultConfig.getParams().entrySet()) {
+                if (!prohibitedResultParams.contains(e.getKey())) {
+                    Collection<String> values = conditionalParseCollection(e.getValue(), invocation, suppressEmptyParameters);
+                    if (!suppressEmptyParameters || !values.isEmpty()) {
+                        queryParameters.put(e.getKey(), values);
+                    }
+                }
+            }
+        }
+        return queryParameters;
     }
 
     protected List<String> getProhibitedResultParams() {

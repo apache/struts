@@ -18,6 +18,7 @@
  */
 package org.apache.struts2.text;
 
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.struts2.util.ValueStack;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -89,7 +90,7 @@ public class CompositeTextProvider implements TextProvider {
      */
     @Override
     public String getText(String key) {
-        return getText(key, key, Collections.emptyList());
+        return ObjectUtils.getIfNull(getText(key, null, Collections.emptyList()), key);
     }
 
     /**
@@ -133,7 +134,7 @@ public class CompositeTextProvider implements TextProvider {
      */
     @Override
     public String getText(String key, List<?> args) {
-        return getText(key, key, args);
+        return ObjectUtils.getIfNull(getText(key, null, args), key);
     }
 
     /**
@@ -147,7 +148,7 @@ public class CompositeTextProvider implements TextProvider {
      */
     @Override
     public String getText(String key, String[] args) {
-        return getText(key, key, args);
+        return ObjectUtils.getIfNull(getText(key, null, args), key);
     }
 
 

@@ -22,7 +22,9 @@ import org.apache.struts2.ActionContext;
 import org.apache.struts2.XWorkTestCase;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 public class CompositeTextProviderTest extends XWorkTestCase {
@@ -38,6 +40,41 @@ public class CompositeTextProviderTest extends XWorkTestCase {
         assertEquals(textProvider.getText("car"), "This is a car");
         assertEquals(textProvider.getText("bike"), "This is a bike");
         assertEquals(textProvider.getText("someNonExistingKey"), "someNonExistingKey");
+    }
+
+    public void testMissingKeyIsReturnedAsWritten() {
+        assertReturnedAsWritten("it's.missing");
+        assertReturnedAsWritten("missing.{");
+        assertReturnedAsWritten("missing.{0}");
+        assertReturnedAsWritten("missing.${name}");
+    }
+
+    private void assertReturnedAsWritten(String key) {
+        assertEquals(key, textProvider.getText(key));
+        assertEquals(key, textProvider.getText(key, List.of("Santa")));
+        assertEquals(key, textProvider.getText(key, new String[]{"Santa"}));
+    }
+
+    public void testKeyMissingInTheFirstProviderIsAskedOfTheNext() {
+        TextProviderFactory tpf = container.getInstance(TextProviderFactory.class);
+        String key = "it's.only.in.the.second";
+        CompositeTextProvider composite = new CompositeTextProvider(new TextProvider[]{
+                tpf.createInstance(ResourceBundle.getBundle("org.apache.struts2.validator.CompositeTextProviderTestResourceBundle1")),
+                new StubTextProvider(Map.of(key, "from the second"))
+        });
+
+        assertEquals("from the second", composite.getText(key));
+        assertEquals("from the second", composite.getText(key, List.of("Santa")));
+        assertEquals("from the second", composite.getText(key, new String[]{"Santa"}));
+    }
+
+    public void testMessageEqualToItsKeyIsFound() {
+        CompositeTextProvider composite = new CompositeTextProvider(new TextProvider[]{
+                new StubTextProvider(Map.of("same", "same")),
+                new StubTextProvider(Map.of("same", "from the second"))
+        });
+
+        assertEquals("same", composite.getText("same"));
     }
 
     public void testGetTextWithDefaultValues() {

@@ -23,6 +23,7 @@ import com.opensymphony.xwork2.util.ValueStack;
 import org.apache.struts2.interceptor.parameter.StrutsParameter;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -203,6 +204,13 @@ public class ActionSupportTest extends XWorkTestCase {
         assertEquals("Hello World", mas.getText("hello", (List<?>) null));
 
         assertEquals("Hello World", mas.getText("hello", (String[]) null));
+    }
+
+    public void testGetTextReturnsAMissingKeyAsWritten() {
+        assertEquals("it's.missing", as.getText("it's.missing"));
+        assertEquals("missing.{", as.getText("missing.{"));
+        assertEquals("missing.{0}", as.getText("missing.{0}", Collections.singletonList("Santa")));
+        assertEquals("missing.{0}", as.getText("missing.{0}", new String[]{"Santa"}));
     }
 
     public void testGetTextsWithArgs() {

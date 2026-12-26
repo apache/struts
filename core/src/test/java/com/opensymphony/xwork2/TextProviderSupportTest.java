@@ -19,6 +19,7 @@
 package com.opensymphony.xwork2;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -38,6 +39,23 @@ public class TextProviderSupportTest extends XWorkTestCase {
     	assertFalse(tp.hasKey("not.in.bundle"));
     }
     
+    public void testMissingKeyIsReturnedAsWritten() {
+        assertReturnedAsWritten("it's.missing");
+        assertReturnedAsWritten("missing.{");
+        assertReturnedAsWritten("missing.{0}");
+        assertReturnedAsWritten("missing.${hello}");
+    }
+
+    private void assertReturnedAsWritten(String key) {
+        assertEquals(key, tp.getText(key));
+        assertEquals(key, tp.getText(key, Collections.singletonList("Santa")));
+        assertEquals(key, tp.getText(key, new String[]{"Santa"}));
+    }
+
+    public void testDefaultValueIsReadAsAMessageText() {
+        assertEquals("it's Santa", tp.getText("not.in.bundle", "it''s {0}", Collections.singletonList("Santa")));
+    }
+
     public void testSimpleGetTexts() throws Exception {
         assertEquals("Hello World", tp.getText("hello"));
         assertEquals("not.in.bundle", tp.getText("not.in.bundle"));

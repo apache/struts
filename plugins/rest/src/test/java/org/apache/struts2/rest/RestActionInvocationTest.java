@@ -264,6 +264,7 @@ public class RestActionInvocationTest {
         handlerManager.handlersByExtension.put("json", new JacksonJsonHandler());
         restActionInvocation.setMimeTypeHandlerSelector(handlerManager);
         request.setMethod("GET");
+        request.setServletPath("/dogs.json");
         request.setRequestURI("/dogs.json");
         ((RestAction) restActionInvocation.getAction()).model = List.of("Item");
         restActionInvocation.setResultCode("403");

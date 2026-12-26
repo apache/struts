@@ -41,6 +41,8 @@ import org.apache.struts2.result.LocationRecordingResult;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.junit.Assert.assertThrows;
+
 /**
  * Unit test for {@link ActionTag}.
  */
@@ -740,16 +742,11 @@ public class ActionTagTest extends AbstractTagTest {
         ActionTag tag = wildcardItemTag("%{1 + 1}");
         tag.setNamespace("/items");
         tag.setName("item-%{foo}");
-        tag.setRethrowException(true);
 
-        try {
-            tag.doStartTag();
-            tag.doEndTag();
-            fail("an action name outside the allowed pattern was run");
-        } catch (StrutsException e) {
-            assertEquals("Action tag target action name [item-%{1 + 1}] does not match struts.allowed.action.names",
-                    e.getCause().getMessage());
-        }
+        StrutsException failure = rethrownBy(tag);
+
+        assertEquals("Action tag target action name [item-%{1 + 1}] does not match struts.allowed.action.names",
+                failure.getCause().getMessage());
         assertNull(LocationRecordingResult.lastLocation());
     }
 
@@ -757,17 +754,12 @@ public class ActionTagTest extends AbstractTagTest {
         ActionTag tag = wildcardItemTag("a\nb");
         tag.setNamespace("/items");
         tag.setName("item-%{foo}");
-        tag.setRethrowException(true);
 
-        try {
-            tag.doStartTag();
-            tag.doEndTag();
-            fail("an action name outside the allowed pattern was run");
-        } catch (StrutsException e) {
-            assertEquals("Could not execute action: /items/item-a b", e.getMessage());
-            assertEquals("Action tag target action name [item-a b] does not match struts.allowed.action.names",
-                    e.getCause().getMessage());
-        }
+        StrutsException failure = rethrownBy(tag);
+
+        assertEquals("Could not execute action: /items/item-a b", failure.getMessage());
+        assertEquals("Action tag target action name [item-a b] does not match struts.allowed.action.names",
+                failure.getCause().getMessage());
     }
 
     public void testDoesNotRunARefusedNameWhenTheExceptionIsNotRethrown() throws Exception {
@@ -787,16 +779,11 @@ public class ActionTagTest extends AbstractTagTest {
         ActionTag tag = wildcardItemTag("%{1 + 1}");
         tag.setNamespace("%{foo}");
         tag.setName("item-books");
-        tag.setRethrowException(true);
 
-        try {
-            tag.doStartTag();
-            tag.doEndTag();
-            fail("a namespace outside the allowed pattern was used");
-        } catch (StrutsException e) {
-            assertEquals("Action tag target namespace [%{1 + 1}] does not match struts.allowed.namespace.names",
-                    e.getCause().getMessage());
-        }
+        StrutsException failure = rethrownBy(tag);
+
+        assertEquals("Action tag target namespace [%{1 + 1}] does not match struts.allowed.namespace.names",
+                failure.getCause().getMessage());
         assertNull(LocationRecordingResult.lastLocation());
     }
 
@@ -804,15 +791,18 @@ public class ActionTagTest extends AbstractTagTest {
         ActionTag tag = wildcardItemTag("books");
         tag.setNamespace("%{missing}");
         tag.setName("item-books");
-        tag.setRethrowException(true);
 
-        try {
+        StrutsException failure = rethrownBy(tag);
+
+        assertTrue(failure.getCause().getMessage(), failure.getCause().getMessage().startsWith("There is no Action mapped for"));
+    }
+
+    private StrutsException rethrownBy(ActionTag tag) {
+        tag.setRethrowException(true);
+        return assertThrows(StrutsException.class, () -> {
             tag.doStartTag();
             tag.doEndTag();
-            fail("the action is not in the namespace the tag fell back to");
-        } catch (StrutsException e) {
-            assertTrue(e.getCause().getMessage(), e.getCause().getMessage().startsWith("There is no Action mapped for"));
-        }
+        });
     }
 
     private ActionTag wildcardItemTag(String foo) throws Exception {

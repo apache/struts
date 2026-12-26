@@ -22,13 +22,11 @@ import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.ActionProxy;
 import org.apache.struts2.ActionProxyFactory;
-import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsException;
 import org.apache.struts2.dispatcher.mapper.ActionNameChecker;
 import org.apache.struts2.inject.Inject;
 import org.apache.struts2.util.TextParseUtil;
 import org.apache.struts2.util.ValueStack;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -52,10 +50,12 @@ import java.util.Set;
 *
 * <ul>
 *
-* <li><b>actionName (default)</b> - the name of the action that will be chained to</li>
+* <li><b>actionName (default)</b> - the name of the action that will be chained to; a name that does not match
+* <code>struts.allowed.action.names</code> is refused</li>
 *
 * <li><b>namespace</b> - used to determine which namespace the Action is in that we're chaining. If namespace is null,
-* this defaults to the current namespace</li>
+* this defaults to the current namespace; a namespace given here that does not match
+* <code>struts.allowed.namespace.names</code> is refused</li>
 *
 * <li><b>method</b> - used to specify another method on target action to be invoked.
 * If null, this defaults to execute method</li>
@@ -107,6 +107,7 @@ public class ActionChainResult implements NestedActionResult {
      * The action context key to save the chain history.
      */
     private static final String CHAIN_HISTORY = "CHAIN_HISTORY";
+    private static final String CHECK_OWNER = "Chain target";
 
     private ActionProxy proxy;
     private String actionName;
@@ -217,9 +218,10 @@ public class ActionChainResult implements NestedActionResult {
             throw new IllegalArgumentException("Invocation cannot be null!");
         }
 
-        String finalNamespace = namespace != null ? allowedNamespace(translateVariables(namespace)) : invocation.getProxy()
-                .getNamespace();
-        String finalActionName = allowedActionName(translateVariables(actionName));
+        String finalNamespace = namespace != null
+                ? actionNameChecker.requireAllowedNamespace(CHECK_OWNER, translateVariables(namespace))
+                : invocation.getProxy().getNamespace();
+        String finalActionName = actionNameChecker.requireAllowedActionName(CHECK_OWNER, translateVariables(actionName));
         String finalMethodName = methodName != null ? translateVariables(methodName) : null;
 
         if (isInChainHistory(finalNamespace, finalActionName, finalMethodName)) {
@@ -242,22 +244,6 @@ public class ActionChainResult implements NestedActionResult {
 
         proxy = actionProxyFactory.createActionProxy(finalNamespace, finalActionName, finalMethodName, extraContext);
         proxy.execute();
-    }
-
-    private String allowedNamespace(String targetNamespace) {
-        if (!actionNameChecker.isAllowedNamespace(targetNamespace)) {
-            throw new StrutsException("Chain target namespace [" + StringUtils.normalizeSpace(targetNamespace)
-                    + "] does not match " + StrutsConstants.STRUTS_ALLOWED_NAMESPACE_NAMES);
-        }
-        return targetNamespace;
-    }
-
-    private String allowedActionName(String targetActionName) {
-        if (!actionNameChecker.isAllowedActionName(targetActionName)) {
-            throw new StrutsException("Chain target action name [" + StringUtils.normalizeSpace(targetActionName)
-                    + "] does not match " + StrutsConstants.STRUTS_ALLOWED_ACTION_NAMES);
-        }
-        return targetActionName;
     }
 
     protected String translateVariables(String text) {

@@ -20,8 +20,12 @@ package org.apache.struts2.util;
 
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.XWorkTestCase;
+import org.apache.struts2.conversion.annotations.TypeConversion;
+import org.apache.struts2.conversion.impl.DefaultTypeConverter;
 import org.junit.Assert;
 
+import java.lang.reflect.Member;
+import java.lang.reflect.Proxy;
 import java.util.*;
 
 /**
@@ -241,6 +245,41 @@ public class TextParseUtilTest extends XWorkTestCase {
         Assert.assertEquals(2, collection.size());
     }
 
+    public void testTranslateVariablesCollectionEvaluatesANonCollectionOnce() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        CountingBean bean = new CountingBean();
+        stack.push(bean);
+
+        Collection<String> collection = TextParseUtil.translateVariablesCollection("${tick}", stack, true, null);
+
+        Assert.assertEquals(List.of("tick 1"), new ArrayList<>(collection));
+        Assert.assertEquals(1, bean.ticks);
+    }
+
+    public void testTranslateVariablesCollectionEvaluatesEachExpressionOfATextOnce() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        CountingBean bean = new CountingBean();
+        stack.push(bean);
+
+        Collection<String> collection = TextParseUtil.translateVariablesCollection("a ${tick} %{tick}", stack, true, null);
+
+        Assert.assertEquals(List.of("a tick 1 tick 2"), new ArrayList<>(collection));
+        Assert.assertEquals(2, bean.ticks);
+    }
+
+    public void testTranslateVariablesCollectionPassesOnlyExpressionValuesToTheEvaluator() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new HashMap<String, Object>() {{ put("name", "a b"); put("list", List.of("x y", "z")); }});
+        TextParseUtil.ParsedValueEvaluator upperCase = String::toUpperCase;
+
+        Assert.assertEquals(List.of("id A B"),
+                new ArrayList<>(TextParseUtil.translateVariablesCollection("id ${name}", stack, true, upperCase)));
+        Assert.assertEquals(List.of("X Y", "Z"),
+                new ArrayList<>(TextParseUtil.translateVariablesCollection("${list}", stack, true, upperCase)));
+        Assert.assertEquals(List.of("in [X Y, Z]"),
+                new ArrayList<>(TextParseUtil.translateVariablesCollection("in ${list}", stack, true, upperCase)));
+    }
+
     public void testTranslateVariablesCollectionWithExpressions() {
         ValueStack stack = ActionContext.getContext().getValueStack();
         final List<String> list = new ArrayList<String>() {{
@@ -260,4 +299,94 @@ public class TextParseUtilTest extends XWorkTestCase {
         Assert.assertEquals("%{val2}", collection.toArray()[1]);
     }
 
+    public void testTranslateVariablesCollectionUsesTheConverterOfTheProperty() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        ConvertedBean bean = new ConvertedBean();
+        stack.push(bean);
+
+        Assert.assertEquals(List.of("<5>"),
+                new ArrayList<>(TextParseUtil.translateVariablesCollection("${amount}", stack, true, null)));
+        Assert.assertEquals(1, bean.reads);
+        Assert.assertEquals(List.of("id <5>"),
+                new ArrayList<>(TextParseUtil.translateVariablesCollection("id ${amount}", stack, true, null)));
+        Assert.assertEquals(List.of("<none>"),
+                new ArrayList<>(TextParseUtil.translateVariablesCollection("${missingAmount}", stack, true, null)));
+        Assert.assertEquals(List.of("a", "b"),
+                new ArrayList<>(TextParseUtil.translateVariablesCollection("${amounts}", stack, true, null)));
+        Assert.assertEquals(List.of("in <[a, b]>"),
+                new ArrayList<>(TextParseUtil.translateVariablesCollection("in ${amounts}", stack, true, null)));
+    }
+
+    public void testTranslateVariablesCollectionOnAStackWithoutSelectiveConversion() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new ConvertedBean());
+        ValueStack plainStack = (ValueStack) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{ValueStack.class},
+                (proxy, method, args) -> method.invoke(stack, args));
+
+        Assert.assertEquals(List.of("<5>"),
+                new ArrayList<>(TextParseUtil.translateVariablesCollection("${amount}", plainStack, true, null)));
+        Assert.assertEquals(List.of("a", "b"),
+                new ArrayList<>(TextParseUtil.translateVariablesCollection("${amounts}", plainStack, true, null)));
+    }
+
+    public void testTranslateVariablesCollectionTakesANonCollectionValueAsOneText() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new HashMap<String, Object>() {{ put("name", "a b"); }});
+        TextParseUtil.ParsedValueEvaluator pair = value -> List.of(value, "k");
+
+        Assert.assertEquals(List.of("[a b, k]"),
+                new ArrayList<>(TextParseUtil.translateVariablesCollection("${name}", stack, true, pair)));
+    }
+
+    @SuppressWarnings("removal")
+    public void testTranslateVariablesCollectionReadsOnlyTheGivenOpenCharacters() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new HashMap<String, Object>() {{ put("name", "a b"); }});
+
+        Assert.assertEquals(List.of("%{name}"), new ArrayList<>(
+                TextParseUtil.translateVariablesCollection(new char[]{'$'}, "%{name}", stack, true, null, 1)));
+        Assert.assertEquals(List.of("a b"), new ArrayList<>(
+                TextParseUtil.translateVariablesCollection(new char[]{'$'}, "${name}", stack, true, null, 1)));
+        Assert.assertEquals(List.of("${name}"), new ArrayList<>(
+                TextParseUtil.translateVariablesCollection(new char[]{'$'}, "${name}", stack, true, null, 0)));
+    }
+
+    public static class Marked extends DefaultTypeConverter {
+        @Override
+        public Object convertValue(Map<String, Object> context, Object target, Member member, String propertyName,
+                                   Object value, Class toType) {
+            if (toType != String.class) {
+                return value;
+            }
+            return value == null ? "<none>" : "<" + value + ">";
+        }
+    }
+
+    public static class ConvertedBean {
+        private int reads;
+
+        @TypeConversion(converterClass = Marked.class)
+        public Integer getAmount() {
+            reads++;
+            return 5;
+        }
+
+        @TypeConversion(converterClass = Marked.class)
+        public Integer getMissingAmount() {
+            return null;
+        }
+
+        @TypeConversion(converterClass = Marked.class)
+        public List<String> getAmounts() {
+            return List.of("a", "b");
+        }
+    }
+
+    public static class CountingBean {
+        private int ticks;
+
+        public String getTick() {
+            return "tick " + (++ticks);
+        }
+    }
 }

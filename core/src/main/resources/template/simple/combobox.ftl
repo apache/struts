@@ -37,15 +37,15 @@
 	    <option value=""></option>
 	</#if>
     <@s.iterator value="attributes.list">
-    <#if attributes.listKey??>
+    <#if attributes.listKey?? && attributes.listKey != 'top'>
     	<#assign tmpListKey = stack.findString(attributes.listKey) />
     <#else>
-    	<#assign tmpListKey = stack.findString('top') />
+    	<#assign tmpListKey = stack.peekString() />
     </#if>
-    <#if attributes.listValue??>
+    <#if attributes.listValue?? && attributes.listValue != 'top'>
     	<#assign tmpListValue = stack.findString(attributes.listValue) />
     <#else>
-    	<#assign tmpListValue = stack.findString('top') />
+    	<#assign tmpListValue = stack.peekString() />
     </#if>
     <#if attributes.listCssClass??>
         <#if stack.findString(attributes.listCssClass)??>

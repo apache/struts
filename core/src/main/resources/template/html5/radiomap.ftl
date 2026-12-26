@@ -20,12 +20,12 @@
 -->
 <#include "/${attributes.templateDir}/${attributes.expandTheme}/controlheader.ftl" /><#rt/>
 <@s.iterator value="attributes.list">
-<#if attributes.listKey??>
+<#if attributes.listKey?? && attributes.listKey != 'top'>
  <#assign itemKey = stack.findValue(attributes.listKey)/><#t/>
  <#assign itemKeyStr = stack.findString(attributes.listKey)/><#t/>
 <#else>
- <#assign itemKey = stack.findValue('top')/><#t/>
- <#assign itemKeyStr = stack.findString('top')><#t/>
+ <#assign itemKey = stack.peek()/><#t/>
+ <#assign itemKeyStr = stack.peekString()><#t/>
 </#if>
 <#if attributes.listValueKey??>
 <#-- checks the valueStack for the 'valueKey.' The valueKey is then looked-up in the locale
@@ -36,10 +36,10 @@ file for it's localized value.  This is then used as a label -->
 <#else>
  <#assign itemValue = attributes.listValueKey /><#t/>
 </#if>
-<#elseif attributes.listValue??>
+<#elseif attributes.listValue?? && attributes.listValue != 'top'>
  <#assign itemValue = stack.findString(attributes.listValue)/><#t/>
 <#else>
- <#assign itemValue = stack.findString('top')/><#t/>
+ <#assign itemValue = stack.peekString()/><#t/>
 </#if>
 <#if attributes.listCssClass??>
 <#if stack.findString(attributes.listCssClass)??>

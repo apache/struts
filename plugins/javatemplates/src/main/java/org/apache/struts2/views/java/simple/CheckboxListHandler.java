@@ -54,11 +54,11 @@ public class CheckboxListHandler extends AbstractTagHandler implements TagGenera
                 stack.push(item);
 
                 // key
-                Object itemKey = findValue(listKey != null ? listKey : "top");
+                Object itemKey = findListItemValue(listKey);
                 String itemKeyStr = StringUtils.defaultString(itemKey == null ? null : itemKey.toString());
 
                 // value
-                Object itemValue = findValue(listValue != null ? listValue : "top");
+                Object itemValue = findListItemValue(listValue);
                 String itemValueStr = StringUtils.defaultString(itemValue == null ? null : itemValue
                         .toString());
 

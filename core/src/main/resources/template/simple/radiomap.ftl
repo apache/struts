@@ -19,12 +19,12 @@
  */
 -->
 <@s.iterator value="attributes.list">
-    <#if attributes.listKey??>
+    <#if attributes.listKey?? && attributes.listKey != 'top'>
         <#assign itemKey = stack.findValue(attributes.listKey)/>
         <#assign itemKeyStr = stack.findString(attributes.listKey)/>
     <#else>
-        <#assign itemKey = stack.findValue('top')/>
-        <#assign itemKeyStr = stack.findString('top')>
+        <#assign itemKey = stack.peek()/>
+        <#assign itemKeyStr = stack.peekString()>
     </#if>
     <#if attributes.listValueKey??>
         <#-- checks the valueStack for the 'valueKey.' The valueKey is then looked-up in the locale
@@ -35,10 +35,10 @@
         <#else>
             <#assign itemValue = attributes.listValueKey />
         </#if>
-    <#elseif attributes.listValue??>
+    <#elseif attributes.listValue?? && attributes.listValue != 'top'>
         <#assign itemValue = stack.findString(attributes.listValue)/>
     <#else>
-        <#assign itemValue = stack.findString('top')/>
+        <#assign itemValue = stack.peekString()/>
     </#if>
     <#if attributes.listCssClass??>
         <#if stack.findString(attributes.listCssClass)??>

@@ -92,7 +92,7 @@ public class Set extends ContextBean {
         Object o;
         if (value == null) {
             if (body == null) {
-                o = findValue("top");
+                o = stack.peek();
             } else {
                 o = body;
             }

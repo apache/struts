@@ -268,10 +268,12 @@ public class IteratorComponent extends ContextBean {
 
         ValueStack stack = getStack();
 
+        Object iteratorTarget;
         if (value == null && begin == null && end == null) {
-            value = "top";
+            iteratorTarget = stack.peek();
+        } else {
+            iteratorTarget = findValue(value);
         }
-        Object iteratorTarget = findValue(value);
         iterator = MakeIterator.convert(iteratorTarget);
 
         if (begin != null) {

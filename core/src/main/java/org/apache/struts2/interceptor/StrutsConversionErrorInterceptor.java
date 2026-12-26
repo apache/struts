@@ -78,7 +78,7 @@ public class StrutsConversionErrorInterceptor extends ConversionErrorInterceptor
         try {
             stack.push(value);
 
-            return escape(stack.findString("top"));
+            return escape(stack.peekString());
         } finally {
             stack.pop();
         }

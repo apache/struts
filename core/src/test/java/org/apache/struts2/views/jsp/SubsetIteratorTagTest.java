@@ -26,6 +26,7 @@ import org.apache.struts2.views.jsp.iterator.SubsetIteratorTag;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 
 /**
@@ -34,6 +35,22 @@ import java.util.List;
  */
 public class SubsetIteratorTagTest extends AbstractTagTest {
 
+
+    public void testNoSourceUsesStackTopNotTopExpression() throws Exception {
+        stack.push(List.of(1, 2));
+        stack.setExprOverrides(Map.of("top", "'overridden'"));
+
+        SubsetIteratorTag tag = new SubsetIteratorTag();
+        tag.setPageContext(pageContext);
+        tag.doStartTag();
+
+        Iterator subsetIterator = (Iterator) stack.peek();
+        tag.doEndTag();
+
+        assertEquals(1, subsetIterator.next());
+        assertEquals(2, subsetIterator.next());
+        assertFalse(subsetIterator.hasNext());
+    }
 
     public void testBasic() throws Exception {
         { // List as Source

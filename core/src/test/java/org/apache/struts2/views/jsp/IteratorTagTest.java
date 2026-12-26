@@ -42,6 +42,23 @@ public class IteratorTagTest extends AbstractUITagTest {
 
     private IteratorTag tag;
 
+    public void testNoValueIteratesStackTopNotTopExpression() throws Exception {
+        stack.push(List.of("a", "b"));
+        stack.setExprOverrides(Map.of("top", "'overridden'"));
+
+        int result = tag.doStartTag();
+        assertEquals(TagSupport.EVAL_BODY_INCLUDE, result);
+        assertEquals("a", stack.peek());
+
+        result = tag.doAfterBody();
+        assertEquals(TagSupport.EVAL_BODY_AGAIN, result);
+        assertEquals("b", stack.peek());
+
+        result = tag.doAfterBody();
+        assertEquals(TagSupport.SKIP_BODY, result);
+        tag.doEndTag();
+    }
+
     public void testIteratingWithIdSpecified() throws Exception {
         List<String> list = new ArrayList<>();
         list.add("one");

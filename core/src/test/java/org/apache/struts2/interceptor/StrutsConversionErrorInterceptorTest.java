@@ -64,6 +64,14 @@ public class StrutsConversionErrorInterceptorTest extends StrutsInternalTestCase
         assertNull(action.getFieldErrors().get("baz"));
     }
 
+    public void testOverrideExprUsesValueNotTopExpression() {
+        stack.setExprOverrides(Map.of("top", "'overridden'"));
+
+        Object expr = interceptor.getOverrideExpr(invocation, "abc");
+
+        assertEquals("\"abc\"", expr);
+    }
+
     public void testFieldErrorAdded() throws Exception {
         conversionErrors.put("foo", new ConversionData("bar", Integer.class));
 

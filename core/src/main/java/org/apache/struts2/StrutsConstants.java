@@ -799,6 +799,12 @@ public final class StrutsConstants {
      */
     public static final String STRUTS_CONTEXT_PATH_PROVIDER = "struts.contextPathProvider";
     /**
+     * The {@link org.apache.struts2.dispatcher.mapper.ActionNameChecker} implementation class
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_ACTION_NAME_CHECKER = "struts.actionNameChecker";
+    /**
      * Default action name to use when action didn't match the whitelist
      */
     public static final String STRUTS_DEFAULT_ACTION_NAME = "struts.default.action.name";

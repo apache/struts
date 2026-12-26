@@ -49,6 +49,7 @@ import org.apache.struts2.conversion.impl.XWorkConverter;
 import org.apache.struts2.dispatcher.DispatcherErrorHandler;
 import org.apache.struts2.dispatcher.StaticContentLoader;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
+import org.apache.struts2.dispatcher.mapper.ActionNameChecker;
 import org.apache.struts2.dispatcher.multipart.MultiPartRequest;
 import org.apache.struts2.factory.ActionFactory;
 import org.apache.struts2.factory.ConverterFactory;
@@ -274,6 +275,12 @@ import org.apache.struts2.webjars.WebJarUrlProvider;
  *     <td>Provides the context path put in front of generated URLs</td>
  *   </tr>
  *   <tr>
+ *     <td>org.apache.struts2.dispatcher.mapper.ActionNameChecker</td>
+ *     <td>struts.actionNameChecker</td>
+ *     <td>singleton</td>
+ *     <td>Checks an action name and a namespace against the allowed patterns</td>
+ *   </tr>
+ *   <tr>
  *     <td>org.apache.struts2.FileManagerFactory</td>
  *     <td>struts.fileManagerFactory</td>
  *     <td>singleton</td>
@@ -468,6 +475,7 @@ public class StrutsBeanSelectionProvider extends AbstractBeanSelectionProvider {
         alias(UnknownHandlerManager.class, StrutsConstants.STRUTS_UNKNOWN_HANDLER_MANAGER, builder, props);
         alias(UrlHelper.class, StrutsConstants.STRUTS_URL_HELPER, builder, props);
         alias(ContextPathProvider.class, StrutsConstants.STRUTS_CONTEXT_PATH_PROVIDER, builder, props);
+        alias(ActionNameChecker.class, StrutsConstants.STRUTS_ACTION_NAME_CHECKER, builder, props);
 
         alias(TextParser.class, StrutsConstants.STRUTS_EXPRESSION_PARSER, builder, props);
         alias(MessageTemplateParserFactory.class, StrutsConstants.STRUTS_MESSAGE_TEMPLATE_PARSER_FACTORY, builder, props);

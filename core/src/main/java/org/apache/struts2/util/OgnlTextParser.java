@@ -25,6 +25,7 @@ import org.apache.struts2.text.template.TemplateNode.Expression;
 import org.apache.struts2.text.template.TemplateNode.Literal;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * OGNL implementation of {@link TextParser}. The text is cut at its expressions once; each expression is
@@ -54,10 +55,22 @@ public class OgnlTextParser implements TextParser {
             return expression == null ? "" : expression;
         }
         List<TemplateNode> nodes = messageTemplateParserFactory.expressionParser(openChars).parse(expression).nodes();
-        if (nodes.size() == 1 && nodes.get(0) instanceof Expression only) {
-            Object value = evaluator.evaluate(only.expression());
+        Optional<Expression> wholeText = singleExpression(nodes);
+        if (wholeText.isPresent()) {
+            Object value = evaluator.evaluate(wholeText.get().expression());
             return value == null ? "" : value;
         }
+        return joined(nodes, evaluator);
+    }
+
+    private static Optional<Expression> singleExpression(List<TemplateNode> nodes) {
+        if (nodes.size() == 1 && nodes.get(0) instanceof Expression only) {
+            return Optional.of(only);
+        }
+        return Optional.empty();
+    }
+
+    private static String joined(List<TemplateNode> nodes, TextParseUtil.ParsedValueEvaluator evaluator) {
         StringBuilder text = new StringBuilder();
         for (TemplateNode node : nodes) {
             if (node instanceof Literal literal) {

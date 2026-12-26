@@ -31,9 +31,9 @@ import org.apache.struts2.TestBean;
 import org.apache.struts2.XWorkTestCase;
 import org.apache.struts2.config.ConfigurationException;
 import org.apache.struts2.config.DefaultPropertiesProvider;
+import org.apache.struts2.conversion.AngleBracketConverter;
 import org.apache.struts2.conversion.annotations.TypeConversion;
 import org.apache.struts2.conversion.impl.ConversionData;
-import org.apache.struts2.conversion.impl.DefaultTypeConverter;
 import org.apache.struts2.conversion.impl.XWorkConverter;
 import org.apache.struts2.inject.ContainerBuilder;
 import org.apache.struts2.ognl.accessor.RootAccessor;
@@ -55,7 +55,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.lang.reflect.Member;
 import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -1489,9 +1488,9 @@ public class OgnlValueStackTest extends XWorkTestCase {
     }
 
     public void testFindValueWithoutATypeKeepsEveryValue() {
-        vs.push(new SelectivelyConverted());
+        vs.push(Map.of("plain", 5));
 
-        assertEquals(5, vs.findValue("amount", null, value -> false));
+        assertEquals(5, vs.findValue("plain", null, value -> false));
     }
 
     public void testFindValueThatKeepsValuesRefusesWhatTheTypedLookupRefuses() {
@@ -1503,25 +1502,26 @@ public class OgnlValueStackTest extends XWorkTestCase {
         assertNull(vs.findValue(staticCall, String.class, value -> false));
     }
 
-    public static class Marked extends DefaultTypeConverter {
-        @Override
-        public Object convertValue(Map<String, Object> context, Object target, Member member, String propertyName,
-                                   Object value, Class toType) {
-            return toType == String.class ? "<" + value + ">" : value;
-        }
+    public void testFindValueThatKeepsValuesRefusesAnEvaluatedExpression() {
+        vs.push(new SelectivelyConverted());
+        String evaluated = "(\"amount\")(top)";
+
+        assertNull(vs.findValue(evaluated, String.class));
+        assertNull(vs.findValue(evaluated, String.class, value -> true));
+        assertNull(vs.findValue(evaluated, String.class, value -> false));
     }
 
     public static class SelectivelyConverted {
         private final List<String> names = List.of("a", "b");
         private int reads;
 
-        @TypeConversion(converterClass = Marked.class)
+        @TypeConversion(converterClass = AngleBracketConverter.class)
         public Integer getAmount() {
             reads++;
             return 5;
         }
 
-        @TypeConversion(converterClass = Marked.class)
+        @TypeConversion(converterClass = AngleBracketConverter.class)
         public List<String> getNames() {
             return names;
         }

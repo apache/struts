@@ -287,6 +287,10 @@ public class TextParseUtil {
     }
 
     private record FoundCollection(Collection<?> elements) {
+        @Override
+        public String toString() {
+            return elements.toString();
+        }
     }
 
     /**

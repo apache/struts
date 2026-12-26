@@ -20,6 +20,7 @@ package org.apache.struts2.util;
 
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.XWorkTestCase;
+import org.apache.struts2.conversion.AngleBracketConverter;
 import org.apache.struts2.conversion.annotations.TypeConversion;
 import org.apache.struts2.conversion.impl.DefaultTypeConverter;
 import org.junit.Assert;
@@ -317,6 +318,14 @@ public class TextParseUtilTest extends XWorkTestCase {
                 new ArrayList<>(TextParseUtil.translateVariablesCollection("in ${amounts}", stack, true, null)));
     }
 
+    public void testTranslateVariablesCollectionTakesACollectionOfAConverterAsOneText() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new ConvertedBean());
+
+        Assert.assertEquals(List.of("[c1, d1]"),
+                new ArrayList<>(TextParseUtil.translateVariablesCollection("${parts}", stack, true, null)));
+    }
+
     public void testTranslateVariablesCollectionOnAStackWithoutSelectiveConversion() {
         ValueStack stack = ActionContext.getContext().getValueStack();
         stack.push(new ConvertedBean());
@@ -351,34 +360,36 @@ public class TextParseUtilTest extends XWorkTestCase {
                 TextParseUtil.translateVariablesCollection(new char[]{'$'}, "${name}", stack, true, null, 0)));
     }
 
-    public static class Marked extends DefaultTypeConverter {
+    public static class PairConverter extends DefaultTypeConverter {
         @Override
         public Object convertValue(Map<String, Object> context, Object target, Member member, String propertyName,
                                    Object value, Class toType) {
-            if (toType != String.class) {
-                return value;
-            }
-            return value == null ? "<none>" : "<" + value + ">";
+            return toType == String.class ? List.of("c" + value, "d" + value) : value;
         }
     }
 
     public static class ConvertedBean {
         private int reads;
 
-        @TypeConversion(converterClass = Marked.class)
+        @TypeConversion(converterClass = AngleBracketConverter.class)
         public Integer getAmount() {
             reads++;
             return 5;
         }
 
-        @TypeConversion(converterClass = Marked.class)
+        @TypeConversion(converterClass = AngleBracketConverter.class)
         public Integer getMissingAmount() {
             return null;
         }
 
-        @TypeConversion(converterClass = Marked.class)
+        @TypeConversion(converterClass = AngleBracketConverter.class)
         public List<String> getAmounts() {
             return List.of("a", "b");
+        }
+
+        @TypeConversion(converterClass = PairConverter.class)
+        public Integer getParts() {
+            return 1;
         }
     }
 

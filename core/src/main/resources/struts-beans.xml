@@ -154,6 +154,8 @@
           class="org.apache.struts2.views.util.DefaultUrlHelper"/>
     <bean type="org.apache.struts2.url.ContextPathProvider" name="struts"
           class="org.apache.struts2.url.StrutsContextPathProvider" scope="singleton"/>
+    <bean type="org.apache.struts2.dispatcher.mapper.ActionNameChecker" name="struts"
+          class="org.apache.struts2.dispatcher.mapper.StrutsActionNameChecker" scope="singleton"/>
 
     <bean type="org.apache.struts2.util.ValueStackFactory" name="struts"
           class="org.apache.struts2.ognl.OgnlValueStackFactory"/>

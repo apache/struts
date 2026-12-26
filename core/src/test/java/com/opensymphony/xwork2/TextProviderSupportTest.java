@@ -52,6 +52,12 @@ public class TextProviderSupportTest extends XWorkTestCase {
         assertEquals(key, tp.getText(key, new String[]{"Santa"}));
     }
 
+    public void testFoundMessageThatShowsOnlyAnAbsentArgumentIsNoText() {
+        assertNull(tp.getText("only.argument", Collections.singletonList(null)));
+        assertNull(tp.getText("only.argument", new String[]{null}));
+        assertNull(tp.getText("only.argument", "this is default", Collections.singletonList(null)));
+    }
+
     public void testDefaultValueIsReadAsAMessageText() {
         assertEquals("it's Santa", tp.getText("not.in.bundle", "it''s {0}", Collections.singletonList("Santa")));
     }

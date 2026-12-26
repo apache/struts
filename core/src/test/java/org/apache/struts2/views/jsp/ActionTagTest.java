@@ -753,6 +753,23 @@ public class ActionTagTest extends AbstractTagTest {
         assertNull(LocationRecordingResult.lastLocation());
     }
 
+    public void testReportsARefusedNameOnOneLine() throws Exception {
+        ActionTag tag = wildcardItemTag("a\nb");
+        tag.setNamespace("/items");
+        tag.setName("item-%{foo}");
+        tag.setRethrowException(true);
+
+        try {
+            tag.doStartTag();
+            tag.doEndTag();
+            fail("an action name outside the allowed pattern was run");
+        } catch (StrutsException e) {
+            assertEquals("Could not execute action: /items/item-a b", e.getMessage());
+            assertEquals("Action tag target action name [item-a b] does not match struts.allowed.action.names",
+                    e.getCause().getMessage());
+        }
+    }
+
     public void testDoesNotRunARefusedNameWhenTheExceptionIsNotRethrown() throws Exception {
         ActionTag tag = wildcardItemTag("%{1 + 1}");
         tag.setNamespace("/items");

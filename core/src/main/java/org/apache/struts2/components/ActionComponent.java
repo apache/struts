@@ -273,7 +273,7 @@ public class ActionComponent extends ContextBean {
             proxy.execute();
 
         } catch (Exception e) {
-            String message = "Could not execute action: " + namespace + "/" + actualName;
+            String message = "Could not execute action: " + StringUtils.normalizeSpace(namespace + "/" + actualName);
             LOG.error(message, e);
             if (rethrowException) {
                 throw new StrutsException(message, e);

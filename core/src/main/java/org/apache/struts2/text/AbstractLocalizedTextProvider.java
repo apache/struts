@@ -89,8 +89,8 @@ abstract class AbstractLocalizedTextProvider implements LocalizedTextProvider {
     private static final String EXPRESSION_OPEN_CHARS = "$%";
     private static final String NO_OPEN_CHARS = "";
 
-    private transient MessageTemplateParserFactory messageTemplateParserFactory = new StrutsMessageTemplateParserFactory();
-    private transient MessageTemplateRenderer messageTemplateRenderer = new StrutsMessageTemplateRenderer();
+    private transient MessageTemplateParserFactory messageTemplateParserFactory;
+    private transient MessageTemplateRenderer messageTemplateRenderer;
 
     private volatile CacheType i18nCacheType = CacheType.WTLFU;
     private volatile int i18nCacheMaxSize = DEFAULT_I18N_CACHE_MAX_SIZE;

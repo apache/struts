@@ -20,6 +20,7 @@ package org.apache.struts2;
 
 import com.mockobjects.dynamic.Mock;
 import org.apache.struts2.config.providers.XmlConfigurationProvider;
+import org.apache.struts2.dispatcher.mapper.ActionNameChecker;
 import org.apache.struts2.mock.MockResult;
 import org.apache.struts2.result.ActionChainResult;
 import org.apache.struts2.util.ValueStack;
@@ -47,6 +48,7 @@ public class ChainResultTest extends XWorkTestCase {
 
     public void testNamespaceAndActionExpressionEvaluation() throws Exception {
         ActionChainResult result = new ActionChainResult();
+        result.setActionNameChecker(container.getInstance(ActionNameChecker.class));
         result.setActionName("${actionName}");
         result.setNamespace("${namespace}");
 
@@ -81,6 +83,7 @@ public class ChainResultTest extends XWorkTestCase {
 
     public void testActionNameIsBuiltFromThePropertyValueWhenTheStackHasAnOverride() throws Exception {
         ActionChainResult result = new ActionChainResult();
+        result.setActionNameChecker(container.getInstance(ActionNameChecker.class));
         result.setActionName("${actionName}");
         result.setNamespace("${namespace}");
 
@@ -115,6 +118,7 @@ public class ChainResultTest extends XWorkTestCase {
 
     public void testWithNoNamespace() throws Exception {
         ActionChainResult result = new ActionChainResult();
+        result.setActionNameChecker(container.getInstance(ActionNameChecker.class));
         result.setActionName("${actionName}");
 
         String expectedActionName = "testActionName";
@@ -161,13 +165,26 @@ public class ChainResultTest extends XWorkTestCase {
 
     public void testNamespaceChain() throws Exception {
         ActionProxy proxy = actionProxyFactory.createActionProxy(null, "chain_with_namespace", null, null);
-        ((SimpleAction)proxy.getAction()).setBlah("%{foo}");
+        ((SimpleAction)proxy.getAction()).setBlah("/other");
 
         proxy.execute();
 
         assertTrue(proxy.getInvocation().getResult() instanceof MockResult);
         MockResult result = (MockResult) proxy.getInvocation().getResult();
-        assertEquals("%{foo}", result.getInvocation().getProxy().getNamespace());
+        assertEquals("/other", result.getInvocation().getProxy().getNamespace());
+    }
+
+    public void testNamespaceChainRefusesANamespaceOutsideTheAllowedPattern() {
+        ActionProxy proxy = actionProxyFactory.createActionProxy(null, "chain_with_namespace", null, null);
+        ((SimpleAction)proxy.getAction()).setBlah("%{foo}");
+
+        try {
+            proxy.execute();
+            fail("a namespace outside the allowed pattern was chained to");
+        } catch (Exception e) {
+            assertEquals(StrutsException.class, e.getClass());
+            assertEquals("Chain target namespace [%{foo}] does not match struts.allowed.namespace.names", e.getMessage());
+        }
     }
 
     private static class NamespaceActionNameTestActionProxyFactory implements ActionProxyFactory {

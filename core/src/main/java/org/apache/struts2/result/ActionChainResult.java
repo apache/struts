@@ -22,10 +22,13 @@ import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.ActionProxy;
 import org.apache.struts2.ActionProxyFactory;
+import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsException;
+import org.apache.struts2.dispatcher.mapper.ActionNameChecker;
 import org.apache.struts2.inject.Inject;
 import org.apache.struts2.util.TextParseUtil;
 import org.apache.struts2.util.ValueStack;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -118,6 +121,7 @@ public class ActionChainResult implements NestedActionResult {
     private String skipActions;
 
     private ActionProxyFactory actionProxyFactory;
+    private ActionNameChecker actionNameChecker;
 
     public ActionChainResult() {
         super();
@@ -142,6 +146,11 @@ public class ActionChainResult implements NestedActionResult {
     @Inject
     public void setActionProxyFactory(ActionProxyFactory actionProxyFactory) {
         this.actionProxyFactory = actionProxyFactory;
+    }
+
+    @Inject
+    public void setActionNameChecker(ActionNameChecker actionNameChecker) {
+        this.actionNameChecker = actionNameChecker;
     }
 
     /**
@@ -208,9 +217,9 @@ public class ActionChainResult implements NestedActionResult {
             throw new IllegalArgumentException("Invocation cannot be null!");
         }
 
-        String finalNamespace = namespace != null ? translateVariables(namespace) : invocation.getProxy()
+        String finalNamespace = namespace != null ? allowedNamespace(translateVariables(namespace)) : invocation.getProxy()
                 .getNamespace();
-        String finalActionName = translateVariables(actionName);
+        String finalActionName = allowedActionName(translateVariables(actionName));
         String finalMethodName = methodName != null ? translateVariables(methodName) : null;
 
         if (isInChainHistory(finalNamespace, finalActionName, finalMethodName)) {
@@ -233,6 +242,22 @@ public class ActionChainResult implements NestedActionResult {
 
         proxy = actionProxyFactory.createActionProxy(finalNamespace, finalActionName, finalMethodName, extraContext);
         proxy.execute();
+    }
+
+    private String allowedNamespace(String targetNamespace) {
+        if (!actionNameChecker.isAllowedNamespace(targetNamespace)) {
+            throw new StrutsException("Chain target namespace [" + StringUtils.normalizeSpace(targetNamespace)
+                    + "] does not match " + StrutsConstants.STRUTS_ALLOWED_NAMESPACE_NAMES);
+        }
+        return targetNamespace;
+    }
+
+    private String allowedActionName(String targetActionName) {
+        if (!actionNameChecker.isAllowedActionName(targetActionName)) {
+            throw new StrutsException("Chain target action name [" + StringUtils.normalizeSpace(targetActionName)
+                    + "] does not match " + StrutsConstants.STRUTS_ALLOWED_ACTION_NAMES);
+        }
+        return targetActionName;
     }
 
     protected String translateVariables(String text) {

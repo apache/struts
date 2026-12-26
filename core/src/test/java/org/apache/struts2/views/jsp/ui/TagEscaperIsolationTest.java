@@ -18,11 +18,18 @@
  */
 package org.apache.struts2.views.jsp.ui;
 
+import freemarker.template.Configuration;
+import freemarker.template.Template;
 import org.apache.struts2.TestAction;
 import org.apache.struts2.components.escape.EscapeConfig;
 import org.apache.struts2.components.escape.TagEscaper;
+import org.apache.struts2.views.freemarker.tags.PropertyModel;
+import org.apache.struts2.views.freemarker.tags.TextModel;
 import org.apache.struts2.views.jsp.AbstractUITagTest;
 import org.apache.struts2.views.jsp.PropertyTag;
+import org.apache.struts2.views.jsp.TextTag;
+
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,6 +58,51 @@ public class TagEscaperIsolationTest extends AbstractUITagTest {
         tag.doEndTag();
 
         assertThat(writer.toString()).isEqualTo(MARKER);
+    }
+
+    public void testPerTagChoiceDoesNotChangeTheDefault() throws Exception {
+        PropertyTag tag = new PropertyTag();
+        tag.setPageContext(pageContext);
+        tag.setPerformClearTagStateForTagPoolingServers(true);
+        tag.setValue("foo");
+        tag.setEscaper("struts");
+        tag.doStartTag();
+        tag.doEndTag();
+        tag.setPageContext(pageContext);
+        tag.setValue("foo");
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertThat(writer.toString()).contains("&lt;b&gt;").endsWith(MARKER);
+    }
+
+    public void testTextTagClearsLocalEscaperWhenPooled() throws Exception {
+        TextTag tag = new TextTag();
+        tag.setPageContext(pageContext);
+        tag.setPerformClearTagStateForTagPoolingServers(true);
+        tag.setName("foo.escape.html");
+        tag.setEscaper("struts");
+        tag.setEscapeHtml(true);
+        tag.doStartTag();
+        tag.doEndTag();
+        tag.setPageContext(pageContext);
+        tag.setName("foo.escape.html");
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertThat(writer.toString()).isEqualTo("1 &lt; 2" + MARKER);
+    }
+
+    public void testFreeMarkerChoosesEscaperForEachTag() throws Exception {
+        String source = """
+                <@property value="foo" escaper="struts"/>|<@property value="foo"/>|\
+                <@text name="foo.escape.html" escaper="struts" escapeHtml=true/>|<@text name="foo.escape.html"/>""";
+        Template template = new Template("named-escapers", source, new Configuration(Configuration.VERSION_2_3_34));
+        template.process(Map.of(
+                "property", new PropertyModel(stack, request, response),
+                "text", new TextModel(stack, request, response)), writer);
+
+        assertThat(writer.toString()).isEqualTo("it's &lt;b&gt;|" + MARKER + "|1 &lt; 2|" + MARKER);
     }
 
     public void testSimpleTextareaValueBypassesTheEscaper() throws Exception {

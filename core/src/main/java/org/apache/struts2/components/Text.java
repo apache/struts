@@ -71,6 +71,7 @@ import java.util.List;
  *
  * <ul>
  *      <li>name* (String) - the i18n message key</li>
+ *      <li>escaper (String) - Literal name of a TagEscaper bean for this tag. Defaults to struts.tag.escaper. Unknown names are rejected</li>
  *      <li>escapeHtml (Boolean) - Escape HTML. Defaults to false. When false the value is emitted as raw HTML, an XSS risk unless the value is trusted</li>
  *      <li>escapeJavaScript (Boolean) - Escape for a JavaScript string literal, applied after HTML escaping and before XML escaping when those are set (escapeXml replaces HTML escaping). Escapes / as \/, so &lt;/b&gt; becomes &lt;\/b&gt;. Defaults to false</li>
  *      <li>escapeXml (Boolean) - Escape XML, replacing HTML escaping. Defaults to false</li>
@@ -145,6 +146,7 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
     private boolean escapeHtmlParams = false;
 
     private TagEscaper tagEscaper;
+    private String escaper;
 
     public Text(ValueStack stack) {
         super(stack);
@@ -210,6 +212,7 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
 
     @Override
     public boolean end(Writer writer, String body) {
+        TagEscaper selected = TagEscaperSelector.resolve(this, tagEscaper, escaper);
         actualName = findString(name, "name", "You must specify the i18n key. Example: welcome.header");
         String defaultMessage;
         if (StringUtils.isNotEmpty(body)) {
@@ -218,12 +221,12 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
             defaultMessage = actualName;
         }
 
-        String msg = TextProviderHelper.getText(actualName, defaultMessage, prepareParams(), getStack());
+        String msg = TextProviderHelper.getText(actualName, defaultMessage, prepareParams(selected), getStack());
 
         if (msg != null) {
             try {
                 if (getVar() == null) {
-                    writer.write(prepare(msg));
+                    writer.write(prepare(msg, selected));
                 } else {
                     putInContext(msg);
                 }
@@ -257,7 +260,7 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
         this.tagEscaper = tagEscaper;
     }
 
-    private List<Object> prepareParams() {
+    private List<Object> prepareParams(TagEscaper selected) {
         if (!escapeHtmlParams || escapeHtml || escapeXml || values.isEmpty()) {
             return values;
         }
@@ -267,7 +270,7 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
                 .build();
         List<Object> escaped = new ArrayList<>(values.size());
         for (Object value : values) {
-            escaped.add(keepsFormatting(value) ? value : tagEscaper.escape(config, value.toString()));
+            escaped.add(keepsFormatting(value) ? value : selected.escape(config, value.toString()));
         }
         return escaped;
     }
@@ -276,13 +279,22 @@ public class Text extends ContextBean implements Param.UnnamedParametric {
         return value == null || value instanceof java.lang.Number || value instanceof java.util.Date || value instanceof Calendar;
     }
 
-    private String prepare(String value) {
+    /**
+     * @param escaper the literal name of a registered {@link TagEscaper} for this tag
+     * @since 7.6.0
+     */
+    @StrutsTagAttribute(description="Literal name of a TagEscaper bean for this tag. Defaults to struts.tag.escaper. Unknown names are rejected")
+    public void setEscaper(String escaper) {
+        this.escaper = escaper;
+    }
+
+    private String prepare(String value, TagEscaper selected) {
         EscapeConfig config = EscapeConfig.builder(TagOrigin.TEXT)
                 .html(escapeHtml)
                 .javaScript(escapeJavaScript)
                 .xml(escapeXml)
                 .csv(escapeCsv)
                 .build();
-        return tagEscaper.escape(config, value);
+        return selected.escape(config, value);
     }
 }

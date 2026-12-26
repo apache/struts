@@ -50,8 +50,8 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
 
     protected LocalizedTextProvider localizedTextProvider;
 
-    private transient MessageTemplateParserFactory messageTemplateParserFactory = new StrutsMessageTemplateParserFactory();
-    private transient MessageTemplateRenderer messageTemplateRenderer = new StrutsMessageTemplateRenderer();
+    private transient MessageTemplateParserFactory messageTemplateParserFactory;
+    private transient MessageTemplateRenderer messageTemplateRenderer;
 
     public DefaultTextProvider() {
     }

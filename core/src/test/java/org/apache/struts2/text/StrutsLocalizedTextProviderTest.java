@@ -32,6 +32,8 @@ import org.apache.struts2.config.providers.XmlConfigurationProvider;
 import org.apache.struts2.interceptor.parameter.StrutsParameter;
 import org.apache.struts2.test.ModelDrivenAction2;
 import org.apache.struts2.test.TestBean2;
+import org.apache.struts2.text.template.StrutsMessageTemplateParserFactory;
+import org.apache.struts2.text.template.StrutsMessageTemplateRenderer;
 import org.apache.struts2.util.Bar;
 import org.apache.struts2.util.ValueStack;
 
@@ -1112,6 +1114,11 @@ public class StrutsLocalizedTextProviderTest extends XWorkTestCase {
          * field's value is updated to match it exactly.
          */
         private static final String RELOADED = "org.apache.struts2.util.LocalizedTextProvider.reloaded";
+
+        TestStrutsLocalizedTextProvider() {
+            setMessageTemplateParserFactory(new StrutsMessageTemplateParserFactory());
+            setMessageTemplateRenderer(new StrutsMessageTemplateRenderer());
+        }
 
         public void callClearBundleWithLocale(String bundleName, Locale locale) {
             super.clearBundle(bundleName, locale);

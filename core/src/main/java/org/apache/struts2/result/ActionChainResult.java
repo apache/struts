@@ -149,6 +149,10 @@ public class ActionChainResult implements NestedActionResult {
         this.actionProxyFactory = actionProxyFactory;
     }
 
+    /**
+     * @param actionNameChecker checks the action name and the namespace of the target
+     * @since 7.6.0
+     */
     @Inject
     public void setActionNameChecker(ActionNameChecker actionNameChecker) {
         this.actionNameChecker = actionNameChecker;

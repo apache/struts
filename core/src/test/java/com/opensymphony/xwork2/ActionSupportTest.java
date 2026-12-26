@@ -206,6 +206,14 @@ public class ActionSupportTest extends XWorkTestCase {
         assertEquals("Hello World", mas.getText("hello", (String[]) null));
     }
 
+    public void testGetTextGivesNoTextForAMessageOfTheActionThatRendersAsNothing() {
+        ActionContext.getContext().withLocale(new Locale("da"));
+        MyActionSupport action = container.inject(MyActionSupport.class);
+
+        assertNull(action.getText("format.number", Collections.singletonList(null)));
+        assertEquals("1,5", action.getText("format.number", Collections.singletonList(1.5)));
+    }
+
     public void testGetTextReturnsAMissingKeyAsWritten() {
         assertEquals("it's.missing", as.getText("it's.missing"));
         assertEquals("missing.{", as.getText("missing.{"));

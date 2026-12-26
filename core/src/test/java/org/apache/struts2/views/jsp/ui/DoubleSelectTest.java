@@ -802,6 +802,37 @@ public class DoubleSelectTest extends AbstractUITagTest {
         assertEquals(1, StringUtils.countMatches(writer.toString(), " data-count=\"5\""));
     }
 
+    public void testSecondListCssAndTitleAreReadFromEachItem() throws Exception {
+        DoubleSelectTag tag = franceWithParisTag();
+        tag.setDoubleListCssClass("name");
+        tag.setDoubleListCssStyle("key");
+        tag.setDoubleListTitle("name");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        String html = writer.toString();
+        assertTrue(html.contains("countryGroup[0][0].setAttribute(\"class\",\"Paris\");"));
+        assertTrue(html.contains("countryGroup[0][0].setAttribute(\"style\",\"PA\");"));
+        assertTrue(html.contains("countryGroup[0][0].setAttribute(\"title\",\"Paris\");"));
+    }
+
+    public void testSecondListCssAndTitleAreEvaluatedOnce() throws Exception {
+        ((TestAction) action).setFoo("key");
+        DoubleSelectTag tag = franceWithParisTag();
+        tag.setDoubleListCssClass("%{foo}");
+        tag.setDoubleListCssStyle("%{foo}");
+        tag.setDoubleListTitle("%{foo}");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        String html = writer.toString();
+        assertTrue(html.contains("countryGroup[0][0].setAttribute(\"class\",\"\");"));
+        assertTrue(html.contains("countryGroup[0][0].setAttribute(\"style\",\"\");"));
+        assertTrue(html.contains("countryGroup[0][0].setAttribute(\"title\",\"\");"));
+    }
+
     private void pushNote(String note) {
         Map<String, Object> noteHolder = new HashMap<>();
         noteHolder.put("note", note);

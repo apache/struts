@@ -152,13 +152,13 @@ public abstract class DoubleListUIBean extends ListUIBean {
             addParameter("doubleListValue", "value");
         }
         if (doubleListCssClass != null) {
-            addParameter("doubleListCssClass", findString(doubleListCssClass));
+            addParameter("doubleListCssClass", doubleListCssClass);
         }
         if (doubleListCssStyle != null) {
-            addParameter("doubleListCssStyle", findString(doubleListCssStyle));
+            addParameter("doubleListCssStyle", doubleListCssStyle);
         }
         if (doubleListTitle != null) {
-            addParameter("doubleListTitle", findString(doubleListTitle));
+            addParameter("doubleListTitle", doubleListTitle);
         }
 
 

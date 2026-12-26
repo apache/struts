@@ -25,6 +25,7 @@ import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.interceptor.parameter.StrutsParameter;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -205,6 +206,14 @@ public class ActionSupportTest extends XWorkTestCase {
         assertEquals("Hello World", mas.getText("hello", (List<?>) null));
 
         assertEquals("Hello World", mas.getText("hello", (String[]) null));
+    }
+
+    public void testGetTextGivesNoTextForAMessageOfTheActionThatRendersAsNothing() {
+        ActionContext.getContext().withLocale(new Locale("da"));
+        MyActionSupport action = container.inject(MyActionSupport.class);
+
+        assertNull(action.getText("format.number", Collections.singletonList(null)));
+        assertEquals("1,5", action.getText("format.number", Collections.singletonList(1.5)));
     }
 
     public void testGetTextReturnsAMissingKeyAsWritten() {

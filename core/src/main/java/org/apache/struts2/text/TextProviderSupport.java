@@ -128,7 +128,7 @@ public class TextProviderSupport implements ResourceBundleTextProvider {
      * class.
      *
      * @param key name of text to be found
-     * @return value of named text or the provided key if no value is found
+     * @return value of named text, the provided key if it has no text, or {@code null} if its text renders as nothing
      */
     public String getText(String key) {
         return keyUnlessItHasAMessage(key, getText(key, null, Collections.emptyList()));
@@ -178,7 +178,7 @@ public class TextProviderSupport implements ResourceBundleTextProvider {
      *
      * @param key  name of text to be found
      * @param args a List of args to be used in a MessageFormat message
-     * @return value of named text or the provided key if no value is found
+     * @return value of named text, the provided key if it has no text, or {@code null} if its text renders as nothing
      */
     public String getText(String key, List<?> args) {
         return keyUnlessItHasAMessage(key, getText(key, null, args));
@@ -194,7 +194,7 @@ public class TextProviderSupport implements ResourceBundleTextProvider {
      *
      * @param key  name of text to be found
      * @param args an array of args to be used in a MessageFormat message
-     * @return value of named text or the provided key if no value is found
+     * @return value of named text, the provided key if it has no text, or {@code null} if its text renders as nothing
      */
     public String getText(String key, String[] args) {
         return keyUnlessItHasAMessage(key, getText(key, null, args));

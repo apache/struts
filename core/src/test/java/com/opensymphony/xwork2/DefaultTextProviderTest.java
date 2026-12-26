@@ -120,6 +120,29 @@ public class DefaultTextProviderTest extends XWorkTestCase {
         assertEquals("this is default Santa speaking loud", tp.getText("not.in.bundle", "this is default {0} speaking {1}", args, null));
     }
 
+    public void testMissingKeyWithoutDefaultValueIsNoText() {
+        assertNoText("it's.missing");
+        assertNoText("missing.{");
+        assertNoText("missing.{0}");
+    }
+
+    private void assertNoText(String key) {
+        List<String> args = Collections.singletonList("Santa");
+        String[] array = {"Santa"};
+
+        assertNull(tp.getText(key, null, args));
+        assertNull(tp.getText(key, null, array));
+        assertNull(tp.getText(key, null, "Santa"));
+        assertNull(tp.getText(key, null, args, null));
+        assertNull(tp.getText(key, null, array, null));
+    }
+
+    public void testArrayArgsWithStackMayBeAbsent() {
+        assertEquals("Hello World", tp.getText("hello", "this is default", (String[]) null, null));
+        assertEquals("this is default", tp.getText("not.in.bundle", "this is default", (String[]) null, null));
+        assertNull(tp.getText("not.in.bundle", null, (String[]) null, null));
+    }
+
     public void testBigDecimalArgumentIntegerDigitsAreBounded() {
         List<Object> args = Collections.singletonList(new BigDecimal(BigInteger.ONE, -340));
 

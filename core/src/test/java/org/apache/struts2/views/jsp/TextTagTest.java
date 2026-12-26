@@ -550,6 +550,45 @@ public class TextTagTest extends AbstractTagTest {
                 strutsBodyTagsAreReflectionEqual(tag, freshTag));
     }
 
+    public void testWithNoMessageAndActionThatIsNoTextProviderBodyIsReturned() throws Exception {
+        assertSame(action, stack.pop());
+        tag.setName("it's.missing");
+        StrutsBodyContent bodyContent = new StrutsBodyContent(null);
+        bodyContent.print("Fallback");
+        tag.setBodyContent(bodyContent);
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals("Fallback", writer.toString());
+    }
+
+    public void testWithNoMessageAndActionThatIsNoTextProviderKeyIsReturned() throws JspException {
+        assertSame(action, stack.pop());
+        tag.setName("missing.{0}.{");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals("missing.{0}.{", writer.toString());
+    }
+
+    public void testWithNoMessageKeyIsReturnedTheSameWithAndWithoutATextProviderAction() throws JspException {
+        tag.setName("it's.missing");
+        tag.doStartTag();
+        tag.doEndTag();
+        String withTextProviderAction = writer.toString();
+        writer.getBuffer().setLength(0);
+        assertSame(action, stack.pop());
+
+        tag.setName("it's.missing");
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals("it\\'s.missing", withTextProviderAction);
+        assertEquals(withTextProviderAction, writer.toString());
+    }
+
     public void testWithNoMessageAndNoDefaultKeyReturned() throws JspException {
         final String key = "key.does.not.exist";
         tag.setName(key);

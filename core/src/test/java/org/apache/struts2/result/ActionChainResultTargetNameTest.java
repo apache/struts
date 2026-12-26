@@ -19,10 +19,10 @@
 package org.apache.struts2.result;
 
 import org.apache.struts2.ActionContext;
+import org.apache.struts2.ActionProxy;
 import org.apache.struts2.ActionSupport;
 import org.apache.struts2.StrutsException;
 import org.apache.struts2.StrutsJUnit4InternalTestCase;
-import org.apache.struts2.interceptor.parameter.StrutsParameter;
 import org.junit.Before;
 import org.junit.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -34,7 +34,6 @@ import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 
 public class ActionChainResultTargetNameTest extends StrutsJUnit4InternalTestCase {
 
@@ -65,7 +64,7 @@ public class ActionChainResultTargetNameTest extends StrutsJUnit4InternalTestCas
     public void refusesAComputedNameOutsideTheAllowedPattern() {
         StrutsException refused = assertThrows(StrutsException.class, () -> execute("source", "%{1 + 1}"));
 
-        assertTrue(refused.getMessage(), refused.getMessage().contains("struts.allowed.action.names"));
+        assertEquals("Chain target action name [item-%{1 + 1}] does not match struts.allowed.action.names", refused.getMessage());
         assertNull(LocationRecordingResult.lastLocation());
     }
 
@@ -73,7 +72,7 @@ public class ActionChainResultTargetNameTest extends StrutsJUnit4InternalTestCas
     public void refusesAStaticNameOutsideTheAllowedPattern() {
         StrutsException refused = assertThrows(StrutsException.class, () -> execute("sourceWithSpace", "books"));
 
-        assertTrue(refused.getMessage(), refused.getMessage().contains("struts.allowed.action.names"));
+        assertEquals("Chain target action name [item books] does not match struts.allowed.action.names", refused.getMessage());
         assertNull(LocationRecordingResult.lastLocation());
     }
 
@@ -81,7 +80,7 @@ public class ActionChainResultTargetNameTest extends StrutsJUnit4InternalTestCas
     public void refusesAComputedNamespaceOutsideTheAllowedPattern() {
         StrutsException refused = assertThrows(StrutsException.class, () -> execute("sourceWithNamespace", "%{1 + 1}"));
 
-        assertTrue(refused.getMessage(), refused.getMessage().contains("struts.allowed.namespace.names"));
+        assertEquals("Chain target namespace [%{1 + 1}] does not match struts.allowed.namespace.names", refused.getMessage());
         assertNull(LocationRecordingResult.lastLocation());
     }
 
@@ -100,12 +99,12 @@ public class ActionChainResultTargetNameTest extends StrutsJUnit4InternalTestCas
     }
 
     private void execute(String actionName, String kind) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setParameter("kind", kind);
-        Map<String, Object> context = dispatcher.createContextMap(request, new MockHttpServletResponse(), null);
+        Map<String, Object> context = dispatcher.createContextMap(new MockHttpServletRequest(), new MockHttpServletResponse(), null);
         ActionContext.of(context).bind();
+        ActionProxy proxy = actionProxyFactory.createActionProxy(NAMESPACE, actionName, null, context, true, false);
+        ((KindAction) proxy.getAction()).setKind(kind);
 
-        actionProxyFactory.createActionProxy(NAMESPACE, actionName, null, context, true, false).execute();
+        proxy.execute();
     }
 
     public static class KindAction extends ActionSupport {
@@ -116,7 +115,6 @@ public class ActionChainResultTargetNameTest extends StrutsJUnit4InternalTestCas
             return kind;
         }
 
-        @StrutsParameter
         public void setKind(String kind) {
             this.kind = kind;
         }

@@ -22,6 +22,7 @@ import org.apache.struts2.locale.LocaleProvider;
 import org.apache.struts2.XWorkTestCase;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.ResourceBundle;
@@ -47,6 +48,12 @@ public class TextProviderSupportTest extends XWorkTestCase {
         assertEquals(key, tp.getText(key));
         assertEquals(key, tp.getText(key, List.of("Santa")));
         assertEquals(key, tp.getText(key, new String[]{"Santa"}));
+    }
+
+    public void testFoundMessageThatShowsOnlyAnAbsentArgumentIsNoText() {
+        assertNull(tp.getText("only.argument", Collections.singletonList(null)));
+        assertNull(tp.getText("only.argument", new String[]{null}));
+        assertNull(tp.getText("only.argument", "this is default", Collections.singletonList(null)));
     }
 
     public void testDefaultValueIsReadAsAMessageText() {

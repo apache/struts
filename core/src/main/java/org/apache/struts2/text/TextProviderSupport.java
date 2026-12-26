@@ -18,7 +18,6 @@
  */
 package org.apache.struts2.text;
 
-import org.apache.commons.lang3.ObjectUtils;
 import org.apache.struts2.locale.LocaleProvider;
 import org.apache.struts2.locale.LocaleProviderFactory;
 import org.apache.struts2.inject.Inject;
@@ -132,7 +131,7 @@ public class TextProviderSupport implements ResourceBundleTextProvider {
      * @return value of named text or the provided key if no value is found
      */
     public String getText(String key) {
-        return ObjectUtils.getIfNull(getText(key, null, Collections.emptyList()), key);
+        return keyUnlessItHasAMessage(key, getText(key, null, Collections.emptyList()));
     }
 
     /**
@@ -182,7 +181,7 @@ public class TextProviderSupport implements ResourceBundleTextProvider {
      * @return value of named text or the provided key if no value is found
      */
     public String getText(String key, List<?> args) {
-        return ObjectUtils.getIfNull(getText(key, null, args), key);
+        return keyUnlessItHasAMessage(key, getText(key, null, args));
     }
 
     /**
@@ -198,7 +197,11 @@ public class TextProviderSupport implements ResourceBundleTextProvider {
      * @return value of named text or the provided key if no value is found
      */
     public String getText(String key, String[] args) {
-        return ObjectUtils.getIfNull(getText(key, null, args), key);
+        return keyUnlessItHasAMessage(key, getText(key, null, args));
+    }
+
+    private String keyUnlessItHasAMessage(String key, String text) {
+        return text == null && !hasKey(key) ? key : text;
     }
 
     /**

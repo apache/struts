@@ -87,8 +87,6 @@ public class Set extends ContextBean {
 
     @Override
     public boolean end(Writer writer, String body) {
-        ValueStack stack = getStack();
-
         Object o;
         if (value == null) {
             if (body == null) {
@@ -103,17 +101,17 @@ public class Set extends ContextBean {
         body="";
 
         if (DispatcherConstants.APPLICATION.equalsIgnoreCase(scope)) {
-            stack.setValue(String.format("#application[\"%s\"]", getVar()), o);
+            putInScope(DispatcherConstants.APPLICATION, o);
         } else if (DispatcherConstants.SESSION.equalsIgnoreCase(scope)) {
-            stack.setValue(String.format("#session[\"%s\"]", getVar()), o);
+            putInScope(DispatcherConstants.SESSION, o);
         } else if (DispatcherConstants.REQUEST.equalsIgnoreCase(scope)) {
-            stack.setValue(String.format("#request[\"%s\"]", getVar()), o);
+            putInScope(DispatcherConstants.REQUEST, o);
         } else if (DispatcherConstants.PAGE.equalsIgnoreCase(scope)) {
-            stack.setValue(String.format("#attr[\"%s\"]", getVar()), o, false);
+            putInScope(DispatcherConstants.ATTRIBUTES, o);
         } else {
             // Default scope is action. Note: The action scope handling also adds the var to the page scope.
             putInContext(o);
-            stack.setValue(String.format("#attr[\"%s\"]", getVar()), o, false);
+            putInScope(DispatcherConstants.ATTRIBUTES, o);
         }
 
         return super.end(writer, body);

@@ -175,7 +175,7 @@ public class TextProviderSupport implements ResourceBundleTextProvider {
      * with this particular action, and testing all its superclasses' bundles.
      * It will stop once a bundle is found that contains the given text. This gives
      * a cascading style that allow global texts to be defined for an application base
-     * class. If no text is found for this text name, the default value is returned.
+     * class. If no text is found for this text name, the key is returned.
      *
      * @param key  name of text to be found
      * @param args a List of args to be used in a MessageFormat message
@@ -191,7 +191,7 @@ public class TextProviderSupport implements ResourceBundleTextProvider {
      * with this particular action, and testing all its superclasses' bundles.
      * It will stop once a bundle is found that contains the given text. This gives
      * a cascading style that allow global texts to be defined for an application base
-     * class. If no text is found for this text name, the default value is returned.
+     * class. If no text is found for this text name, the key is returned.
      *
      * @param key  name of text to be found
      * @param args an array of args to be used in a MessageFormat message

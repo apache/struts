@@ -18,11 +18,14 @@
  */
 package org.apache.struts2.views.jsp.ui;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.struts2.TestAction;
 import org.apache.struts2.views.jsp.AbstractUITagTest;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class InputTransferSelectTagTest extends AbstractUITagTest {
 
@@ -106,5 +109,26 @@ public class InputTransferSelectTagTest extends AbstractUITagTest {
         tag.doEndTag();
 
         verify(InputTransferSelectTagTest.class.getResource("inputtransferselect-2.txt"));
+    }
+
+    public void testPrefixedDynamicAttributeIsEvaluatedOnce() throws Exception {
+        List<String> list = new ArrayList<>();
+        list.add("Item One");
+        ((TestAction) action).setCollection(list);
+        Map<String, Object> noteHolder = new HashMap<>();
+        noteHolder.put("note", "%{1 + 1}");
+        stack.push(noteHolder);
+
+        InputTransferSelectTag tag = new InputTransferSelectTag();
+        tag.setPageContext(pageContext);
+        tag.setDynamicAttribute(null, "data-note", "%{note}");
+        tag.setDynamicAttribute(null, "input-data-note", "%{note}");
+        tag.setName("collection");
+        tag.setList("collection");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals(2, StringUtils.countMatches(writer.toString(), " data-note=\"%{1 + 1}\""));
     }
 }

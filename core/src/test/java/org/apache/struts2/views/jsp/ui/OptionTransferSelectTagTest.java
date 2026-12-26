@@ -19,8 +19,11 @@
 package org.apache.struts2.views.jsp.ui;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
+import org.apache.commons.lang3.StringUtils;
 import org.apache.struts2.TestAction;
 import org.apache.struts2.views.jsp.AbstractUITagTest;
 
@@ -1249,6 +1252,33 @@ public class OptionTransferSelectTagTest extends AbstractUITagTest {
         assertTrue("Tag state after doEndTag() and explicit tag state clearing is inequal to new Tag with pageContext/parent set.  " +
                 "May indicate that clearTagStateForTagPoolingServers() calls are not working properly.",
                 strutsBodyTagsAreReflectionEqual(tag, freshTag));
+    }
+
+    public void testPrefixedDynamicAttributeIsEvaluatedOnce() throws Exception {
+        List<String> left = new ArrayList<>();
+        left.add("Left1");
+        List<String> right = new ArrayList<>();
+        right.add("Right1");
+        TestAction testAction = (TestAction) action;
+        testAction.setCollection(left);
+        testAction.setList2(right);
+        Map<String, Object> noteHolder = new HashMap<>();
+        noteHolder.put("note", "%{1 + 1}");
+        stack.push(noteHolder);
+
+        OptionTransferSelectTag tag = new OptionTransferSelectTag();
+        tag.setPageContext(pageContext);
+        tag.setName("collection");
+        tag.setList("collection");
+        tag.setDoubleName("list2");
+        tag.setDoubleList("list2");
+        tag.setDynamicAttribute(null, "data-note", "%{note}");
+        tag.setDynamicAttribute(null, "right-data-note", "%{note}");
+
+        tag.doStartTag();
+        tag.doEndTag();
+
+        assertEquals(2, StringUtils.countMatches(writer.toString(), " data-note=\"%{1 + 1}\""));
     }
 
 }

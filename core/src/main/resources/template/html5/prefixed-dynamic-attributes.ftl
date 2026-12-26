@@ -26,7 +26,7 @@
 <#if aKey?starts_with(prefix)>
 <#assign keyValue = attributes.dynamicAttributes.get(aKey)/>
 <#if keyValue?is_string>
- <#assign value = struts.translateVariables(keyValue)!keyValue/><#t/>
+ <#assign value = keyValue/><#t/>
 <#else>
  <#assign value = keyValue?string/><#t/>
 </#if>

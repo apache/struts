@@ -24,6 +24,8 @@ import org.apache.struts2.conversion.impl.XWorkConverter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -220,23 +222,21 @@ public class TextParseUtil {
             char[] openChars, String expression, ValueStack stack, boolean excludeEmptyElements,
             ParsedValueEvaluator evaluator, int maxLoopCount) {
 
-        // no asType !!!
-        ParsedValueEvaluator ognlEval = stack::findValue;
-
         ActionContext actionContext = stack.getActionContext();
         TextParser parser = actionContext.getContainer().getInstance(TextParser.class);
 
-        Object result = parser.evaluate(openChars, expression, ognlEval, maxLoopCount);
+        Collection<String> resultCol = new ArrayList<>();
+        Object result = isOneExpression(parser, openChars, expression, maxLoopCount)
+                ? parser.evaluate(openChars, expression, collectionOrText(stack, evaluator), maxLoopCount)
+                : evaluate(openChars, expression, stack, String.class, evaluator, maxLoopCount);
 
-        Collection<String> resultCol;
-        if (result instanceof Collection) {
-            @SuppressWarnings("unchecked")
-            Collection<Object> casted = (Collection<Object>)result;
-            resultCol = new ArrayList<>();
-
+        if (result instanceof FoundCollection found) {
+            result = found.elements();
+        }
+        if (result instanceof Collection<?> elements) {
             XWorkConverter conv = actionContext.getContainer().getInstance(XWorkConverter.class);
 
-            for (Object element : casted) {
+            for (Object element : elements) {
                 String stringElement = (String) conv.convertValue(actionContext.getContextMap(), element, String.class);
                 if (shallBeIncluded(stringElement, excludeEmptyElements)) {
                     if (evaluator != null) {
@@ -246,14 +246,47 @@ public class TextParseUtil {
                 }
             }
         } else {
-            resultCol = new ArrayList<>();
-            String resultStr = translateVariables(expression, stack, evaluator);
+            String resultStr = Objects.toString(result, "");
             if (shallBeIncluded(resultStr, excludeEmptyElements)) {
                 resultCol.add(resultStr);
             }
         }
 
         return resultCol;
+    }
+
+    /**
+     * The default parser returns the value of an expression itself only when the expression is the whole text.
+     * A parser that never does so has all its texts read as text.
+     */
+    private static boolean isOneExpression(TextParser parser, char[] openChars, String expression, int maxLoopCount) {
+        Object marker = new Object();
+        return parser.evaluate(openChars, expression, parsedValue -> marker, maxLoopCount) == marker;
+    }
+
+    private static ParsedValueEvaluator collectionOrText(ValueStack stack, ParsedValueEvaluator evaluator) {
+        return parsedValue -> {
+            Object value = foundCollectionOrConverted(parsedValue, stack);
+            if (value instanceof FoundCollection || value == null) {
+                return value;
+            }
+            String text = value.toString();
+            return evaluator == null ? text : Objects.toString(evaluator.evaluate(text), null);
+        };
+    }
+
+    private static Object foundCollectionOrConverted(String expression, ValueStack stack) {
+        if (stack instanceof SelectiveConversionValueStack selective) {
+            List<Collection<?>> found = new ArrayList<>(1);
+            Object value = selective.findValue(expression, String.class,
+                    candidate -> candidate instanceof Collection<?> collection && found.add(collection));
+            return found.isEmpty() ? value : new FoundCollection(found.get(0));
+        }
+        Object value = stack.findValue(expression);
+        return value instanceof Collection<?> collection ? new FoundCollection(collection) : stack.findValue(expression, String.class);
+    }
+
+    private record FoundCollection(Collection<?> elements) {
     }
 
     /**

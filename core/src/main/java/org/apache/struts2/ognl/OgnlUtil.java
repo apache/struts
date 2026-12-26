@@ -46,6 +46,7 @@ import java.lang.reflect.Method;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import static java.util.Objects.requireNonNull;
 import static org.apache.struts2.ognl.OgnlGuard.EXPR_BLOCKED;
@@ -451,6 +452,26 @@ public class OgnlUtil {
 
     public Object getValue(final String name, final Map<String, Object> context, final Object root, final Class<?> resultType) throws OgnlException {
         return ognlGet(name, context, root, resultType, context, this::checkEnableEvalExpression);
+    }
+
+    /**
+     * Evaluates the expression once and converts the value it found to the result type, as
+     * {@link #getValue(String, Map, Object, Class)} does, unless the value is to be kept as found.
+     *
+     * @param keptAsFound tells which values are returned as they were found
+     * @since 7.6.0
+     */
+    public Object getValue(final String name, final Map<String, Object> context, final Object root, final Class<?> resultType,
+                           final Predicate<Object> keptAsFound) throws OgnlException {
+        Object tree = toValidatedTree(name, context, this::checkEnableEvalExpression);
+        OgnlContext ognlContext = (OgnlContext) context;
+        return withRoot(ognlContext, root, () -> {
+            Object value = Ognl.getValue(tree, ognlContext, root, null);
+            if (keptAsFound.test(value)) {
+                return value;
+            }
+            return Ognl.getTypeConverter(ognlContext).convertValue(ognlContext, root, null, null, value, resultType);
+        });
     }
 
     public Object compile(String expression) throws OgnlException {

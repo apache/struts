@@ -27,6 +27,7 @@ import org.apache.struts2.ognl.accessor.RootAccessor;
 import org.apache.struts2.util.ClearableValueStack;
 import org.apache.struts2.util.CompoundRoot;
 import org.apache.struts2.util.MemberAccessValueStack;
+import org.apache.struts2.util.SelectiveConversionValueStack;
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.util.reflection.ReflectionContextState;
 import ognl.MethodFailedException;
@@ -47,6 +48,7 @@ import java.io.Serializable;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
@@ -61,7 +63,8 @@ import static java.util.Objects.requireNonNull;
  * @author tm_jee
  * @version $Date$ $Id$
  */
-public class OgnlValueStack implements Serializable, ValueStack, ClearableValueStack, MemberAccessValueStack {
+public class OgnlValueStack implements Serializable, ValueStack, ClearableValueStack, MemberAccessValueStack,
+        SelectiveConversionValueStack {
 
     public static final String THROW_EXCEPTION_ON_FAILURE = OgnlValueStack.class.getName() + ".throwExceptionOnFailure";
 
@@ -422,6 +425,42 @@ public class OgnlValueStack implements Serializable, ValueStack, ClearableValueS
         } finally {
             ReflectionContextState.clear(context);
         }
+    }
+
+    @Override
+    public Object findValue(String expr, Class<?> asType, Predicate<Object> keptAsFound) {
+        Predicate<Object> kept = asType == null ? value -> true : keptAsFound;
+        try {
+            setupExceptionOnFailure(false);
+            if (expr == null) {
+                return null;
+            }
+            return tryFindValue(expr, asType, kept);
+        } catch (OgnlException e) {
+            return convertedUnlessKept(handleOgnlException(expr, false, e), asType, kept);
+        } catch (Exception e) {
+            return convertedUnlessKept(handleOtherException(expr, false, e), asType, kept);
+        } finally {
+            ReflectionContextState.clear(context);
+        }
+    }
+
+    private Object tryFindValue(String expr, Class<?> asType, Predicate<Object> keptAsFound) throws OgnlException {
+        try {
+            String finalExpr = lookupForOverrides(expr);
+            Object value = ognlUtil.getValue(finalExpr, context, root, asType, keptAsFound);
+            if (value != null) {
+                return value;
+            }
+            Object contextValue = findInContext(finalExpr);
+            return contextValue == null ? null : convertedUnlessKept(contextValue, asType, keptAsFound);
+        } finally {
+            context.remove(THROW_EXCEPTION_ON_FAILURE);
+        }
+    }
+
+    private Object convertedUnlessKept(Object value, Class<?> asType, Predicate<Object> keptAsFound) {
+        return keptAsFound.test(value) ? value : converter.convertValue(getContext(), value, asType);
     }
 
     private Object tryFindValueWhenExpressionIsNotNull(String expr, Class asType) throws OgnlException {

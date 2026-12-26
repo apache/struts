@@ -39,6 +39,7 @@ import org.apache.struts2.util.location.LocatableProperties;
 import jakarta.servlet.http.HttpSession;
 import org.apache.struts2.StrutsInternalTestCase;
 import org.apache.struts2.dispatcher.HttpParameters;
+import org.apache.struts2.interceptor.exec.BackgroundProcess;
 import org.apache.struts2.interceptor.exec.ExecutorProvider;
 import org.apache.struts2.interceptor.parameter.ParametersInterceptor;
 import org.apache.struts2.views.jsp.StrutsMockHttpServletRequest;
@@ -50,8 +51,14 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.awaitility.Awaitility.await;
 
 /**
  * Test case for ExecuteAndWaitInterceptor.
@@ -250,6 +257,130 @@ public class ExecuteAndWaitInterceptorTest extends StrutsInternalTestCase {
         assertWaitPageRefreshAccepted("tokenSessionWait");
     }
 
+    public void testShutdownExecutorDoesNotLeaveUnstartedProcessInSession() throws Exception {
+        TestExecutorProvider shutdownExecutor = new TestExecutorProvider();
+        shutdownExecutor.shutdown();
+        waitInterceptor.setExecutorProvider(shutdownExecutor);
+        waitInterceptor.setDelay(0);
+        waitInterceptor.setDelaySleepInterval(0);
+
+        assertEquals(Action.SUCCESS, buildProxy("immediate").execute());
+        assertNull("shutdown executor must not leave an unstarted process in session",
+            session.get(ExecuteAndWaitInterceptor.KEY + "immediate"));
+
+        TestExecutorProvider activeExecutor = new TestExecutorProvider();
+        try {
+            waitInterceptor.setExecutorProvider(activeExecutor);
+            ControlledImmediateAction.release = new CountDownLatch(1);
+
+            assertEquals(ExecuteAndWaitInterceptor.WAIT, buildProxy("immediate").execute());
+            BackgroundProcess bp = (BackgroundProcess) session.get(ExecuteAndWaitInterceptor.KEY + "immediate");
+            assertNotNull(bp);
+            ControlledImmediateAction.release.countDown();
+            await().atMost(5, TimeUnit.SECONDS).until(bp::isDone);
+            assertEquals(2, ControlledImmediateAction.RUNS.get());
+            assertEquals(Action.SUCCESS, buildProxy("immediate").execute());
+            assertNull(session.get(ExecuteAndWaitInterceptor.KEY + "immediate"));
+        } finally {
+            ControlledImmediateAction.release.countDown();
+            activeExecutor.shutdown();
+        }
+    }
+
+    public void testNullExecutorDoesNotLeaveUnstartedProcessInSession() throws Exception {
+        waitInterceptor.setExecutorProvider(null);
+        waitInterceptor.setDelay(0);
+        waitInterceptor.setDelaySleepInterval(0);
+
+        assertEquals(Action.SUCCESS, buildProxy("immediate").execute());
+        assertNull("null executor must not leave an unstarted process in session",
+            session.get(ExecuteAndWaitInterceptor.KEY + "immediate"));
+    }
+
+    public void testRejectedExecutionRemovesUnstartedProcessFromSession() throws Exception {
+        waitInterceptor.setDelay(0);
+        waitInterceptor.setDelaySleepInterval(0);
+        waitInterceptor.setExecutorProvider(new ExecutorProvider() {
+            @Override
+            public void execute(Runnable task) {
+                throw new RejectedExecutionException("queue saturated");
+            }
+
+            @Override
+            public boolean isShutdown() {
+                return false;
+            }
+
+            @Override
+            public void shutdown() {
+            }
+        });
+
+        try {
+            buildProxy("immediate").execute();
+            fail("Expected RejectedExecutionException");
+        } catch (RejectedExecutionException expected) {
+            assertEquals("queue saturated", expected.getMessage());
+        }
+
+        assertNull("rejected execution must remove unstarted process from session",
+            session.get(ExecuteAndWaitInterceptor.KEY + "immediate"));
+
+        TestExecutorProvider activeExecutor = new TestExecutorProvider();
+        try {
+            waitInterceptor.setExecutorProvider(activeExecutor);
+            ControlledImmediateAction.release = new CountDownLatch(1);
+
+            assertEquals(ExecuteAndWaitInterceptor.WAIT, buildProxy("immediate").execute());
+            BackgroundProcess bp = (BackgroundProcess) session.get(ExecuteAndWaitInterceptor.KEY + "immediate");
+            assertNotNull(bp);
+            ControlledImmediateAction.release.countDown();
+            await().atMost(5, TimeUnit.SECONDS).until(bp::isDone);
+            assertEquals(1, ControlledImmediateAction.RUNS.get());
+            assertEquals(Action.SUCCESS, buildProxy("immediate").execute());
+            assertNull(session.get(ExecuteAndWaitInterceptor.KEY + "immediate"));
+        } finally {
+            ControlledImmediateAction.release.countDown();
+            activeExecutor.shutdown();
+        }
+    }
+
+    public void testPrepareFailureDoesNotSubmitTaskOrPoisonSession() throws Exception {
+        AtomicInteger submitted = new AtomicInteger();
+        TestExecutorProvider trackingExecutor = new TestExecutorProvider() {
+            @Override
+            public void execute(Runnable task) {
+                submitted.incrementAndGet();
+                super.execute(task);
+            }
+        };
+        try {
+            waitInterceptor.setExecutorProvider(trackingExecutor);
+            waitInterceptor.setThreadPriority(Thread.MAX_PRIORITY + 1);
+            waitInterceptor.setDelay(0);
+            waitInterceptor.setDelaySleepInterval(0);
+
+            try {
+                buildProxy("immediate").execute();
+                fail("Expected IllegalArgumentException from invalid threadPriority");
+            } catch (IllegalArgumentException expected) {
+                // expected from Thread.setPriority
+            }
+
+            assertEquals("failed prepare() must not submit process to executor", 0, submitted.get());
+            assertNull("failed prepare() must not leave process in session",
+                session.get(ExecuteAndWaitInterceptor.KEY + "immediate"));
+            assertEquals("action must not run when prepare() fails", 0, ControlledImmediateAction.RUNS.get());
+        } finally {
+            trackingExecutor.shutdown();
+        }
+    }
+
+    public void testDestroyWithNullExecutorDoesNotThrow() {
+        ExecuteAndWaitInterceptor uninitialized = new ExecuteAndWaitInterceptor();
+        uninitialized.destroy();
+    }
+
     private void assertWaitPageRefreshAccepted(String actionName) throws Exception {
         waitInterceptor.setDelay(0);
         waitInterceptor.setDelaySleepInterval(0);
@@ -285,6 +416,8 @@ public class ExecuteAndWaitInterceptorTest extends StrutsInternalTestCase {
 
     protected void setUp() throws Exception {
         super.setUp();
+        ControlledImmediateAction.RUNS.set(0);
+        ControlledImmediateAction.release = new CountDownLatch(0);
         loadConfigurationProviders(new WaitConfigurationProvider());
 
         session = new HashMap<>();
@@ -314,7 +447,20 @@ public class ExecuteAndWaitInterceptorTest extends StrutsInternalTestCase {
     }
 
     protected void tearDown() throws Exception {
+        ControlledImmediateAction.release.countDown();
         super.tearDown();
+    }
+
+    public static class ControlledImmediateAction implements Action {
+        static final AtomicInteger RUNS = new AtomicInteger();
+        static volatile CountDownLatch release = new CountDownLatch(0);
+
+        @Override
+        public String execute() throws Exception {
+            release.await(5, TimeUnit.SECONDS);
+            RUNS.incrementAndGet();
+            return SUCCESS;
+        }
     }
 
     private class WaitConfigurationProvider implements ConfigurationProvider {
@@ -344,6 +490,11 @@ public class ExecuteAndWaitInterceptorTest extends StrutsInternalTestCase {
                     .addResultConfig(new ResultConfig.Builder(Action.SUCCESS, MockResult.class.getName()).build())
                     .addResultConfig(new ResultConfig.Builder(ExecuteAndWaitInterceptor.WAIT, MockResult.class.getName()).build())
                     .addInterceptor(new InterceptorMapping("params", parametersInterceptor))
+                    .addInterceptor(new InterceptorMapping("execAndWait", waitInterceptor))
+                    .build())
+                .addActionConfig("immediate", new ActionConfig.Builder("", "immediate", ControlledImmediateAction.class.getName())
+                    .addResultConfig(new ResultConfig.Builder(Action.SUCCESS, MockResult.class.getName()).build())
+                    .addResultConfig(new ResultConfig.Builder(ExecuteAndWaitInterceptor.WAIT, MockResult.class.getName()).build())
                     .addInterceptor(new InterceptorMapping("execAndWait", waitInterceptor))
                     .build())
                 .addActionConfig("plainWait", waitActionConfig("plainWait"))

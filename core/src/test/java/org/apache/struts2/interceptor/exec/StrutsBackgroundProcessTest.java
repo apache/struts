@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -159,6 +160,147 @@ public class StrutsBackgroundProcessTest extends StrutsInternalTestCase {
         // then
         assertTrue(bp.isDone());
         assertEquals("Background thread Unprepared has not been prepared!", bp.getException().getMessage());
+    }
+
+    public void testToStringBeforePrepareAndAfterDeserialization() throws Exception {
+        MockActionInvocationWithActionInvoker invocation = new MockActionInvocationWithActionInvoker(() -> "done");
+        StrutsBackgroundProcess bp = new StrutsBackgroundProcess(invocation, "myProcess", Thread.NORM_PRIORITY);
+
+        assertEquals("StrutsBackgroundProcess { name = myProcess }", bp.toString());
+
+        bp.prepare();
+        assertEquals("StrutsBackgroundProcess { name = myProcess }", bp.toString());
+
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
+            oos.writeObject(bp);
+        }
+
+        StrutsBackgroundProcess deserialized;
+        try (ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(baos.toByteArray()))) {
+            deserialized = (StrutsBackgroundProcess) ois.readObject();
+        }
+
+        assertEquals("StrutsBackgroundProcess { name = myProcess }", deserialized.toString());
+        assertNull("deserialized process with null invocation should return null action", deserialized.getAction());
+    }
+
+    public void testPrepareFailureDoesNotStartThreadAndRunPreservesException() {
+        AtomicInteger runs = new AtomicInteger();
+        MockActionInvocationWithActionInvoker invocation = new MockActionInvocationWithActionInvoker(() -> {
+            runs.incrementAndGet();
+            return "done";
+        });
+        invocation.setInvocationContext(ActionContext.getContext());
+
+        StrutsBackgroundProcess bp = new StrutsBackgroundProcess(invocation, "invalidPriority", Thread.MAX_PRIORITY + 1);
+        bp.prepare();
+
+        assertTrue(bp.isDone());
+        assertTrue(bp.getException() instanceof IllegalArgumentException);
+        Exception prepareException = bp.getException();
+
+        // Calling run() after failed prepare() must neither start a stray thread nor overwrite prepare()'s exception
+        bp.run();
+        bp.run();
+
+        assertSame(prepareException, bp.getException());
+        assertTrue(bp.isDone());
+        assertEquals(0, runs.get());
+    }
+
+    public void testSecondRunWhileRunningIsNoOp() throws Exception {
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger runs = new AtomicInteger();
+        MockActionInvocationWithActionInvoker invocation = new MockActionInvocationWithActionInvoker(() -> {
+            entered.countDown();
+            release.await(5, TimeUnit.SECONDS);
+            runs.incrementAndGet();
+            return "done";
+        });
+        invocation.setInvocationContext(ActionContext.getContext());
+
+        StrutsBackgroundProcess bp = new StrutsBackgroundProcess(invocation, "singleStart", Thread.NORM_PRIORITY);
+        bp.prepare();
+        try {
+            bp.run();
+            assertTrue("background thread should enter action", entered.await(5, TimeUnit.SECONDS));
+
+            bp.run();
+            assertFalse("process must still be running after duplicate run()", bp.isDone());
+        } finally {
+            release.countDown();
+        }
+
+        await().atMost(5, TimeUnit.SECONDS).until(bp::isDone);
+        assertEquals("done", bp.getResult());
+        assertNull(bp.getException());
+        assertEquals(1, runs.get());
+    }
+
+    public void testUnpreparedRunPublishesExceptionBeforeDone() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        try {
+            for (int i = 0; i < 500; i++) {
+                MockActionInvocationWithActionInvoker invocation = new MockActionInvocationWithActionInvoker(() -> "done");
+                StrutsBackgroundProcess bp = new StrutsBackgroundProcess(invocation, "unprepared-" + i, Thread.NORM_PRIORITY);
+                CountDownLatch workerReady = new CountDownLatch(1);
+                CountDownLatch start = new CountDownLatch(1);
+                worker.execute(() -> {
+                    workerReady.countDown();
+                    try {
+                        if (!start.await(5, TimeUnit.SECONDS)) {
+                            return;
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                    bp.run();
+                });
+                assertTrue("worker thread did not become ready on iteration " + i,
+                    workerReady.await(5, TimeUnit.SECONDS));
+                start.countDown();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                while (!bp.isDone()) {
+                    if (System.nanoTime() > deadline) {
+                        fail("Timed out waiting for unprepared process to finish on iteration " + i);
+                    }
+                    Thread.onSpinWait();
+                }
+                Exception observed = bp.getException();
+                assertNotNull("exception must be published before done=true (iteration " + i + ")", observed);
+                assertTrue(observed instanceof IllegalStateException);
+            }
+        } finally {
+            worker.shutdownNow();
+            worker.awaitTermination(5, TimeUnit.SECONDS);
+        }
+    }
+
+    public void testStartFailureMarksProcessDoneWithException() {
+        RuntimeException startFailure = new RuntimeException("unable to start thread");
+        MockActionInvocationWithActionInvoker invocation = new MockActionInvocationWithActionInvoker(() -> "done");
+        StrutsBackgroundProcess bp = new StrutsBackgroundProcess(invocation, "startFail", Thread.NORM_PRIORITY) {
+            @Override
+            Thread createThread(Runnable task) {
+                return new Thread(task) {
+                    @Override
+                    public synchronized void start() {
+                        throw startFailure;
+                    }
+                };
+            }
+        };
+
+        bp.prepare();
+        assertFalse(bp.isDone());
+
+        bp.run();
+
+        assertTrue("failed thread.start() must mark process done", bp.isDone());
+        assertSame(startFailure, bp.getException());
     }
 
     private static class MockActionInvocationWithActionInvoker extends MockActionInvocation {

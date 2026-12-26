@@ -32,7 +32,6 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.Serializable;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.ResourceBundle;
 
@@ -131,18 +130,8 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
     @Override
     public String getText(String key, String defaultValue, List<?> args) {
         String text = getText(key, args);
-        if(text == null && defaultValue == null) {
-            defaultValue = key;
-        }
         if (text == null && defaultValue != null) {
-            Object[] params;
-            if (args != null) {
-                params = args.toArray();
-            } else {
-                params = EMPTY_ARGS;
-            }
-
-            return formatDefaultValue(defaultValue, params);
+            return formatDefaultValue(defaultValue, args != null ? args.toArray() : EMPTY_ARGS);
         }
         return text;
     }
@@ -172,8 +161,7 @@ public class DefaultTextProvider implements TextProvider, Serializable, Unchaina
     @Override
     public String getText(String key, String defaultValue, String[] args, ValueStack stack) {
         //we're not using the value stack here
-        List<Object> values = new ArrayList<>(Arrays.asList(args));
-        return getText(key, defaultValue, values);
+        return getText(key, defaultValue, args);
     }
 
     @Override

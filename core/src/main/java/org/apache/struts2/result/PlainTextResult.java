@@ -30,6 +30,7 @@ import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.io.Serial;
 import java.nio.charset.Charset;
+import java.nio.charset.IllegalCharsetNameException;
 
 /**
  * A result that send the content out as plain text. Useful typically when needed
@@ -103,14 +104,21 @@ public class PlainTextResult extends StrutsResultSupport {
         String location = adjustLocation(finalLocation);
 
         try (PrintWriter writer = response.getWriter();
-             InputStream resourceAsStream = readStream(invocation, location);
-             InputStreamReader reader = new InputStreamReader(resourceAsStream, charset == null ? Charset.defaultCharset() : charset)) {
+             InputStream resourceAsStream = readStream(invocation, location)) {
             logWrongStream(finalLocation, resourceAsStream);
-            sendStream(writer, reader);
+            if (resourceAsStream != null) {
+                try (InputStreamReader reader = new InputStreamReader(resourceAsStream,
+                        charset == null ? Charset.defaultCharset() : charset)) {
+                    sendStream(writer, reader);
+                }
+            }
         }
     }
 
     protected InputStream readStream(ActionInvocation invocation, String location) {
+        if (location == null || location.isEmpty()) {
+            return null;
+        }
         ServletContext servletContext = invocation.getInvocationContext().getServletContext();
         return servletContext.getResourceAsStream(location);
     }
@@ -130,6 +138,9 @@ public class PlainTextResult extends StrutsResultSupport {
     }
 
     protected String adjustLocation(String location) {
+        if (location == null || location.isEmpty()) {
+            return location;
+        }
         if (location.charAt(0) != '/') {
             return "/" + location;
         }
@@ -142,7 +153,7 @@ public class PlainTextResult extends StrutsResultSupport {
 
     protected void applyCharset(Charset charset, HttpServletResponse response) {
         if (charset != null) {
-            response.setContentType("text/plain; charset=" + charSet);
+            response.setContentType("text/plain; charset=" + charset.name());
         } else {
             response.setContentType("text/plain");
         }
@@ -150,11 +161,15 @@ public class PlainTextResult extends StrutsResultSupport {
 
     protected Charset readCharset() {
         Charset charset = null;
-        if (charSet != null) {
-            if (Charset.isSupported(charSet)) {
-                charset = Charset.forName(charSet);
-            } else {
-                LOG.warn("charset [{}] is not recognized", charset);
+        if (charSet != null && !charSet.isEmpty()) {
+            try {
+                if (Charset.isSupported(charSet)) {
+                    charset = Charset.forName(charSet);
+                } else {
+                    LOG.warn("charset [{}] is not recognized", charSet);
+                }
+            } catch (IllegalCharsetNameException e) {
+                LOG.warn("charset [{}] is not recognized", charSet);
             }
         }
         return charset;

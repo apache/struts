@@ -509,6 +509,35 @@ public class NumberConverterTest extends XWorkTestCase {
         assertOutOfRange("NaN", Double.class, MSG_OUT_OF_RANGE_CONVERTING);
     }
 
+    public void testDefaultTypeConverterBigNumberTextIsBounded() {
+        // valid values, including a leading '+', still convert as before
+        assertEquals(new BigInteger("12345"), DefaultTypeConverter.bigIntValue("12345"));
+        assertEquals(new BigInteger("123"), DefaultTypeConverter.bigIntValue("+123"));
+        assertEquals(new BigDecimal("-42.5"), DefaultTypeConverter.bigDecValue("-42.5"));
+        assertEquals(new BigDecimal("1E10"), DefaultTypeConverter.bigDecValue("1E10"));
+        assertEquals(new BigDecimal("123"), DefaultTypeConverter.bigDecValue("+123"));
+        // the fallback conversion path applies the same bounds as NumberConverter
+        String tooLong = StringUtils.repeat('1', 1001);
+        try {
+            DefaultTypeConverter.bigDecValue(tooLong);
+            fail("NumberFormatException expected for over-long BigDecimal text");
+        } catch (NumberFormatException ex) {
+            assertTrue(ex.getMessage(), ex.getMessage().startsWith(MSG_NUMBER_TOO_LONG));
+        }
+        try {
+            DefaultTypeConverter.bigIntValue(tooLong);
+            fail("NumberFormatException expected for over-long BigInteger text");
+        } catch (NumberFormatException ex) {
+            assertTrue(ex.getMessage(), ex.getMessage().startsWith(MSG_NUMBER_TOO_LONG));
+        }
+        try {
+            DefaultTypeConverter.bigDecValue("1E100000");
+            fail("NumberFormatException expected for BigDecimal over the integer-digit bound");
+        } catch (NumberFormatException ex) {
+            assertTrue(ex.getMessage(), ex.getMessage().startsWith(MSG_TOO_MANY_INTEGER_DIGITS));
+        }
+    }
+
     private void assertOutOfRange(String value, Class<?> toType, String expectedMessage) {
         assertOutOfRange(value, toType, expectedMessage, Locale.US);
     }

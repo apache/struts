@@ -19,7 +19,6 @@
 package org.apache.struts2.dispatcher.mapper;
 
 import org.apache.struts2.ActionContext;
-import org.apache.struts2.config.Configuration;
 import org.apache.struts2.config.ConfigurationManager;
 import org.apache.struts2.config.RuntimeConfiguration;
 import org.apache.struts2.config.entities.ActionConfig;
@@ -377,28 +376,11 @@ public class DefaultActionMapper implements ActionMapper {
             actionNamespace = uri.substring(0, lastSlash);
             actionName = uri.substring(lastSlash + 1);
         } else {
-            // Try to find the namespace in those defined, defaulting to ""
-            Configuration config = configManager.getConfiguration();
             String prefix = uri.substring(0, lastSlash);
-            actionNamespace = "";
-            boolean rootAvailable = false;
-            // Find the longest matching namespace, defaulting to the default
-            for (PackageConfig cfg : config.getPackageConfigs().values()) {
-                String ns = cfg.getNamespace();
-                if (ns != null && prefix.startsWith(ns) && (prefix.length() == ns.length() || prefix.charAt(ns.length()) == '/')) {
-                    if (ns.length() > actionNamespace.length()) {
-                        actionNamespace = ns;
-                    }
-                }
-                if ("/".equals(ns)) {
-                    rootAvailable = true;
-                }
-            }
-
+            actionNamespace = longestDeclaredNamespace(prefix, configManager);
+            // must be read before the root namespace is selected below, as that selection is relative to ""
             actionName = uri.substring(actionNamespace.length() + 1);
-
-            // Still none found, use root namespace if found
-            if (rootAvailable && actionNamespace.isEmpty()) {
+            if (actionNamespace.isEmpty() && declaresRootNamespace(configManager)) {
                 actionNamespace = "/";
             }
         }
@@ -416,6 +398,45 @@ public class DefaultActionMapper implements ActionMapper {
         }
         mapping.setNamespace(allowedNamespace);
         mapping.setName(cleanupActionName(actionName));
+    }
+
+    /**
+     * Finds the longest declared namespace the uri prefix falls in. A namespace matches only on a segment
+     * boundary, so the prefix {@code /foobar} does not fall in the namespace {@code /foo}.
+     *
+     * @param prefix        the part of the uri before its last slash
+     * @param configManager configuration manager
+     * @return the longest declared namespace the prefix falls in, or an empty string when it falls in none
+     * @since 7.6.0
+     */
+    protected String longestDeclaredNamespace(String prefix, ConfigurationManager configManager) {
+        String longest = "";
+        for (PackageConfig packageConfig : configManager.getConfiguration().getPackageConfigs().values()) {
+            String namespace = packageConfig.getNamespace();
+            if (namespace != null
+                    && prefix.startsWith(namespace)
+                    && (prefix.length() == namespace.length() || prefix.charAt(namespace.length()) == '/')
+                    && namespace.length() > longest.length()) {
+                longest = namespace;
+            }
+        }
+        return longest;
+    }
+
+    /**
+     * Whether any package declares the root namespace, which a uri falls back to when it falls in no other.
+     *
+     * @param configManager configuration manager
+     * @return whether the root namespace is declared
+     * @since 7.6.0
+     */
+    protected boolean declaresRootNamespace(ConfigurationManager configManager) {
+        for (PackageConfig packageConfig : configManager.getConfiguration().getPackageConfigs().values()) {
+            if ("/".equals(packageConfig.getNamespace())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

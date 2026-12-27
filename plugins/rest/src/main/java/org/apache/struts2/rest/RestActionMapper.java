@@ -18,9 +18,7 @@
  */
 package org.apache.struts2.rest;
 
-import org.apache.struts2.config.Configuration;
 import org.apache.struts2.config.ConfigurationManager;
-import org.apache.struts2.config.entities.PackageConfig;
 import org.apache.struts2.inject.Inject;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
@@ -215,12 +213,10 @@ public class RestActionMapper extends DefaultActionMapper {
         return false;
     }
 
-    public ActionMapping getMapping(HttpServletRequest request,
-            ConfigurationManager configManager) {
+    @Override
+    public ActionMapping getMapping(HttpServletRequest request, ConfigurationManager configManager) {
         ActionMapping mapping = new ActionMapping();
-        String uri = RequestUtils.getUri(request);
-
-        uri = dropExtension(uri, mapping);
+        String uri = dropExtension(RequestUtils.getUri(request), mapping);
         if (uri == null) {
             return null;
         }
@@ -231,102 +227,113 @@ public class RestActionMapper extends DefaultActionMapper {
         }
 
         handleSpecialParameters(request, mapping);
-
         if (mapping.getName() == null) {
             return null;
         }
 
-        // handle "name!method" convention.
         if (allowDynamicMethodCalls) {
             handleDynamicMethodInvocation(mapping);
         }
 
-        String fullName = mapping.getName();
-        // Only try something if the action name is specified
-        if (StringUtils.isNotEmpty(fullName)) {
-
-            int lastSlashPos = fullName.lastIndexOf('/');
-            String id = null;
-            if (lastSlashPos > -1) {
-
-                // fun trickery to parse 'actionName/id/methodName' in the case of 'animals/dog/edit'
-                int prevSlashPos = fullName.lastIndexOf('/', lastSlashPos - 1);
-                //WW-4589 do not overwrite explicit method name
-                if (prevSlashPos > -1 && mapping.getMethod() == null) {
-                    String pathMethod = fullName.substring(lastSlashPos + 1);
-                    if (isPathMethodAllowed(pathMethod, request)) {
-                        mapping.setMethod(pathMethod);
-                    }
-                    fullName = fullName.substring(0, lastSlashPos);
-                    lastSlashPos = prevSlashPos;
-                }
-                id = fullName.substring(lastSlashPos + 1);
-            }
-
-
-
-            // If a method hasn't been explicitly named, try to guess using ReST-style patterns
+        String name = mapping.getName();
+        if (StringUtils.isNotEmpty(name)) {
+            NameAndId nameAndId = takeMethodFromPath(name, mapping, request);
             if (mapping.getMethod() == null) {
-
-            	if (isOptions(request)) {
-                	mapping.setMethod(optionsMethodName);
-
-            	// Handle uris with no id, possibly ending in '/'
-            	} else if (lastSlashPos == -1 || lastSlashPos == fullName.length() -1) {
-
-                    // Index e.g. foo
-                    if (isGet(request)) {
-                        mapping.setMethod(indexMethodName);
-
-                    // Creating a new entry on POST e.g. foo
-                    } else if (isPost(request)) {
-                    	if (isExpectContinue(request)) {
-                            mapping.setMethod(postContinueMethodName);
-                    	} else {
-                            mapping.setMethod(postMethodName);
-                    	}
-                    }
-
-                // Handle uris with an id at the end
-                } else if (id != null) {
-
-                    // Viewing the form to create a new item e.g. foo/new
-                    if (isGet(request) && "new".equals(id)) {
-                        mapping.setMethod(newMethodName);
-
-                    // Removing an item e.g. foo/1
-                    } else if (isDelete(request)) {
-                        mapping.setMethod(deleteMethodName);
-
-                    // Viewing an item e.g. foo/1
-                    } else if (isGet(request)) {
-                        mapping.setMethod(getMethodName);
-
-                    // Updating an item e.g. foo/1
-                    }  else if (isPut(request)) {
-                    	if (isExpectContinue(request)) {
-                            mapping.setMethod(putContinueMethodName);
-                    	} else {
-                            mapping.setMethod(putMethodName);
-                    	}
-                    }
-                }
+                mapping.setMethod(guessMethodFromRequest(nameAndId, request));
             }
-
-            // cut off the id parameter, even if a method is specified
-            if (id != null) {
-                if (!"new".equals(id)) {
-                    if (mapping.getParams() == null) {
-                        mapping.setParams(new HashMap<String, Object>());
-                    }
-                    mapping.getParams().put(idParameterName, new String[]{id});
-                }
-                fullName = fullName.substring(0, lastSlashPos);
-            }
-
-            mapping.setName(cleanupActionName(fullName));
+            storeIdParameter(nameAndId, mapping);
+            mapping.setName(cleanupActionName(nameAndId.actionName()));
         }
         return mapping;
+    }
+
+    /**
+     * Takes the method off the end of a {@code name/id/method} uri, leaving the {@code name/id} part of it.
+     * <p>
+     * The segment is consumed whether or not it may name the method, so that the name and the id parse the
+     * same way either way; {@link #isPathMethodAllowed} decides only whether it is invoked. A method the
+     * request named itself is not overwritten (WW-4589).
+     */
+    private NameAndId takeMethodFromPath(String name, ActionMapping mapping, HttpServletRequest request) {
+        int lastSlash = name.lastIndexOf('/');
+        if (lastSlash == -1) {
+            return new NameAndId(name, -1, null);
+        }
+        int idSlash = name.lastIndexOf('/', lastSlash - 1);
+        if (idSlash == -1 || mapping.getMethod() != null) {
+            return new NameAndId(name, lastSlash, name.substring(lastSlash + 1));
+        }
+
+        String pathMethod = name.substring(lastSlash + 1);
+        if (isPathMethodAllowed(pathMethod, request)) {
+            mapping.setMethod(pathMethod);
+        }
+        String withoutMethod = name.substring(0, lastSlash);
+        return new NameAndId(withoutMethod, idSlash, withoutMethod.substring(idSlash + 1));
+    }
+
+    /**
+     * Guesses the method from the request method and whether the uri names an id, following the mapping table
+     * in the class comment. A HEAD counts as a GET.
+     *
+     * @return the method to invoke, or {@code null} when the table assigns none to this request
+     */
+    private String guessMethodFromRequest(NameAndId nameAndId, HttpServletRequest request) {
+        if (isOptions(request)) {
+            return optionsMethodName;
+        } else if (nameAndId.hasNoId()) {
+            if (isGet(request)) {
+                return indexMethodName;
+            } else if (isPost(request)) {
+                return isExpectContinue(request) ? postContinueMethodName : postMethodName;
+            }
+        } else {
+            if (isGet(request) && "new".equals(nameAndId.id())) {
+                return newMethodName;
+            } else if (isDelete(request)) {
+                return deleteMethodName;
+            } else if (isGet(request)) {
+                return getMethodName;
+            } else if (isPut(request)) {
+                return isExpectContinue(request) ? putContinueMethodName : putMethodName;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Stores the id the uri names as a request parameter, so that the action can read it. The {@code new} form
+     * names the view to create an item rather than an item, and carries no id.
+     */
+    private void storeIdParameter(NameAndId nameAndId, ActionMapping mapping) {
+        if (nameAndId.id() == null || "new".equals(nameAndId.id())) {
+            return;
+        }
+        if (mapping.getParams() == null) {
+            mapping.setParams(new HashMap<>());
+        }
+        mapping.getParams().put(idParameterName, new String[]{nameAndId.id()});
+    }
+
+    /**
+     * The {@code name/id} part of a uri, once any method has been taken off the end of it.
+     *
+     * @param name    the uri with the method taken off, still carrying the id
+     * @param idSlash the position in {@code name} of the slash before the id, or {@code -1} when it holds none
+     * @param id      the id the uri names, or {@code null} when it holds none
+     */
+    private record NameAndId(String name, int idSlash, String id) {
+
+        String actionName() {
+            return id == null ? name : name.substring(0, idSlash);
+        }
+
+        /**
+         * Whether the uri names no id, either carrying no id at all or ending in the slash before it.
+         */
+        boolean hasNoId() {
+            return id == null || idSlash == name.length() - 1;
+        }
     }
 
     private void handleDynamicMethodInvocation(ActionMapping mapping) {
@@ -342,17 +349,20 @@ public class RestActionMapper extends DefaultActionMapper {
     }
 
     /**
-     * Parses the name and namespace from the uri.  Uses the configured package
-     * namespaces to determine the name and id parameter, to be parsed later.
+     * Parses the name and namespace from the uri, leaves the mapping untouched when the namespace is not allowed.
+     * <p>
+     * Unlike {@link DefaultActionMapper}, the name keeps its slashes and is not checked against the allowed
+     * action names here: {@link #getMapping} reads the id and the method out of those slashes first, and checks
+     * what is left of the name once they are off it.
      *
-     * @param uri
-     *            The uri
-     * @param mapping
-     *            The action mapping to populate
+     * @param uri           The uri
+     * @param mapping       The action mapping to populate
+     * @param configManager configuration manager
      */
+    @Override
     protected void parseNameAndNamespace(String uri, ActionMapping mapping, ConfigurationManager configManager) {
         String namespace, name;
-        int lastSlash = uri.lastIndexOf("/");
+        int lastSlash = uri.lastIndexOf('/');
         if (lastSlash == -1) {
             namespace = "";
             name = uri;
@@ -363,30 +373,12 @@ public class RestActionMapper extends DefaultActionMapper {
             namespace = "/";
             name = uri.substring(lastSlash + 1);
         } else {
-            // Try to find the namespace in those defined, defaulting to ""
-            Configuration config = configManager.getConfiguration();
             String prefix = uri.substring(0, lastSlash);
-            namespace = "";
-            boolean rootAvailable = false;
-            // Find the longest matching namespace, defaulting to the default
-            for (Object o : config.getPackageConfigs().values()) {
-                String ns = ((PackageConfig) o).getNamespace();
-                if (ns != null && prefix.startsWith(ns) && (prefix.length() == ns.length() || prefix.charAt(ns.length()) == '/')) {
-                    if (ns.length() > namespace.length()) {
-                        namespace = ns;
-                    }
-                }
-                if ("/".equals(ns)) {
-                    rootAvailable = true;
-                }
-            }
-
-            // must be read before the root namespace is selected below, as it is relative to ""
+            namespace = longestDeclaredNamespace(prefix, configManager);
+            // must be read before the root namespace is selected below, as that selection is relative to ""
             name = uri.substring(namespace.length() + 1);
-
-            // WW-5688, WW-2461: still none found, use the root namespace if it is declared, so that
-            // an id-bearing uri lands in the same namespace as the one without an id
-            if (rootAvailable && namespace.isEmpty()) {
+            // WW-5688, WW-2461: an id-bearing uri has to land in the same namespace as the one without an id
+            if (namespace.isEmpty() && declaresRootNamespace(configManager)) {
                 namespace = "/";
             }
         }

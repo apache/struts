@@ -146,12 +146,13 @@ public class DefaultContentTypeHandlerManager implements ContentTypeHandlerManag
     }
 
     private ContentTypeHandler findHandler(final String type) {
-        ContentTypeHandler handler = handlersByContentType.get(type);
+        final String trimmed = type.trim();
+        ContentTypeHandler handler = handlersByContentType.get(trimmed);
         if (handler == null) {
             // strip off encoding and search again (e.g., application/json;charset=ISO-8859-1)
-            final int index = type.indexOf(';');
+            final int index = trimmed.indexOf(';');
             if (index != -1) {
-                return handlersByContentType.get(type.substring(0, index).trim());
+                return handlersByContentType.get(trimmed.substring(0, index).trim());
             }
         }
         return handler;

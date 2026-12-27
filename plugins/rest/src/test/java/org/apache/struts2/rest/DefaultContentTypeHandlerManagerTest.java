@@ -30,6 +30,7 @@ import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 public class DefaultContentTypeHandlerManagerTest extends XWorkTestCase {
@@ -125,17 +126,97 @@ public class DefaultContentTypeHandlerManagerTest extends XWorkTestCase {
         assertEquals("json", handler.getExtension());
     }
 
+    public void testObtainingHandlerForResponseByAcceptHeaderWithLeadingSpace() throws Exception {
+        ContentTypeHandler handler = resolveHandlerForAcceptHeader("html", Map.of(
+                "json", DummyContainer.handler("application/json", "json"),
+                "html", DummyContainer.handler("text/html", "html")),
+                "application/xml, application/json");
+
+        assertNotNull(handler);
+        assertEquals("application/json", handler.getContentType());
+        assertEquals("json", handler.getExtension());
+    }
+
+    public void testObtainingHandlerForResponseByAcceptHeaderWithTrailingSpace() throws Exception {
+        ContentTypeHandler handler = resolveHandlerForAcceptHeader("json", Map.of(
+                "xml", DummyContainer.handler("application/xml", "xml"),
+                "json", DummyContainer.handler("application/json", "json")),
+                "application/xml , application/json");
+
+        assertNotNull(handler);
+        assertEquals("application/xml", handler.getContentType());
+        assertEquals("xml", handler.getExtension());
+    }
+
+    public void testObtainingHandlerForResponseByAcceptHeaderWithSpacesAndParameters() throws Exception {
+        ContentTypeHandler handler = resolveHandlerForAcceptHeader("html", Map.of(
+                "json", DummyContainer.handler("application/json", "json"),
+                "html", DummyContainer.handler("text/html", "html")),
+                "application/xml, application/json ; charset=UTF-8");
+
+        assertNotNull(handler);
+        assertEquals("application/json", handler.getContentType());
+        assertEquals("json", handler.getExtension());
+    }
+
+    public void testObtainingHandlerForResponseByAcceptHeaderWithoutSpaces() throws Exception {
+        ContentTypeHandler handler = resolveHandlerForAcceptHeader("html", Map.of(
+                "json", DummyContainer.handler("application/json", "json"),
+                "html", DummyContainer.handler("text/html", "html")),
+                "application/xml,application/json");
+
+        assertNotNull(handler);
+        assertEquals("application/json", handler.getContentType());
+        assertEquals("json", handler.getExtension());
+    }
+
+    public void testObtainingHandlerForResponseByAcceptHeaderWithEmptyAndWhitespaceTokens() throws Exception {
+        Map<String, ContentTypeHandler> handlers = Map.of(
+                "json", DummyContainer.handler("application/json", "json"),
+                "html", DummyContainer.handler("text/html", "html"));
+
+        ContentTypeHandler matched = resolveHandlerForAcceptHeader("html", handlers, " , , application/json");
+        assertNotNull(matched);
+        assertEquals("application/json", matched.getContentType());
+        assertEquals("json", matched.getExtension());
+
+        ContentTypeHandler fallback = resolveHandlerForAcceptHeader("html", handlers, "   ");
+        assertNotNull(fallback);
+        assertEquals("text/html", fallback.getContentType());
+        assertEquals("html", fallback.getExtension());
+    }
+
+    private ContentTypeHandler resolveHandlerForAcceptHeader(
+            String defaultExtension, Map<String, ContentTypeHandler> handlers, String acceptHeader) {
+        final DefaultContentTypeHandlerManager handlerManager = new DefaultContentTypeHandlerManager();
+        handlerManager.setDefaultExtension(defaultExtension);
+        handlerManager.setContainer(new DummyContainer(handlers));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("accept", acceptHeader);
+        request.setRequestURI("/index");
+
+        return handlerManager.getHandlerForResponse(request, new MockHttpServletResponse());
+    }
+
 }
 
 class DummyContainer implements Container {
 
-    private ContentTypeHandler handler;
+    private final Map<String, ContentTypeHandler> handlers;
 
     DummyContainer(final String contentType, final String extension) {
-        handler = new ContentTypeHandler() {
+        this(Map.of("handler", handler(contentType, extension)));
+    }
+
+    DummyContainer(final Map<String, ContentTypeHandler> handlers) {
+        this.handlers = handlers;
+    }
+
+    static ContentTypeHandler handler(final String contentType, final String extension) {
+        return new ContentTypeHandler() {
 
             public void toObject(ActionInvocation invocation, Reader in, Object target) throws IOException {
-
             }
 
             public String fromObject(ActionInvocation invocation, Object obj, String resultCode, Writer stream) throws IOException {
@@ -164,7 +245,7 @@ class DummyContainer implements Container {
         if (name.startsWith(DefaultContentTypeHandlerManager.STRUTS_REST_HANDLER_OVERRIDE_PREFIX)) {
             return null;
         }
-        return (T) handler;
+        return (T) handlers.get(name);
     }
 
     public <T> T getInstance(Class<T> type) {
@@ -172,9 +253,7 @@ class DummyContainer implements Container {
     }
 
     public Set<String> getInstanceNames(Class<?> type) {
-        Set<String> handlers = new HashSet<String>();
-        handlers.add("handler");
-        return handlers;
+        return new HashSet<>(handlers.keySet());
     }
 
     public void setScopeStrategy(Scope.Strategy scopeStrategy) {

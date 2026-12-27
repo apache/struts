@@ -23,4 +23,12 @@ public final class VelocityConstants {
     /** org.apache.struts2.views.velocity.VelocityManager implementation class */
     public static final String STRUTS_VELOCITY_MANAGER_CLASSNAME = "struts.velocity.manager.classname";
 
+    /**
+     * Enables Velocity's {@link org.apache.velocity.util.introspection.SecureUberspector} by default when no
+     * {@code introspector.uberspect.class} is configured in Velocity properties.
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_VELOCITY_SECURE_INTROSPECTION = "struts.velocity.secureIntrospection";
+
 }

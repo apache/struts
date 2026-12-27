@@ -287,6 +287,28 @@ public class JasperReportsResultTest extends StrutsTestCase {
             response.getHeader("Content-disposition"));
     }
 
+    public void testNonAsciiDocumentNameAddsExtendedFilename() throws Exception {
+        result.setDataSource("{#{'firstName':'ignore', 'lastName':'ignore'}}");
+        stack.set("reportName", "raport_łódź");
+        result.setDocumentName("${reportName}");
+
+        result.execute(this.invocation);
+
+        assertEquals("inline; filename=\"raport_odz.xml\"; filename*=UTF-8''raport_%C5%82%C3%B3d%C5%BA.xml",
+            response.getHeader("Content-disposition"));
+    }
+
+    public void testExtendedFilenameIsPercentEncoded() throws Exception {
+        result.setDataSource("{#{'firstName':'ignore', 'lastName':'ignore'}}");
+        stack.set("reportName", "é \"1\"; 100%*'+\t😀");
+        result.setDocumentName("${reportName}");
+
+        result.execute(this.invocation);
+
+        assertEquals("inline; filename=\"e \\\"1\\\"; 100%*'+.xml\"; filename*=UTF-8''%C3%A9%20%221%22%3B%20100%25%2A%27%2B%F0%9F%98%80.xml",
+            response.getHeader("Content-disposition"));
+    }
+
     public void testDocumentNameIsEvaluatedFromConfigurationOnEachExecution() throws Exception {
         result.setDataSource("{#{'firstName':'ignore', 'lastName':'ignore'}}");
         result.setDocumentName("${reportName}");

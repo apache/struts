@@ -28,6 +28,7 @@ import org.apache.logging.log4j.Logger;
 import org.apache.struts2.interceptor.parameter.StrutsParameter;
 
 import java.beans.PropertyDescriptor;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -98,6 +99,22 @@ public class ShowConfigAction extends ActionNamesAction {
 
     public ActionConfig getConfig() {
         return config;
+    }
+
+    /**
+     * Extensions to use for the "Default location" link: the extensions
+     * declared on the action (or its package) when present, otherwise the
+     * global {@code struts.action.extension} value.
+     */
+    public List<String> getDefaultLocationExtensions() {
+        return defaultLocationExtensions(config, getExtension());
+    }
+
+    static List<String> defaultLocationExtensions(ActionConfig config, String globalExtension) {
+        if (config != null && !config.getExtensions().isEmpty()) {
+            return config.getExtensions();
+        }
+        return List.of(globalExtension);
     }
 
     public PropertyDescriptor[] getProperties() {

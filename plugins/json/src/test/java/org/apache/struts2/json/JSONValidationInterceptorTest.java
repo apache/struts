@@ -21,6 +21,7 @@ package org.apache.struts2.json;
 import org.apache.struts2.action.Action;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionSupport;
+import org.apache.struts2.ModelDriven;
 import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.mock.MockActionInvocation;
 import org.apache.struts2.mock.MockActionProxy;
@@ -177,6 +178,59 @@ public class JSONValidationInterceptorTest extends StrutsTestCase {
         assertEquals("UTF-8", response.getCharacterEncoding());
     }
 
+    public void testFieldErrorKeyIsEscaped() throws Exception {
+        action.addFieldError("items.a\",\"forged\":[\"x\"],\"b", "Invalid item");
+
+        Map parameters = new HashMap();
+        parameters.put("struts.enableJSONValidation", "true");
+        request.setParameterMap(parameters);
+
+        interceptor.intercept(invocation);
+
+        String json = stringWriter.toString();
+        assertThat(json).contains("\"items.a\\\",\\\"forged\\\":[\\\"x\\\"],\\\"b\":[\"Invalid item\"]");
+
+        Map result = (Map) JSONUtil.deserialize(json);
+        Map fieldErrors = (Map) result.get("fieldErrors");
+        assertEquals(1, fieldErrors.size());
+        assertFalse(fieldErrors.containsKey("forged"));
+        assertTrue(fieldErrors.containsKey("items.a\",\"forged\":[\"x\"],\"b"));
+    }
+
+    public void testFieldErrorKeyWithControlCharactersIsEscaped() throws Exception {
+        action.addFieldError("line\nbreak\\slash", "Invalid");
+
+        Map parameters = new HashMap();
+        parameters.put("struts.enableJSONValidation", "true");
+        request.setParameterMap(parameters);
+
+        interceptor.intercept(invocation);
+
+        String json = stringWriter.toString();
+        assertThat(json).contains("\"line\\nbreak\\\\slash\":[\"Invalid\"]");
+
+        Map result = (Map) JSONUtil.deserialize(json);
+        Map fieldErrors = (Map) result.get("fieldErrors");
+        assertTrue(fieldErrors.containsKey("line\nbreak\\slash"));
+    }
+
+    public void testModelDrivenPrefixIsStrippedBeforeEscaping() throws Exception {
+        ModelDrivenTestAction modelAction = new ModelDrivenTestAction();
+        modelAction.addFieldError("model.na\"me", "Required");
+        invocation.setAction(modelAction);
+
+        Map parameters = new HashMap();
+        parameters.put("struts.enableJSONValidation", "true");
+        request.setParameterMap(parameters);
+
+        interceptor.intercept(invocation);
+
+        Map result = (Map) JSONUtil.deserialize(stringWriter.toString());
+        Map fieldErrors = (Map) result.get("fieldErrors");
+        assertEquals(1, fieldErrors.size());
+        assertTrue(fieldErrors.containsKey("na\"me"));
+    }
+
     protected void setUp() throws Exception {
         super.setUp();
         ActionConfig config = new ActionConfig.Builder("", "name", "").build();
@@ -259,6 +313,15 @@ public class JSONValidationInterceptorTest extends StrutsTestCase {
 
         public boolean isExecuted() {
             return executed;
+        }
+    }
+
+    public static class ModelDrivenTestAction extends ActionSupport implements ModelDriven<Object> {
+        private final Object model = new Object();
+
+        @Override
+        public Object getModel() {
+            return model;
         }
     }
 }

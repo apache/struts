@@ -143,8 +143,10 @@ public class JSONValidationInterceptor extends MethodFilterInterceptor {
                     sb.append("\"");
                     //if it is model driven, remove "model." see WW-2721
                     String fieldErrorKey = fieldError.getKey();
-                    sb.append(((validationAware instanceof ModelDriven) &&  fieldErrorKey.startsWith("model."))? fieldErrorKey.substring(6)
-                            : fieldErrorKey);
+                    if (validationAware instanceof ModelDriven && fieldErrorKey.startsWith("model.")) {
+                        fieldErrorKey = fieldErrorKey.substring(6);
+                    }
+                    sb.append(StringEscapeUtils.escapeJson(fieldErrorKey));
                     sb.append("\":");
                     sb.append(buildArray(fieldError.getValue()));
                     sb.append(",");

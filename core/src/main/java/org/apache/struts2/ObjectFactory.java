@@ -208,7 +208,9 @@ public class ObjectFactory implements Serializable {
      *
      * @param interceptorConfig    the InterceptorConfig from the configuration
      * @param interceptorRefParams a Map of params provided in the Interceptor reference in the
-     *                             Action mapping or InterceptorStack definition
+     *                             Action mapping or InterceptorStack definition. The configuration passes
+     *                             {@link org.apache.struts2.util.location.LocatableParams}, so an error in one of them can
+     *                             point at the reference
      * @return interceptor
      */
     public Interceptor buildInterceptor(InterceptorConfig interceptorConfig, Map<String, String> interceptorRefParams) throws ConfigurationException {

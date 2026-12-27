@@ -25,6 +25,7 @@ import org.apache.struts2.config.entities.InterceptorLocator;
 import org.apache.struts2.config.entities.InterceptorMapping;
 import org.apache.struts2.config.entities.InterceptorStackConfig;
 import org.apache.struts2.interceptor.Interceptor;
+import org.apache.struts2.util.location.LocatableParams;
 import org.apache.struts2.util.location.Location;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -70,11 +71,12 @@ public class InterceptorBuilder {
             throw new ConfigurationException("Unable to find interceptor class referenced by ref-name " + refName, location);
         } else {
             if (referencedConfig instanceof InterceptorConfig config) {
-                Interceptor inter = objectFactory.buildInterceptor(config, refParams);
-                result.add(new InterceptorMapping(refName, inter, refParams));
+                Map<String, String> locatableParams = new LocatableParams(refParams, location);
+                Interceptor inter = objectFactory.buildInterceptor(config, locatableParams);
+                result.add(new InterceptorMapping(refName, inter, locatableParams));
             } else if (referencedConfig instanceof InterceptorStackConfig stackConfig) {
                 if (refParams != null && !refParams.isEmpty()) {
-                    result = constructParameterizedInterceptorReferences(interceptorLocator, stackConfig, refParams, objectFactory);
+                    result = constructParameterizedInterceptorReferences(interceptorLocator, stackConfig, new LocatableParams(refParams, location), objectFactory);
                 } else {
                     result.addAll(stackConfig.getInterceptors());
                 }
@@ -98,10 +100,10 @@ public class InterceptorBuilder {
     private static List<InterceptorMapping> constructParameterizedInterceptorReferences(
             InterceptorLocator interceptorLocator,
             InterceptorStackConfig stackConfig,
-            Map<String, String> refParams,
+            LocatableParams refParams,
             ObjectFactory objectFactory) {
         List<InterceptorMapping> result;
-        Map<String, Map<String, String>> params = new LinkedHashMap<>();
+        Map<String, LocatableParams> params = new LinkedHashMap<>();
 
         /*
          * We strip
@@ -131,11 +133,11 @@ public class InterceptorBuilder {
                 String name = key.substring(0, key.indexOf('.'));
                 key = key.substring(key.indexOf('.') + 1);
 
-                Map<String, String> map;
+                LocatableParams map;
                 if (params.containsKey(name)) {
                     map = params.get(name);
                 } else {
-                    map = new LinkedHashMap<>();
+                    map = new LocatableParams(Map.of(), refParams.getLocation());
                 }
 
                 map.put(key, entry.getValue());
@@ -148,9 +150,9 @@ public class InterceptorBuilder {
 
         result = new ArrayList<>(stackConfig.getInterceptors());
 
-        for (Map.Entry<String, Map<String, String>> entry : params.entrySet()) {
+        for (Map.Entry<String, LocatableParams> entry : params.entrySet()) {
             String key = entry.getKey();
-            Map<String, String> map = entry.getValue();
+            LocatableParams map = entry.getValue();
 
 
             Object interceptorCfgObj = interceptorLocator.getInterceptorConfig(key);

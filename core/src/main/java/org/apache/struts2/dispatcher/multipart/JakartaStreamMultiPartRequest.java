@@ -164,26 +164,31 @@ public class JakartaStreamMultiPartRequest extends AbstractMultiPartRequest {
         fileCount++;
 
         File file = createTemporaryFile(fileItemInput.getName(), location);
-        long maxBytes = Long.MAX_VALUE;
-        long currentFilesSize = 0;
-        if (maxSizeOfFiles != null && maxSizeOfFiles >= 0) {
-            currentFilesSize = actualSizeOfUploadedFiles();
-            maxBytes = maxSizeOfFiles - currentFilesSize;
-        }
-        if (!streamFileToDisk(fileItemInput, file, maxBytes)) {
-            deleteFile(file.toPath());
-            addMaxSizeOfFilesError(fileItemInput.getName(), currentFilesSize);
-            return;
-        }
+        try {
+            long maxBytes = Long.MAX_VALUE;
+            long currentFilesSize = 0;
+            if (maxSizeOfFiles != null && maxSizeOfFiles >= 0) {
+                currentFilesSize = actualSizeOfUploadedFiles();
+                maxBytes = maxSizeOfFiles - currentFilesSize;
+            }
+            if (!streamFileToDisk(fileItemInput, file, maxBytes)) {
+                deleteFile(file.toPath());
+                addMaxSizeOfFilesError(fileItemInput.getName(), currentFilesSize);
+                return;
+            }
 
-        // Reject empty files (0 bytes) as they are not considered valid uploads
-        if (rejectEmptyFile(file.length(), fileItemInput.getName(), fileItemInput.getFieldName())) {
-            // Clean up the empty temporary file
-            deleteFile(file.toPath());
-            return;
-        }
+            // Reject empty files (0 bytes) as they are not considered valid uploads
+            if (rejectEmptyFile(file.length(), fileItemInput.getName(), fileItemInput.getFieldName())) {
+                // Clean up the empty temporary file
+                deleteFile(file.toPath());
+                return;
+            }
 
-        createUploadedFile(fileItemInput, file);
+            createUploadedFile(fileItemInput, file);
+        } catch (IOException | RuntimeException e) {
+            deleteFile(file.toPath());
+            throw e;
+        }
     }
 
     /**

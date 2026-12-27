@@ -489,6 +489,14 @@ public abstract class AbstractMultiPartRequest implements MultiPartRequest {
             LOG.warn("Unable to parse request", e);
             LocalizedMessage errorMessage = buildErrorMessage(e.getClass(), e.getMessage(), new Object[]{});
             addErrorIfAbsent(errorMessage);
+        } catch (RuntimeException e) {
+            // No request wrapper exists to call cleanUp() when an unchecked exception leaves parse()
+            try {
+                cleanUp();
+            } catch (RuntimeException cleanUpFailure) {
+                e.addSuppressed(cleanUpFailure);
+            }
+            throw e;
         }
     }
 

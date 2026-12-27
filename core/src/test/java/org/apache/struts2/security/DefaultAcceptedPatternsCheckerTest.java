@@ -21,9 +21,13 @@ package org.apache.struts2.security;
 import org.apache.struts2.XWorkTestCase;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
+
+import static org.junit.Assert.assertThrows;
 
 public class DefaultAcceptedPatternsCheckerTest extends XWorkTestCase {
 
@@ -232,6 +236,27 @@ public class DefaultAcceptedPatternsCheckerTest extends XWorkTestCase {
 
         // then
         assertFalse("Dash was accepted", accepted.isAccepted());
+    }
+
+    public void testSetAcceptedPatternsPreservesExistingOnInvalidRegex() {
+        DefaultAcceptedPatternsChecker checker = new DefaultAcceptedPatternsChecker();
+        Set<Pattern> original = new HashSet<>(checker.getAcceptedPatterns());
+
+        assertThrows(PatternSyntaxException.class, () -> checker.setAcceptedPatterns(Set.of("[invalid")));
+
+        assertEquals(original, checker.getAcceptedPatterns());
+        assertTrue(checker.isAccepted("param_1").isAccepted());
+    }
+
+    public void testSetAdditionalAcceptedPatternsPreservesExistingOnInvalidRegex() {
+        DefaultAcceptedPatternsChecker checker = new DefaultAcceptedPatternsChecker();
+        Set<Pattern> original = new HashSet<>(checker.getAcceptedPatterns());
+
+        assertThrows(PatternSyntaxException.class,
+                () -> checker.setAdditionalAcceptedPatterns("a-extra,b-extra,c-extra,d-extra,e-extra,f-extra,g-extra,h-extra,[invalid"));
+
+        assertEquals(original, checker.getAcceptedPatterns());
+        assertFalse(checker.isAccepted("b-extra").isAccepted());
     }
 
 

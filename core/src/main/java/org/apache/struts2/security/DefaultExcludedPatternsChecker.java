@@ -56,14 +56,11 @@ public class DefaultExcludedPatternsChecker implements ExcludedPatternsChecker {
     @Inject(value = StrutsConstants.STRUTS_ADDITIONAL_EXCLUDED_PATTERNS, required = false)
     public void setAdditionalExcludePatterns(String excludePatterns) {
         LOG.debug("Adding additional global patterns [{}] to excluded patterns!", excludePatterns);
-        excludedPatterns = new HashSet<>(excludedPatterns);  // Make mutable before adding
-        try {
-            for (String pattern : TextParseUtil.commaDelimitedStringToSet(excludePatterns)) {
-                excludedPatterns.add(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE));
-            }
-        } finally {
-            excludedPatterns = Collections.unmodifiableSet(excludedPatterns);
+        Set<Pattern> newExcludedPatterns = new HashSet<>(excludedPatterns);
+        for (String pattern : TextParseUtil.commaDelimitedStringToSet(excludePatterns)) {
+            newExcludedPatterns.add(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE));
         }
+        excludedPatterns = Collections.unmodifiableSet(newExcludedPatterns);
     }
 
     @Inject(StrutsConstants.STRUTS_ENABLE_DYNAMIC_METHOD_INVOCATION)
@@ -93,14 +90,11 @@ public class DefaultExcludedPatternsChecker implements ExcludedPatternsChecker {
             // Limit unwanted log entries (when excludedPatterns null/empty - usually 1st call)
             LOG.debug("Sets excluded patterns to [{}]", patterns);
         }
-        excludedPatterns = new HashSet<>(patterns.size());
-        try {
-            for (String pattern : patterns) {
-                excludedPatterns.add(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE));
-            }
-        } finally {
-            excludedPatterns = Collections.unmodifiableSet(excludedPatterns);
+        Set<Pattern> newExcludedPatterns = new HashSet<>(patterns.size());
+        for (String pattern : patterns) {
+            newExcludedPatterns.add(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE));
         }
+        excludedPatterns = Collections.unmodifiableSet(newExcludedPatterns);
     }
 
     @Override

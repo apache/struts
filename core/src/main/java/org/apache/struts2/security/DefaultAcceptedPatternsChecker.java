@@ -77,13 +77,10 @@ public class DefaultAcceptedPatternsChecker implements AcceptedPatternsChecker {
     protected void setAdditionalAcceptedPatterns(String acceptablePatterns) {
         LOG.warn("Adding additional global patterns [{}] to accepted patterns!", acceptablePatterns);
         Set<Pattern> newAcceptedPatterns = new HashSet<>(acceptedPatterns);
-        try {
-            for (String pattern : TextParseUtil.commaDelimitedStringToSet(acceptablePatterns)) {
-                newAcceptedPatterns.add(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE));
-            }
-        } finally {
-            acceptedPatterns = unmodifiableSet(newAcceptedPatterns);
+        for (String pattern : TextParseUtil.commaDelimitedStringToSet(acceptablePatterns)) {
+            newAcceptedPatterns.add(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE));
         }
+        acceptedPatterns = unmodifiableSet(newAcceptedPatterns);
     }
 
     @Override
@@ -100,13 +97,10 @@ public class DefaultAcceptedPatternsChecker implements AcceptedPatternsChecker {
     public void setAcceptedPatterns(Set<String> patterns) {
         logPatternChange(patterns);
         Set<Pattern> newAcceptedPatterns = new HashSet<>(patterns.size());
-        try {
-            for (String pattern : patterns) {
-                newAcceptedPatterns.add(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE));
-            }
-        } finally {
-            acceptedPatterns = unmodifiableSet(newAcceptedPatterns);
+        for (String pattern : patterns) {
+            newAcceptedPatterns.add(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE));
         }
+        acceptedPatterns = unmodifiableSet(newAcceptedPatterns);
     }
 
     protected void logPatternChange(Set<String> newPatterns) {

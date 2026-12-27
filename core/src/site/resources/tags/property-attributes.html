@@ -46,6 +46,14 @@
         <td class="tag-attribute">Whether to escape for a JavaScript string literal, applied after HTML escaping and before XML escaping when those are set (escapeXml replaces HTML escaping). Escapes / as \/, which breaks HTML markup in the value</td>
     </tr>
     <tr>
+        <td class="tag-attribute">escapeMode</td>
+        <td class="tag-attribute">false</td>
+        <td class="tag-attribute"></td>
+        <td class="tag-attribute">false</td>
+        <td class="tag-attribute">String</td>
+        <td class="tag-attribute">Ordered, comma-separated chain of escapers to apply from left to right: html, js, xml, csv. Replaces the other escape attributes of the value. For a value inside JavaScript in a double-quoted HTML attribute use js,html. A chain without html or xml emits HTML markup unescaped, an XSS risk outside a script. The value is not evaluated as an expression</td>
+    </tr>
+    <tr>
         <td class="tag-attribute">escapeXml</td>
         <td class="tag-attribute">false</td>
         <td class="tag-attribute">false</td>

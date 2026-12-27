@@ -21,11 +21,13 @@ package org.apache.struts2.components;
 import java.io.StringWriter;
 import java.util.Map;
 
+import org.apache.logging.log4j.Level;
 import org.apache.struts2.StrutsInternalTestCase;
 import org.apache.struts2.components.escape.EscapeConfig;
 import org.apache.struts2.components.escape.StrutsTagEscaper;
 import org.apache.struts2.components.escape.TagEscaper;
 import org.apache.struts2.components.escape.TagOrigin;
+import org.apache.struts2.test.LogCapture;
 import org.apache.struts2.util.StrutsTypeConverter;
 
 import org.apache.struts2.ActionContext;
@@ -138,6 +140,88 @@ public class PropertyTest extends StrutsInternalTestCase {
         property.setValue("foo");
 
         assertPropertyOutput("x\\'; alert(1); \\/\\/\\\\ &lt;b&gt;", property);
+    }
+
+    public void testEscapeModeAppliesInTheGivenOrder() {
+        Property property = newPropertyWithFoo("\");alert(1);(\"");
+        property.setEscapeMode("js,html");
+
+        assertPropertyOutput("\\&quot;);alert(1);(\\&quot;", property);
+    }
+
+    public void testEscapeModeWinsOverFlags() {
+        Property property = newPropertyWithFoo("<b>");
+        property.setEscapeXml(true);
+        property.setEscapeMode("js");
+
+        assertPropertyOutput("<b>", property);
+    }
+
+    public void testBlankEscapeModeKeepsHtmlEscaping() {
+        Property property = newPropertyWithFoo("<b>");
+        property.setEscapeMode(" ");
+
+        assertPropertyOutput("&lt;b&gt;", property);
+    }
+
+    public void testUnknownEscapeModeFailsAtRender() {
+        Property property = newPropertyWithFoo("<b>");
+        property.setEscapeMode("js,htm");
+
+        StringWriter out = new StringWriter();
+        try {
+            property.start(out);
+            fail("Unknown escaper should fail");
+        } catch (IllegalArgumentException e) {
+            assertTrue(e.getMessage().contains("[htm]"));
+        }
+        assertEquals("", out.toString());
+    }
+
+    public void testEscapeModeIsNotEvaluated() {
+        Property property = newPropertyWithFoo("html");
+        property.setEscapeMode("%{foo}");
+
+        try {
+            property.start(new StringWriter());
+            fail("An expression is not an escaper name");
+        } catch (IllegalArgumentException e) {
+            assertTrue(e.getMessage().contains("[%{foo}]"));
+        }
+    }
+
+    public void testIgnoredFlagsAreReportedInDevModeOnly() {
+        assertEquals(1, warningsWithIgnoredFlag("true"));
+        assertEquals(0, warningsWithIgnoredFlag("false"));
+    }
+
+    private int warningsWithIgnoredFlag(String devMode) {
+        Property property = newPropertyWithFoo("x");
+        property.setDevMode(devMode);
+        property.setEscapeJavaScript(true);
+        property.setEscapeMode("js,html");
+        try (LogCapture log = new LogCapture(Property.class)) {
+            property.start(new StringWriter());
+            return log.messages(Level.WARN).size();
+        }
+    }
+
+    public void testNoReportInDevModeWithoutIgnoredFlags() {
+        Property property = newPropertyWithFoo("x");
+        property.setDevMode("true");
+        property.setEscapeMode("js,html");
+        try (LogCapture log = new LogCapture(Property.class)) {
+            property.start(new StringWriter());
+            assertTrue(log.messages(Level.WARN).isEmpty());
+        }
+    }
+
+    private Property newPropertyWithFoo(String foo) {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new FooBar(foo, "bar-value"));
+        Property property = newProperty(stack);
+        property.setValue("foo");
+        return property;
     }
 
     private Property newProperty(ValueStack stack) {

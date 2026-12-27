@@ -22,8 +22,9 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 
 /**
- * Default {@link TagEscaper}: applies the selected escapers in the order HTML, JavaScript, XML, CSV. XML escaping
- * replaces HTML escaping, as it already covers the HTML-sensitive characters.
+ * Default {@link TagEscaper}: applies the escapers in the order of {@link EscapeConfig#modes()}. Unless the tag sets
+ * its own order that is HTML, JavaScript, XML, CSV, where XML escaping replaces HTML escaping, as it already covers the
+ * HTML-sensitive characters.
  * <p>
  * Each step is a protected hook receiving the {@link EscapeConfig}, so an application needing different handling for
  * one context (e.g. letting a safelist of HTML markup through, per {@link TagOrigin}) can extend this class and
@@ -37,17 +38,13 @@ public class StrutsTagEscaper implements TagEscaper {
     @Override
     public String escape(EscapeConfig config, String value) {
         String result = value;
-        if (config.html() && !config.xml()) {
-            result = escapeHtml(config, result);
-        }
-        if (config.javaScript()) {
-            result = escapeJavaScript(config, result);
-        }
-        if (config.xml()) {
-            result = escapeXml(config, result);
-        }
-        if (config.csv()) {
-            result = escapeCsv(config, result);
+        for (EscapeMode mode : config.modes()) {
+            result = switch (mode) {
+                case HTML -> escapeHtml(config, result);
+                case JAVASCRIPT -> escapeJavaScript(config, result);
+                case XML -> escapeXml(config, result);
+                case CSV -> escapeCsv(config, result);
+            };
         }
         return result;
     }

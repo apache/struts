@@ -42,6 +42,7 @@ public class PropertyTag extends ComponentTagSupport {
     private boolean escapeJavaScript = false;
     private boolean escapeXml = false;
     private boolean escapeCsv = false;
+    private String escapeMode;
 
     @Override
     public Component getBean(ValueStack stack, HttpServletRequest req, HttpServletResponse res) {
@@ -59,6 +60,7 @@ public class PropertyTag extends ComponentTagSupport {
         tag.setEscapeJavaScript(escapeJavaScript);
         tag.setEscapeXml(escapeXml);
         tag.setEscapeCsv(escapeCsv);
+        tag.setEscapeMode(escapeMode);
     }
 
     public void setDefault(String defaultValue) {
@@ -85,6 +87,13 @@ public class PropertyTag extends ComponentTagSupport {
         this.escapeCsv = escapeCsv;
     }
 
+    /**
+     * @since 7.6.0
+     */
+    public void setEscapeMode(String escapeMode) {
+        this.escapeMode = escapeMode;
+    }
+
     public void setEscapeXml(boolean escapeXml) {
         this.escapeXml = escapeXml;
     }
@@ -109,6 +118,7 @@ public class PropertyTag extends ComponentTagSupport {
         this.escapeJavaScript = false;
         this.escapeXml = false;
         this.escapeCsv = false;
+        this.escapeMode = null;
     }
 
 }

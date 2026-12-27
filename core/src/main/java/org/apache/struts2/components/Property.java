@@ -20,9 +20,11 @@ package org.apache.struts2.components;
 
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.components.escape.EscapeConfig;
+import org.apache.struts2.components.escape.EscapeMode;
 import org.apache.struts2.components.escape.TagEscaper;
 import org.apache.struts2.components.escape.TagOrigin;
 import org.apache.struts2.inject.Inject;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.views.annotations.StrutsTag;
@@ -47,6 +49,7 @@ import java.io.Writer;
  *      <li>escapeHtml (Boolean) - Escape HTML. Defaults to true. When false the value is emitted as raw HTML, an XSS risk unless the value is trusted</li>
  *      <li>escapeJavaScript (Boolean) - Escape for a JavaScript string literal, applied after HTML escaping and before XML escaping when those are set (escapeXml replaces HTML escaping). Escapes / as \/, so &lt;/b&gt; becomes &lt;\/b&gt;. Defaults to false</li>
  *      <li>escapeXml (Boolean) - Escape XML, replacing HTML escaping. Defaults to false</li>
+ *      <li>escapeMode (String) - Ordered, comma-separated chain of escapers to apply from left to right: html, js, xml, csv. Replaces the other escape attributes of the value. For a value inside JavaScript in a double-quoted HTML attribute use js,html. A chain without html or xml emits HTML markup unescaped, an XSS risk outside a script. The value is not evaluated as an expression</li>
  *      <li>value (Object) - value to be displayed</li>
  * </ul>
  *
@@ -99,6 +102,7 @@ public class Property extends Component {
     private boolean escapeJavaScript = false;
     private boolean escapeXml = false;
     private boolean escapeCsv = false;
+    private String escapeMode;
 
     private TagEscaper tagEscaper;
 
@@ -134,6 +138,14 @@ public class Property extends Component {
     @StrutsTagAttribute(description="Whether to escape XML, replacing HTML escaping", type="Boolean", defaultValue="false")
     public void setEscapeXml(boolean escapeXml) {
         this.escapeXml = escapeXml;
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    @StrutsTagAttribute(description="Ordered, comma-separated chain of escapers to apply from left to right: html, js, xml, csv. Replaces the other escape attributes of the value. For a value inside JavaScript in a double-quoted HTML attribute use js,html. A chain without html or xml emits HTML markup unescaped, an XSS risk outside a script. The value is not evaluated as an expression")
+    public void setEscapeMode(String escapeMode) {
+        this.escapeMode = escapeMode;
     }
 
     public boolean start(Writer writer) {
@@ -175,11 +187,15 @@ public class Property extends Component {
     }
 
     private String prepare(String value) {
+        if (devMode && StringUtils.isNotBlank(escapeMode) && (!escapeHtml || escapeJavaScript || escapeXml || escapeCsv)) {
+            LOG.warn("The property tag has escapeMode [{}], its other escape attributes are ignored", escapeMode);
+        }
         EscapeConfig config = EscapeConfig.builder(TagOrigin.PROPERTY)
                 .html(escapeHtml)
                 .javaScript(escapeJavaScript)
                 .xml(escapeXml)
                 .csv(escapeCsv)
+                .modes(EscapeMode.parseChain(escapeMode))
                 .build();
         return tagEscaper.escape(config, value);
     }

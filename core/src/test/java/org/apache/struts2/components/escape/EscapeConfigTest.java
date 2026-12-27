@@ -20,6 +20,8 @@ package org.apache.struts2.components.escape;
 
 import org.junit.Test;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class EscapeConfigTest {
@@ -74,5 +76,40 @@ public class EscapeConfigTest {
     @Test(expected = NullPointerException.class)
     public void builderRejectsNullTarget() {
         EscapeConfig.builder(TagOrigin.TEXT).target(null);
+    }
+
+    @Test
+    public void flagsKeepTheDefaultOrder() {
+        assertThat(config().html(true).javaScript(true).csv(true).build().modes())
+                .containsExactly(EscapeMode.HTML, EscapeMode.JAVASCRIPT, EscapeMode.CSV);
+        assertThat(config().html(true).javaScript(true).xml(true).build().modes())
+                .containsExactly(EscapeMode.JAVASCRIPT, EscapeMode.XML);
+        assertThat(config().build().modes()).isEmpty();
+    }
+
+    @Test
+    public void explicitModesReplaceTheFlags() {
+        EscapeConfig config = config().html(true).xml(true).modes(List.of(EscapeMode.JAVASCRIPT, EscapeMode.CSV)).build();
+
+        assertThat(config.modes()).containsExactly(EscapeMode.JAVASCRIPT, EscapeMode.CSV);
+        assertThat(config.html()).isFalse();
+        assertThat(config.javaScript()).isTrue();
+        assertThat(config.xml()).isFalse();
+        assertThat(config.csv()).isTrue();
+    }
+
+    @Test
+    public void emptyModesKeepTheFlags() {
+        assertThat(config().html(true).modes(List.of()).build()).isEqualTo(config().html(true).build());
+    }
+
+    @Test
+    public void configsDifferingOnlyInOrderAreNotEqual() {
+        assertThat(config().modes(List.of(EscapeMode.JAVASCRIPT, EscapeMode.HTML)).build())
+                .isNotEqualTo(config().modes(List.of(EscapeMode.HTML, EscapeMode.JAVASCRIPT)).build());
+    }
+
+    private static EscapeConfig.Builder config() {
+        return EscapeConfig.builder(TagOrigin.PROPERTY);
     }
 }

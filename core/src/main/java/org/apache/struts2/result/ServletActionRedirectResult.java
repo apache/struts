@@ -22,6 +22,7 @@ import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.dispatcher.mapper.ActionExtensionResolver;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
+import org.apache.struts2.dispatcher.mapper.ActionNameChecker;
 import org.apache.struts2.inject.Inject;
 import org.apache.struts2.util.reflection.ReflectionExceptionHandler;
 
@@ -54,10 +55,12 @@ import java.util.List;
  *
  * <ul>
  * <li><b>actionName (default)</b> - The name of the action that will be
- * redirected to.</li>
+ * redirected to; a name that does not match
+ * <code>struts.allowed.action.names</code> is refused.</li>
  * <li><b>namespace</b> - Used to determine which namespace the action is in
  * that we're redirecting to.  If namespace is null, the default will be the
- * current namespace.</li>
+ * current namespace. A namespace given here that does not match
+ * <code>struts.allowed.namespace.names</code> is refused.</li>
  * <li><b>suppressEmptyParameters</b> - Optional boolean (defaults to false) that
  * can prevent parameters with no values from being included in the redirect
  * URL.</li>
@@ -130,11 +133,14 @@ public class ServletActionRedirectResult extends ServletRedirectResult implement
     /* The default parameter */
     public static final String DEFAULT_PARAM = "actionName";
 
+    private static final String CHECK_OWNER = "Redirect action target";
+
     protected String actionName;
     protected String namespace;
     protected String method;
 
     private transient ActionExtensionResolver actionExtensionResolver;
+    private transient ActionNameChecker actionNameChecker;
 
     public ServletActionRedirectResult() {
         super();
@@ -167,11 +173,12 @@ public class ServletActionRedirectResult extends ServletRedirectResult implement
             throw new IllegalArgumentException("Invocation cannot be null!");
         }
 
-        String finalActionName = conditionalParse(actionName, invocation);
+        String finalActionName = actionNameChecker.requireAllowedActionName(CHECK_OWNER,
+                conditionalParse(actionName, invocation));
         parseLocation = false;
         String finalNamespace = namespace == null
             ? invocation.getProxy().getNamespace()
-            : conditionalParse(namespace, invocation);
+            : actionNameChecker.requireAllowedNamespace(CHECK_OWNER, conditionalParse(namespace, invocation));
         String finalMethod = method == null ? "" : conditionalParse(method, invocation);
 
         ActionMapping mapping = new ActionMapping(finalActionName, finalNamespace, finalMethod, null);
@@ -190,6 +197,15 @@ public class ServletActionRedirectResult extends ServletRedirectResult implement
     @Inject
     public void setActionExtensionResolver(ActionExtensionResolver actionExtensionResolver) {
         this.actionExtensionResolver = actionExtensionResolver;
+    }
+
+    /**
+     * @param actionNameChecker checks the action name and the namespace of the target
+     * @since 7.6.0
+     */
+    @Inject
+    public void setActionNameChecker(ActionNameChecker actionNameChecker) {
+        this.actionNameChecker = actionNameChecker;
     }
 
     /**

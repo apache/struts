@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.apache.struts2.ServletActionContext;
+import org.apache.struts2.StrutsException;
 import org.apache.struts2.components.URL;
 import org.apache.struts2.dispatcher.ApplicationMap;
 import org.apache.struts2.dispatcher.Dispatcher;
@@ -822,6 +823,39 @@ public class URLTagTest extends AbstractUITagTest {
         tag.doEndTag();
 
         assertEquals("/team.action#a%20b%22x", writer.toString());
+    }
+
+    public void testComputedNamespaceOutsideTheAllowedPatternIsRefused() throws Exception {
+        ActionContext.getContext().getContextMap().put("ns", "https://evil.example");
+
+        tag.setAction("team");
+        tag.setNamespace("%{#ns}");
+        tag.setIncludeParams("none");
+
+        tag.doStartTag();
+        try {
+            tag.doEndTag();
+            fail("a namespace outside the allowed pattern was rendered as an action URL");
+        } catch (StrutsException e) {
+            assertEquals("Action URL target namespace [https://evil.example] does not match struts.allowed.namespace.names",
+                    e.getMessage());
+        }
+    }
+
+    public void testComputedActionNameOutsideTheAllowedPatternIsRefused() throws Exception {
+        ActionContext.getContext().getContextMap().put("name", "team?token=secret-value");
+
+        tag.setAction("%{#name}");
+        tag.setIncludeParams("none");
+
+        tag.doStartTag();
+        try {
+            tag.doEndTag();
+            fail("an action name outside the allowed pattern was rendered as an action URL");
+        } catch (StrutsException e) {
+            assertEquals("Action URL target action name [team?token=secret-value] does not match struts.allowed.action.names",
+                    e.getMessage());
+        }
     }
 
     public void testHashRouteAnchorUnchanged() throws Exception {

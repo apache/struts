@@ -172,12 +172,12 @@ public class URL extends ContextBean {
         urlProvider.setValue(value);
     }
 
-    @StrutsTagAttribute(description="The action to generate the URL for, if not using value")
+    @StrutsTagAttribute(description="The action to generate the URL for, if not using value; a name that does not match struts.allowed.action.names is refused")
     public void setAction(String action) {
         urlProvider.setAction(action);
     }
 
-    @StrutsTagAttribute(description="The namespace to use")
+    @StrutsTagAttribute(description="The namespace to use; a namespace given here that does not match struts.allowed.namespace.names is refused")
     public void setNamespace(String namespace) {
         urlProvider.setNamespace(namespace);
     }

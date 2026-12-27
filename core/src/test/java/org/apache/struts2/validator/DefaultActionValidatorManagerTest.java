@@ -29,6 +29,7 @@ import org.apache.struts2.ValidationOrderAction;
 import org.apache.struts2.ValidationAwareSupport;
 import org.apache.struts2.XWorkTestCase;
 import org.apache.struts2.config.entities.ActionConfig;
+import org.apache.struts2.config.providers.MockConfigurationProvider;
 import org.apache.struts2.conversion.impl.ConversionData;
 import org.apache.struts2.interceptor.ValidationAware;
 import org.apache.struts2.test.DataAware2;
@@ -45,6 +46,7 @@ import org.apache.struts2.validator.validators.RequiredFieldValidator;
 import org.apache.struts2.validator.validators.RequiredStringValidator;
 import org.apache.struts2.validator.validators.ShortRangeFieldValidator;
 import org.apache.struts2.validator.validators.VisitorFieldValidator;
+import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.StrutsException;
 import org.assertj.core.api.Assertions;
 import org.easymock.EasyMock;
@@ -68,6 +70,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 public class DefaultActionValidatorManagerTest extends XWorkTestCase {
 
@@ -675,6 +678,30 @@ public class DefaultActionValidatorManagerTest extends XWorkTestCase {
         List<ValidatorConfig> result = actionValidatorManager.buildValidatorConfigs(SimpleAction.class, alias, false, checked);
 
         assertThat(result).isNotNull().isEmpty();
+    }
+
+    public void testCachesAreBoundedByConfiguredMaxSize() {
+        loadConfigurationProviders(new MockConfigurationProvider(Map.of(StrutsConstants.STRUTS_VALIDATORS_CACHE_MAXSIZE, "100")));
+        actionValidatorManager = container.inject(DefaultActionValidatorManager.class);
+
+        for (int i = 0; i < 2000; i++) {
+            actionValidatorManager.getValidators(SimpleAction.class, "context" + i);
+        }
+
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
+            assertThat(actionValidatorManager.validatorCache).hasSizeBetween(1, 100);
+            assertThat(actionValidatorManager.validatorFileCache).hasSizeBetween(1, 100);
+        });
+    }
+
+    public void testEvictedValidatorsAreBuiltAgain() {
+        actionValidatorManager.setCacheMaxSize("0");
+
+        for (int i = 0; i < 2; i++) {
+            assertThat(actionValidatorManager.getValidators(SimpleAction.class, alias)).hasSize(11);
+            await().atMost(10, TimeUnit.SECONDS).until(actionValidatorManager.validatorCache::isEmpty);
+            await().atMost(10, TimeUnit.SECONDS).until(actionValidatorManager.validatorFileCache::isEmpty);
+        }
     }
 
 }

@@ -302,6 +302,9 @@ reproduced here.** Only the triage-load-bearing facts:
   interceptors core's `defaultStack` already carries, and the legacy `restful` action
   mapper applies `struts.allowed.action.names` like the default mapper. *(documented —
   S2-075, S2-077.)*
+- **7.6.0** bounds the caches of validator configurations
+  (`struts.validators.cacheMaxSize`, default 10000 entries each, on by default).
+  *(documented — WW-5742.)*
 - `struts.devMode` (must be `false` in production) and Dynamic Method Invocation
   (gated by Strict Method Invocation since 2.5) are the two settings whose *insecure*
   value most often turns a non-finding into an apparent finding.
@@ -748,7 +751,7 @@ sections:
 | OGNL JSM sandbox (modern-JDK limitation) | §5a, §9 |
 | Generic DoS not accepted; non-linear-in-input philosophy | §3, §9 |
 | Unbounded reads/state are in scope even when linear | §3, §8.7, §11a |
-| Resource bounds (i18n cache size, CSP report size, locale validation) | §5a, §8.7 |
+| Resource bounds (i18n cache size, validator cache size, CSP report size, locale validation) | §5a, §8.7 |
 | "Before Reporting" duplicate/known-config checks | §3, §11a, §13 (`DUPLICATE`) |
 | Supported versions (2.x EOL) | §5, §13 (`OUT-OF-MODEL: unsupported-version`) |
 

@@ -18,6 +18,8 @@
  */
 package org.apache.struts2.validator;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.FileManager;
 import org.apache.struts2.FileManagerFactory;
@@ -40,7 +42,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * <p>
@@ -66,8 +67,13 @@ public class DefaultActionValidatorManager implements ActionValidatorManager {
      */
     protected static final String VALIDATION_CONFIG_SUFFIX = "-validation.xml";
 
-    protected final Map<String, List<ValidatorConfig>> validatorCache = new ConcurrentHashMap<>();
-    protected final Map<String, List<ValidatorConfig>> validatorFileCache = new ConcurrentHashMap<>();
+    private static final int DEFAULT_CACHE_MAX_SIZE = 10000;
+
+    private final Cache<String, List<ValidatorConfig>> boundedValidatorCache = buildCache();
+    private final Cache<String, List<ValidatorConfig>> boundedValidatorFileCache = buildCache();
+
+    protected final Map<String, List<ValidatorConfig>> validatorCache = boundedValidatorCache.asMap();
+    protected final Map<String, List<ValidatorConfig>> validatorFileCache = boundedValidatorFileCache.asMap();
     private static final Logger LOG = LogManager.getLogger(DefaultActionValidatorManager.class);
 
     protected ValidatorFactory validatorFactory;
@@ -107,6 +113,28 @@ public class DefaultActionValidatorManager implements ActionValidatorManager {
     @Inject(value = StrutsConstants.STRUTS_VALIDATORS_SKIP_VALIDATORS_ON_CONVERSION_ERROR, required = false)
     public void setSkipValidatorsOnConversionError(String skipValidatorsOnConversionError) {
         this.skipValidatorsOnConversionError = Boolean.parseBoolean(skipValidatorsOnConversionError);
+    }
+
+    /**
+     * Sets how many entries the validator cache and the validator file cache may each hold. An evicted entry is built
+     * again the next time it is needed.
+     *
+     * @param cacheMaxSize the maximum number of entries of each cache, 10000 by default.
+     * @since 7.6.0
+     */
+    @Inject(value = StrutsConstants.STRUTS_VALIDATORS_CACHE_MAXSIZE, required = false)
+    public void setCacheMaxSize(String cacheMaxSize) {
+        long maximumSize = Long.parseLong(cacheMaxSize);
+        setMaximumSize(boundedValidatorCache, maximumSize);
+        setMaximumSize(boundedValidatorFileCache, maximumSize);
+    }
+
+    private static Cache<String, List<ValidatorConfig>> buildCache() {
+        return Caffeine.newBuilder().maximumSize(DEFAULT_CACHE_MAX_SIZE).build();
+    }
+
+    private static void setMaximumSize(Cache<String, List<ValidatorConfig>> cache, long maximumSize) {
+        cache.policy().eviction().orElseThrow().setMaximum(maximumSize);
     }
 
     @Inject

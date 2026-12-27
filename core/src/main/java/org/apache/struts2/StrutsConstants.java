@@ -504,6 +504,14 @@ public final class StrutsConstants {
     public static final String STRUTS_VALIDATORS_FAIL_ON_UNCONVERTIBLE_PARAM = "struts.validators.failOnUnconvertibleParam";
 
     /**
+     * Specifies the maximum size of each cache of validator configurations. Defaults to 10000.
+     *
+     * @see org.apache.struts2.validator.DefaultActionValidatorManager
+     * @since 7.6.0
+     */
+    public static final String STRUTS_VALIDATORS_CACHE_MAXSIZE = "struts.validators.cacheMaxSize";
+
+    /**
      * The {@link org.apache.struts2.util.ValueStackFactory} implementation class
      */
     public static final String STRUTS_VALUESTACKFACTORY = "struts.valueStackFactory";

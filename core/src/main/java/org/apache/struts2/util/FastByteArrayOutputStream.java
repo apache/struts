@@ -22,8 +22,6 @@ import jakarta.servlet.jsp.JspWriter;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
@@ -119,32 +117,14 @@ public class FastByteArrayOutputStream extends OutputStream {
     }
 
     /**
-     * This is a patched method (standard)
-     * @param out Writer
-     * @param encoding Encoding
-     * @throws IOException If some output failed
+     * Writes the buffered bytes to a JSP writer, the same way as {@link #writeTo(Writer, String)}.
+     *
+     * @param out      the JSP writer
+     * @param encoding the encoding of the buffered bytes
+     * @throws IOException if writing to {@code out} fails
      */
     public void writeTo(JspWriter out, String encoding) throws IOException {
-        try {
-            writeTo((Writer) out, encoding);
-        } catch (IOException e) {
-            writeToFile();
-            throw e;
-        } catch (Throwable e) {
-            writeToFile();
-            throw new RuntimeException(e);
-        }
-    }
-
-    /**
-     * This method is need only for debug. And needed for tests generated files.
-     */
-    private void writeToFile() {
-        try (FileOutputStream fileOutputStream = new FileOutputStream(File.createTempFile(getClass().getName() + System.currentTimeMillis(), ".log"))){
-            writeTo(fileOutputStream);
-        } catch (IOException e) {
-            // Ignore
-        }
+        writeTo((Writer) out, encoding);
     }
 
     private void writeOut(Writer out, byte[] bytes, int length) throws IOException {

@@ -34,6 +34,7 @@ import org.apache.struts2.StrutsException;
 import org.apache.struts2.dispatcher.mapper.ActionExtensionResolver;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
+import org.apache.struts2.dispatcher.mapper.ActionNameChecker;
 import org.apache.struts2.util.ComponentUtils;
 import org.apache.struts2.util.FastByteArrayOutputStream;
 import org.apache.struts2.views.annotations.StrutsTagAttribute;
@@ -86,6 +87,7 @@ public class Component {
     protected boolean throwExceptionOnELFailure;
     protected boolean performClearTagStateForTagPoolingServers = false;
     private UrlHelper urlHelper;
+    protected ActionNameChecker actionNameChecker;
     private boolean copyingAttributes;
 
     private NotExcludedAcceptedPatternsChecker notExcludedAcceptedPatterns;
@@ -146,6 +148,15 @@ public class Component {
     @Inject
     public void setUrlHelper(UrlHelper urlHelper) {
         this.urlHelper = urlHelper;
+    }
+
+    /**
+     * @param actionNameChecker checks the action name and the namespace of generated action URLs
+     * @since 7.6.0
+     */
+    @Inject
+    public void setActionNameChecker(ActionNameChecker actionNameChecker) {
+        this.actionNameChecker = actionNameChecker;
     }
 
     @Inject
@@ -430,9 +441,12 @@ public class Component {
                                         HttpServletRequest req, HttpServletResponse res, Map<String, Object> parameters, String scheme,
                                         boolean includeContext, boolean encodeResult, boolean forceAddSchemeHostAndPort,
                                         boolean escapeAmp) {
-        String finalAction = findString(action);
+        String finalAction = actionNameChecker.requireAllowedActionName("Action URL target", findString(action));
         String finalMethod = method != null ? findString(method) : null;
         String finalNamespace = determineNamespace(namespace, getStack(), req);
+        if (namespace != null) {
+            actionNameChecker.requireAllowedNamespace("Action URL target", finalNamespace);
+        }
         ActionMapping mapping = new ActionMapping(finalAction, finalNamespace, finalMethod, parameters);
         actionExtensionResolver.applyTo(mapping);
         String uri = actionMapper.getUriFromActionMapping(mapping);

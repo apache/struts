@@ -27,6 +27,7 @@ import org.apache.commons.text.StringEscapeUtils;
 import org.apache.struts2.dispatcher.mapper.ActionExtensionResolver;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
+import org.apache.struts2.dispatcher.mapper.ActionNameChecker;
 import org.apache.struts2.url.ContextPathProvider;
 
 import java.io.PrintWriter;
@@ -51,8 +52,10 @@ import java.util.Map;
  * <ul>
  *     <li>location - http location to post the form</li>
  *     <li>prependServletContext (true|false) -  when location is relative, controls if to add Servlet Context, default "true"</li>
- *     <li>actionName - action name to post the form (resolved as an expression)</li>
- *     <li>namespace - action's namespace to use (resolved as an expression)</li>
+ *     <li>actionName - action name to post the form (resolved as an expression); a name that does not
+ *         match <code>struts.allowed.action.names</code> is refused</li>
+ *     <li>namespace - action's namespace to use (resolved as an expression); a namespace given here
+ *         that does not match <code>struts.allowed.namespace.names</code> is refused</li>
  *     <li>method - actions' method to use (resolved as an expression)</li>
  *     <li>cache (true|false) - when set to true adds cache control headers, default "true"</li>
  *     <li>parse (true|false) - when set to true actionName, namespace and method are parsed, default "true"</li>
@@ -81,6 +84,8 @@ public class PostbackResult extends StrutsResultSupport {
     @Serial
     private static final long serialVersionUID = -2283504349296877429L;
 
+    private static final String CHECK_OWNER = "Postback target";
+
     private String actionName;
     private String namespace;
     private String method;
@@ -90,6 +95,7 @@ public class PostbackResult extends StrutsResultSupport {
     protected ActionMapper actionMapper;
     private transient ContextPathProvider contextPathProvider;
     private transient ActionExtensionResolver actionExtensionResolver;
+    private transient ActionNameChecker actionNameChecker;
 
     @Override
     protected void doExecute(String finalLocation, ActionInvocation invocation) throws Exception {
@@ -144,11 +150,12 @@ public class PostbackResult extends StrutsResultSupport {
         String postbackUri;
 
         if (actionName != null) {
-            String finalActionName = conditionalParse(actionName, invocation);
+            String finalActionName = actionNameChecker.requireAllowedActionName(CHECK_OWNER,
+                    conditionalParse(actionName, invocation));
             parseLocation = false;
             String finalNamespace = namespace == null
                 ? invocation.getProxy().getNamespace()
-                : conditionalParse(namespace, invocation);
+                : actionNameChecker.requireAllowedNamespace(CHECK_OWNER, conditionalParse(namespace, invocation));
             String finalMethod = method == null ? "" : conditionalParse(method, invocation);
             ActionMapping mapping = new ActionMapping(finalActionName, finalNamespace, finalMethod, null);
             actionExtensionResolver.applyTo(mapping);
@@ -189,6 +196,15 @@ public class PostbackResult extends StrutsResultSupport {
     @Inject
     public void setActionExtensionResolver(ActionExtensionResolver actionExtensionResolver) {
         this.actionExtensionResolver = actionExtensionResolver;
+    }
+
+    /**
+     * @param actionNameChecker checks the action name and the namespace of the target
+     * @since 7.6.0
+     */
+    @Inject
+    public void setActionNameChecker(ActionNameChecker actionNameChecker) {
+        this.actionNameChecker = actionNameChecker;
     }
 
     /**

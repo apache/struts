@@ -38,7 +38,6 @@ import org.apache.struts2.dispatcher.Dispatcher;
 import org.apache.struts2.dispatcher.HttpParameters;
 import org.apache.struts2.dispatcher.RequestMap;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
-import org.apache.struts2.dispatcher.mapper.ActionNameChecker;
 import org.apache.struts2.views.annotations.StrutsTag;
 import org.apache.struts2.views.annotations.StrutsTagAttribute;
 
@@ -121,7 +120,6 @@ public class ActionComponent extends ContextBean {
 
     protected ValueStackFactory valueStackFactory;
     protected ActionProxyFactory actionProxyFactory;
-    private ActionNameChecker actionNameChecker;
     protected ActionProxy proxy;
     protected String name;
     protected String namespace;
@@ -147,15 +145,6 @@ public class ActionComponent extends ContextBean {
     @Inject
     public void setValueStackFactory(ValueStackFactory valueStackFactory) {
         this.valueStackFactory = valueStackFactory;
-    }
-
-    /**
-     * @param actionNameChecker checks the action name and the namespace of the target
-     * @since 7.6.0
-     */
-    @Inject
-    public void setActionNameChecker(ActionNameChecker actionNameChecker) {
-        this.actionNameChecker = actionNameChecker;
     }
 
     @Override

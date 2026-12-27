@@ -26,6 +26,7 @@ import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.config.entities.ResultConfig;
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.ServletActionContext;
+import org.apache.struts2.StrutsException;
 import org.apache.struts2.StrutsInternalTestCase;
 import org.apache.struts2.dispatcher.mapper.ActionMapper;
 import org.apache.struts2.dispatcher.mapper.ActionMapping;
@@ -161,15 +162,17 @@ public class ServletActionRedirectResultTest extends StrutsInternalTestCase {
         DefaultActionMapper mapper = (DefaultActionMapper) container.getInstance(ActionMapper.class);
         mapper.setAllowDynamicMethodCalls("true");
         container.inject(result);
-        result.execute(mockInvocation);
-        assertEquals("/myNamespace${1-1}/myAction${1-1}!myMethod${1-1}.action?param1=value+1&param2=value+2&param3=value+3#fragment", res.getRedirectedUrl());
 
-        req = new MockHttpServletRequest();
-        res = new MockHttpServletResponse();
-        context.put(ServletActionContext.HTTP_REQUEST, req);
-        context.put(ServletActionContext.HTTP_RESPONSE, res);
-        result.execute(mockInvocation);
-        assertEquals("/myNamespace${1-1}/myAction${1-1}!myMethod${1-1}.action?param1=value+1&param2=value+2&param3=value+3#fragment", res.getRedirectedUrl());
+        // The nested expressions are not evaluated a second time, so the computed
+        // action name still carries "${...}" and is refused.
+        try {
+            result.execute(mockInvocation);
+            fail("an action name outside the allowed pattern was redirected to");
+        } catch (StrutsException e) {
+            assertEquals("Redirect action target action name [myAction${1-1}] does not match struts.allowed.action.names",
+                    e.getMessage());
+        }
+        assertNull(res.getRedirectedUrl());
 
         control.verify();
     }
@@ -375,4 +378,75 @@ public class ServletActionRedirectResultTest extends StrutsInternalTestCase {
         assertEquals("/child/inherits.html", res.getRedirectedUrl());
     }
 
+    public void testComputedNamespaceOutsideTheAllowedPatternIsRefused() throws Exception {
+        ActionContext context = ActionContext.getContext();
+        context.getContextMap().put("ns", "https://evil.example");
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        context.put(ServletActionContext.HTTP_REQUEST, req);
+        context.put(ServletActionContext.HTTP_RESPONSE, res);
+
+        ServletActionRedirectResult result = new ServletActionRedirectResult();
+        result.setActionName("myAction");
+        result.setNamespace("${#ns}");
+        result.setPrependServletContext(false);
+        result.setQueryStringBuilder(new StrutsQueryStringBuilder(new StrutsUrlEncoder()));
+
+        IMocksControl control = createControl();
+        ActionProxy mockActionProxy = control.createMock(ActionProxy.class);
+        ActionInvocation mockInvocation = control.createMock(ActionInvocation.class);
+        expect(mockInvocation.getProxy()).andReturn(mockActionProxy).anyTimes();
+        expect(mockInvocation.getResultCode()).andReturn("success").anyTimes();
+        expect(mockActionProxy.getConfig()).andReturn(new ActionConfig.Builder("", "", "").build()).anyTimes();
+        expect(mockInvocation.getInvocationContext()).andReturn(context).anyTimes();
+        expect(mockInvocation.getStack()).andReturn(context.getValueStack()).anyTimes();
+
+        control.replay();
+        container.inject(result);
+        try {
+            result.execute(mockInvocation);
+            fail("a namespace outside the allowed pattern was redirected to");
+        } catch (StrutsException e) {
+            assertEquals("Redirect action target namespace [https://evil.example] does not match struts.allowed.namespace.names",
+                    e.getMessage());
+        }
+        assertNull(res.getRedirectedUrl());
+        control.verify();
+    }
+
+    public void testComputedActionNameOutsideTheAllowedPatternIsRefused() throws Exception {
+        ActionContext context = ActionContext.getContext();
+        context.getContextMap().put("name", "myAction?token=secret-value");
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        MockHttpServletResponse res = new MockHttpServletResponse();
+        context.put(ServletActionContext.HTTP_REQUEST, req);
+        context.put(ServletActionContext.HTTP_RESPONSE, res);
+
+        ServletActionRedirectResult result = new ServletActionRedirectResult();
+        result.setActionName("${#name}");
+        result.setNamespace("/child");
+        result.setPrependServletContext(false);
+        result.setQueryStringBuilder(new StrutsQueryStringBuilder(new StrutsUrlEncoder()));
+
+        IMocksControl control = createControl();
+        ActionProxy mockActionProxy = control.createMock(ActionProxy.class);
+        ActionInvocation mockInvocation = control.createMock(ActionInvocation.class);
+        expect(mockInvocation.getProxy()).andReturn(mockActionProxy).anyTimes();
+        expect(mockInvocation.getResultCode()).andReturn("success").anyTimes();
+        expect(mockActionProxy.getConfig()).andReturn(new ActionConfig.Builder("", "", "").build()).anyTimes();
+        expect(mockInvocation.getInvocationContext()).andReturn(context).anyTimes();
+        expect(mockInvocation.getStack()).andReturn(context.getValueStack()).anyTimes();
+
+        control.replay();
+        container.inject(result);
+        try {
+            result.execute(mockInvocation);
+            fail("an action name outside the allowed pattern was redirected to");
+        } catch (StrutsException e) {
+            assertEquals("Redirect action target action name [myAction?token=secret-value] does not match struts.allowed.action.names",
+                    e.getMessage());
+        }
+        assertNull(res.getRedirectedUrl());
+        control.verify();
+    }
 }

@@ -25,6 +25,8 @@ import org.apache.struts2.ServletActionContext;
 
 import jakarta.servlet.ServletContext;
 import java.io.*;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
@@ -41,17 +43,28 @@ public abstract class BaseTemplateEngine implements TemplateEngine {
      */
     public static final String DEFAULT_THEME_PROPERTIES_FILE_NAME = "theme.properties";
 
-    private final Map<String, Properties> themeProps = new ConcurrentHashMap<>();
+    private final Map<String, Map<Object, Object>> themeProps = new ConcurrentHashMap<>();
 
     public Map getThemeProps(Template template) {
-        Properties props = themeProps.get(template.getTheme());
+        String theme = template.getTheme();
+        Map<Object, Object> props = themeProps.get(theme);
         if (props == null) {
             synchronized (themeProps) {
-                props = readNewProperties(template);
-                themeProps.put(template.getTheme(), props);
+                props = themeProps.get(theme);
+                if (props == null) {
+                    props = toUnmodifiableMap(readNewProperties(template));
+                    themeProps.put(theme, props);
+                }
             }
         }
         return props;
+    }
+
+    private static Map<Object, Object> toUnmodifiableMap(Properties props) {
+        if (props.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return Collections.unmodifiableMap(new HashMap<>(props));
     }
 
     private Properties readNewProperties(Template template) {

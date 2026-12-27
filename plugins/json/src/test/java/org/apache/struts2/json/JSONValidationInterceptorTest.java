@@ -21,6 +21,7 @@ package org.apache.struts2.json;
 import org.apache.struts2.action.Action;
 import org.apache.struts2.ActionContext;
 import org.apache.struts2.ActionSupport;
+import org.apache.struts2.ModelDriven;
 import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.mock.MockActionInvocation;
 import org.apache.struts2.mock.MockActionProxy;
@@ -39,6 +40,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -177,6 +179,42 @@ public class JSONValidationInterceptorTest extends StrutsTestCase {
         assertEquals("UTF-8", response.getCharacterEncoding());
     }
 
+    @SuppressWarnings("unchecked")
+    public void testFieldErrorKeysAreJsonEscaped() throws Exception {
+        String key = "field\":[\"x\"],\"injected";
+        action.addFieldError(key, "Invalid value");
+
+        Map<String, String> parameters = new HashMap<>();
+        parameters.put("struts.enableJSONValidation", "true");
+        request.setParameterMap(parameters);
+
+        interceptor.intercept(invocation);
+
+        Map<String, Object> parsed = (Map<String, Object>) new StrutsJSONReader().read(stringWriter.toString());
+        Map<String, Object> fieldErrors = (Map<String, Object>) parsed.get("fieldErrors");
+        assertThat(fieldErrors).containsOnlyKeys(key);
+        assertThat((List<String>) fieldErrors.get(key)).containsExactly("Invalid value");
+    }
+
+    @SuppressWarnings("unchecked")
+    public void testModelDrivenFieldErrorKeyIsJsonEscapedAfterStrippingPrefix() throws Exception {
+        ModelDrivenTestAction modelAction = new ModelDrivenTestAction();
+        String expectedKey = "user\"name\\path\n";
+        modelAction.addFieldError("model." + expectedKey, "Bad name");
+        invocation.setAction(modelAction);
+
+        Map<String, String> parameters = new HashMap<>();
+        parameters.put("struts.enableJSONValidation", "true");
+        request.setParameterMap(parameters);
+
+        interceptor.intercept(invocation);
+
+        Map<String, Object> parsed = (Map<String, Object>) new StrutsJSONReader().read(stringWriter.toString());
+        Map<String, Object> fieldErrors = (Map<String, Object>) parsed.get("fieldErrors");
+        assertThat(fieldErrors).containsOnlyKeys(expectedKey);
+        assertThat((List<String>) fieldErrors.get(expectedKey)).containsExactly("Bad name");
+    }
+
     protected void setUp() throws Exception {
         super.setUp();
         ActionConfig config = new ActionConfig.Builder("", "name", "").build();
@@ -259,6 +297,13 @@ public class JSONValidationInterceptorTest extends StrutsTestCase {
 
         public boolean isExecuted() {
             return executed;
+        }
+    }
+
+    public static class ModelDrivenTestAction extends ActionSupport implements ModelDriven<Object> {
+        @Override
+        public Object getModel() {
+            return new Object();
         }
     }
 }

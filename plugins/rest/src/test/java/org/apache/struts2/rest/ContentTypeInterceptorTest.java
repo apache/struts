@@ -465,6 +465,59 @@ public class ContentTypeInterceptorTest extends TestCase {
         mockActionInvocation.verify();
     }
 
+    public void testChunkedBodyIsPassedToHandler() throws Exception {
+        ContentTypeInterceptor interceptor = new ContentTypeInterceptor();
+        interceptor.setParameterAuthorizer((parameterName, target, action) -> true);
+
+        assertEquals("{\"name\":\"chunked\"}", interceptAndCaptureBody(interceptor, new ChunkedRequest(),
+                "{\"name\":\"chunked\"}".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    public void testChunkedBodyOverLimitIsRejectedBeforeActionRuns() throws Exception {
+        ContentTypeInterceptor interceptor = new ContentTypeInterceptor();
+        interceptor.setParameterAuthorizer((parameterName, target, action) -> true);
+        interceptor.setMaxLength("8");
+
+        Mock mockActionInvocation = new Mock(ActionInvocation.class);
+        mockActionInvocation.expectAndReturn("getAction", new ActionSupport());
+        interceptor.setContentTypeHandlerSelector(selectorReturning(readingHandler()));
+
+        ChunkedRequest request = new ChunkedRequest();
+        request.setContent("123456789".getBytes(StandardCharsets.US_ASCII));
+        ActionContext.of()
+            .withActionMapping(new ActionMapping())
+            .withServletRequest(request)
+            .bind();
+
+        try {
+            interceptor.intercept((ActionInvocation) mockActionInvocation.proxy());
+            fail("expected " + RequestBodyTooLargeException.class.getSimpleName());
+        } catch (RequestBodyTooLargeException expected) {
+            assertTrue(expected.getMessage().contains(RestConstants.REST_CONTENT_MAX_LENGTH));
+        }
+        mockActionInvocation.verify();
+    }
+
+    public void testRequestWithoutContentLengthOrTransferEncodingIsNotRead() throws Exception {
+        ContentTypeInterceptor interceptor = new ContentTypeInterceptor();
+        interceptor.setParameterAuthorizer((parameterName, target, action) -> true);
+
+        Mock mockActionInvocation = new Mock(ActionInvocation.class);
+        mockActionInvocation.expectAndReturn("invoke", Action.SUCCESS);
+        mockActionInvocation.expectAndReturn("getAction", new ActionSupport());
+        Mock mockContentTypeHandler = new Mock(ContentTypeHandler.class);
+        interceptor.setContentTypeHandlerSelector(selectorReturning((ContentTypeHandler) mockContentTypeHandler.proxy()));
+
+        ActionContext.of()
+            .withActionMapping(new ActionMapping())
+            .withServletRequest(new MockHttpServletRequest())
+            .bind();
+
+        assertEquals(Action.SUCCESS, interceptor.intercept((ActionInvocation) mockActionInvocation.proxy()));
+        mockActionInvocation.verify();
+        mockContentTypeHandler.verify();
+    }
+
     /**
      * A handler that reads the body the way the real ones do, and surfaces the reader's failure in its
      * own exception type as Jackson, XStream and Juneau each do.
@@ -521,6 +574,25 @@ public class ContentTypeInterceptorTest extends TestCase {
         mockContentTypeHandler.verify();
         mockActionInvocation.verify();
         return captured[0];
+    }
+
+    /**
+     * A request sent with {@code Transfer-Encoding: chunked}: the container reports no content length.
+     */
+    private static final class ChunkedRequest extends MockHttpServletRequest {
+        ChunkedRequest() {
+            addHeader("Transfer-Encoding", "chunked");
+        }
+
+        @Override
+        public int getContentLength() {
+            return -1;
+        }
+
+        @Override
+        public long getContentLengthLong() {
+            return -1;
+        }
     }
 
     /** Counts the bytes the interceptor actually pulls from the request stream. */

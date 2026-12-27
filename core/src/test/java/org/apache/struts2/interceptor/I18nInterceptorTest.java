@@ -264,6 +264,18 @@ public class I18nInterceptorTest extends TestCase {
         assertNull(session.get(I18nInterceptor.DEFAULT_SESSION_ATTRIBUTE)); // should not create a locale object
     }
 
+    public void testLocaleStorageIndependentOfDefaultLocale() {
+        Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            interceptor.setLocaleStorage("cookie");
+
+            assertEquals(I18nInterceptor.Storage.COOKIE, interceptor.storage);
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
+    }
+
     public void testAcceptLanguageBasedLocale() throws Exception {
         // given
         request.setPreferredLocales(Arrays.asList(Locale.forLanguageTag("da-DK"), Locale.forLanguageTag("pl")));

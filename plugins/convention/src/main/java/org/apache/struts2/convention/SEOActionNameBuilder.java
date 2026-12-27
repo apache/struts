@@ -22,6 +22,8 @@ import org.apache.struts2.inject.Inject;
 import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.LogManager;
 
+import java.util.Locale;
+
 /**
  * <p>
  * This class converts the class name into a SEO friendly name by recognizing
@@ -72,7 +74,7 @@ public class SEOActionNameBuilder extends AbstractActionNameBuilder {
 
         actionName = build.toString();
         if (lowerCase) {
-            actionName = actionName.toLowerCase();
+            actionName = actionName.toLowerCase(Locale.ROOT);
         }
 
         LOG.trace("Changed action name from [{}] to [{}]", className, actionName);

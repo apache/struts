@@ -20,6 +20,8 @@ package org.apache.struts2.interceptor.csp;
 
 import org.junit.Test;
 
+import java.util.Locale;
+
 import static org.junit.Assert.assertEquals;
 
 public class CspNonceSourceTest {
@@ -45,6 +47,17 @@ public class CspNonceSourceTest {
     public void valueIsCaseInsensitive() {
         assertEquals(CspNonceSource.REQUEST, CspNonceSource.resolve("Request", null));
         assertEquals(CspNonceSource.SESSION, CspNonceSource.resolve(null, "SESSION"));
+    }
+
+    @Test
+    public void valueIsResolvedIndependentlyOfDefaultLocale() {
+        Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            assertEquals(CspNonceSource.SESSION, CspNonceSource.resolve("session", null));
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
     }
 
     @Test(expected = IllegalArgumentException.class)

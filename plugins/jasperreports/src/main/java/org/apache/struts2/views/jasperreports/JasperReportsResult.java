@@ -54,6 +54,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.sql.Connection;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
 
@@ -376,7 +377,7 @@ public class JasperReportsResult extends StrutsResultSupport implements JasperRe
 
                 if (parsedDocumentName != null) {
                     tmp.append("; filename=");
-                    tmp.append(quoteFileName(parsedDocumentName + "." + parsedFormat.toLowerCase()));
+                    tmp.append(quoteFileName(parsedDocumentName + "." + parsedFormat.toLowerCase(Locale.ROOT)));
                 }
 
                 response.setHeader("Content-disposition", tmp.toString());

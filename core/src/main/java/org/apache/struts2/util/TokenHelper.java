@@ -30,6 +30,7 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import static org.apache.commons.lang3.StringUtils.normalizeSpace;
@@ -239,7 +240,7 @@ public class TokenHelper {
     }
 
     public static String generateGUID() {
-        return new BigInteger(165, RANDOM).toString(36).toUpperCase();
+        return new BigInteger(165, RANDOM).toString(36).toUpperCase(Locale.ROOT);
     }
 
     private static final class ValidatedToken {

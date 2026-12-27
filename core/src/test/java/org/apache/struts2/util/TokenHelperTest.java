@@ -28,6 +28,7 @@ import org.apache.struts2.dispatcher.HttpParameters;
 import org.apache.struts2.test.LogCapture;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -174,6 +175,19 @@ public class TokenHelperTest extends TestCase {
         params.put(TokenHelper.TOKEN_NAME_FIELD, new String[]{tokenName});
         params.put(tokenName, new String[]{token});
         ActionContext.getContext().withParameters(HttpParameters.create(params).build());
+    }
+
+    public void testGenerateGUIDIndependentOfDefaultLocale() {
+        Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            for (int i = 0; i < 20; i++) {
+                String token = TokenHelper.generateGUID();
+                assertTrue(token, token.matches("[0-9A-Z]+"));
+            }
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
     }
 
     public void testGetTokenDoesNotNpe() {

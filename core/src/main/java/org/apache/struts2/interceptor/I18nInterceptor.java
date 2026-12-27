@@ -80,7 +80,7 @@ public class I18nInterceptor extends AbstractInterceptor {
             this.storage = Storage.ACCEPT_LANGUAGE;
         } else {
             try {
-                this.storage = Storage.valueOf(storageName.toUpperCase());
+                this.storage = Storage.valueOf(storageName.toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
                 LOG.warn(new ParameterizedMessage("Wrong storage name [{}] was defined, falling back to {}", storageName, Storage.SESSION), e);
                 this.storage = Storage.SESSION;

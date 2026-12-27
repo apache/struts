@@ -65,6 +65,7 @@ import java.util.Calendar;
 import java.util.Collections;
 import java.util.GregorianCalendar;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -519,7 +520,7 @@ public class FreemarkerManager {
         }
 
         if (contentType != null && !contentTypeEvaluated) {
-            int i = contentType.toLowerCase().indexOf("charset=");
+            int i = contentType.toLowerCase(Locale.ROOT).indexOf("charset=");
             contentTypeEvaluated = true;
             if (i != -1) {
                 char c = ' ';

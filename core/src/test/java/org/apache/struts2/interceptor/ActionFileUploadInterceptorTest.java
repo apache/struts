@@ -160,6 +160,22 @@ public class ActionFileUploadInterceptorTest extends StrutsInternalTestCase {
         assertThat(validation.hasErrors()).isFalse();
     }
 
+    public void testAcceptFileExtensionIndependentOfDefaultLocale() {
+        Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            interceptor.setAllowedExtensions(".gif");
+
+            ValidationAwareSupport validation = new ValidationAwareSupport();
+            boolean ok = interceptor.acceptFile(interceptor.copyConfiguredPolicy(), validation, createTestFile(Files.newTemporaryFile()), "IMAGE.GIF", "image/gif", "inputName");
+
+            assertThat(ok).isTrue();
+            assertThat(validation.hasErrors()).isFalse();
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
+    }
+
     public void testAcceptFileWithNoFile() {
         interceptor.setAllowedTypes("text/plain");
 

@@ -28,11 +28,32 @@ import junit.framework.TestCase;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class AnnotationUtilsTest extends TestCase {
+
+    public void testResolvePropertyNameIndependentOfDefaultLocale() throws Exception {
+        Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            assertEquals("id", AnnotationUtils.resolvePropertyName(IdBean.class.getMethod("getId")));
+            assertEquals("id", AnnotationUtils.resolvePropertyName(IdBean.class.getMethod("setId", String.class)));
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
+    }
+
+    public static class IdBean {
+        public String getId() {
+            return null;
+        }
+
+        public void setId(String id) {
+        }
+    }
 
     public void testFindAnnotationOnClass() {
         MyAnnotation a1 = AnnotationUtils.findAnnotation(DummyClass.class, MyAnnotation.class);

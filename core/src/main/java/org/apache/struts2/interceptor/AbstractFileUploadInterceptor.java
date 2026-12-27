@@ -36,6 +36,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 import static org.apache.commons.lang3.StringUtils.normalizeSpace;
@@ -211,7 +212,7 @@ public abstract class AbstractFileUploadInterceptor extends AbstractInterceptor 
             return false;
         }
 
-        String lowercaseFilename = filename.toLowerCase();
+        String lowercaseFilename = filename.toLowerCase(Locale.ROOT);
         for (String extension : extensionCollection) {
             if (lowercaseFilename.endsWith(extension)) {
                 return true;

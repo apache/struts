@@ -52,7 +52,7 @@ public class InvocationSessionStore {
     public static ActionInvocation loadInvocation(String key, String token) {
         InvocationContext invocationContext = (InvocationContext) getInvocationMap().get(key);
 
-        if ((invocationContext == null) || !invocationContext.token.equals(token)) {
+        if ((invocationContext == null) || (token == null) || !TokenHelper.tokensMatch(token, invocationContext.token)) {
             return null;
         }
 

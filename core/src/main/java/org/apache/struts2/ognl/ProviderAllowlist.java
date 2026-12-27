@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
+import static java.util.Collections.emptySet;
 import static java.util.Collections.unmodifiableSet;
 
 /**
@@ -33,40 +34,34 @@ import static java.util.Collections.unmodifiableSet;
  */
 public class ProviderAllowlist {
 
-    private final Map<Object, Set<Class<?>>> allowlistMap;
-    private Set<Class<?>> allowlistClasses;
+    private final Map<Object, Set<Class<?>>> allowlistMap = new HashMap<>();
+    private volatile Set<Class<?>> allowlistClasses = emptySet();
 
-    public ProviderAllowlist() {
-        allowlistMap = new HashMap<>();
+    public synchronized void registerAllowlist(Object key, Set<Class<?>> allowlist) {
+        Set<Class<?>> copy = new HashSet<>(allowlist);
+        if (copy.equals(allowlistMap.get(key))) {
+            return;
+        }
+        allowlistMap.put(key, copy);
         reconstructAllowlist();
     }
 
-    public synchronized void registerAllowlist(Object key, Set<Class<?>> allowlist) {
-        Set<Class<?>> existingAllowlist = allowlistMap.get(key);
-        if (existingAllowlist != null) {
-            clearAllowlist(key);
-        }
-        this.allowlistMap.put(key, new HashSet<>(allowlist));
-        this.allowlistClasses.addAll(allowlist);
-    }
-
     public synchronized void clearAllowlist(Object key) {
-        Set<Class<?>> allowlist = allowlistMap.get(key);
-        if (allowlist == null) {
+        if (allowlistMap.remove(key) == null) {
             return;
         }
-        this.allowlistMap.remove(key);
         reconstructAllowlist();
     }
 
     public Set<Class<?>> getProviderAllowlist() {
-        return unmodifiableSet(allowlistClasses);
+        return allowlistClasses;
     }
 
     private void reconstructAllowlist() {
-        this.allowlistClasses = allowlistMap.values().stream().reduce(new HashSet<>(), (a, b) -> {
-            a.addAll(b);
-            return a;
-        });
+        Set<Class<?>> reconstructed = new HashSet<>();
+        for (Set<Class<?>> classes : allowlistMap.values()) {
+            reconstructed.addAll(classes);
+        }
+        allowlistClasses = reconstructed.isEmpty() ? emptySet() : unmodifiableSet(reconstructed);
     }
 }

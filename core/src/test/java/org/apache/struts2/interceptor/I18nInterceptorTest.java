@@ -31,6 +31,7 @@ import org.apache.struts2.dispatcher.HttpParameters;
 import org.easymock.EasyMock;
 import org.easymock.IArgumentMatcher;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 
 import jakarta.servlet.http.Cookie;
@@ -262,6 +263,36 @@ public class I18nInterceptorTest extends TestCase {
 
         assertNull(session.get(I18nInterceptor.DEFAULT_SESSION_ATTRIBUTE)); // should not be stored here
         assertNull(session.get(I18nInterceptor.DEFAULT_SESSION_ATTRIBUTE)); // should not create a locale object
+    }
+
+    public void testCookieIsHttpOnlyAndSameSiteLax() throws Exception {
+        prepare(I18nInterceptor.DEFAULT_COOKIE_PARAMETER, "da_DK");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        ac.put(StrutsStatics.HTTP_RESPONSE, response);
+        interceptor.setLocaleStorage(I18nInterceptor.Storage.COOKIE.name());
+
+        interceptor.intercept(mai);
+
+        Cookie cookie = response.getCookie(I18nInterceptor.DEFAULT_COOKIE_ATTRIBUTE);
+        assertNotNull(cookie);
+        assertEquals("da_DK", cookie.getValue());
+        assertTrue(cookie.isHttpOnly());
+        assertEquals("Lax", cookie.getAttribute("SameSite"));
+        assertFalse(cookie.getSecure());
+    }
+
+    public void testCookieIsSecureWhenRequestIsSecure() throws Exception {
+        prepare(I18nInterceptor.DEFAULT_COOKIE_PARAMETER, "da_DK");
+        request.setSecure(true);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        ac.put(StrutsStatics.HTTP_RESPONSE, response);
+        interceptor.setLocaleStorage(I18nInterceptor.Storage.COOKIE.name());
+
+        interceptor.intercept(mai);
+
+        Cookie cookie = response.getCookie(I18nInterceptor.DEFAULT_COOKIE_ATTRIBUTE);
+        assertNotNull(cookie);
+        assertTrue(cookie.getSecure());
     }
 
     public void testAcceptLanguageBasedLocale() throws Exception {

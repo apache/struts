@@ -28,6 +28,7 @@ import org.apache.logging.log4j.core.config.Configuration;
 import org.apache.logging.log4j.core.config.Configurator;
 import org.apache.logging.log4j.core.config.Property;
 import org.apache.struts2.ActionContext;
+import org.apache.struts2.json.rpc.RPCErrorCode;
 import org.apache.struts2.mock.MockActionInvocation;
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.junit.StrutsTestCase;
@@ -160,6 +161,39 @@ public class JSONInterceptorTest extends StrutsTestCase {
         // so method must be invoked
         assertFalse(this.invocation.isInvoked());
         assertTrue(action.isDoSomethingInvoked());
+    }
+
+    public void testSMDMethodExceptionDetailsAreNotSentWithoutDebug() throws Exception {
+        String json = invokeThrowingSMDMethod(false);
+
+        assertFalse(json, json.contains("db.internal"));
+        assertFalse(json, json.contains("IllegalStateException"));
+        assertTrue(json, json.contains(org.apache.struts2.json.rpc.RPCError.GENERIC_MESSAGE));
+        assertTrue(json, json.contains("\"code\":" + RPCErrorCode.EXCEPTION.code()));
+        assertTrue(json, json.contains("\"stack\":null"));
+    }
+
+    public void testSMDMethodExceptionDetailsAreSentWithDebug() throws Exception {
+        String json = invokeThrowingSMDMethod(true);
+
+        assertTrue(json, json.contains("Connection refused to db.internal:5432 as user app_rw"));
+        assertTrue(json, json.contains("java.lang.IllegalStateException"));
+        assertFalse(json, json.contains("\"stack\":null"));
+    }
+
+    private String invokeThrowingSMDMethod(boolean debug) throws Exception {
+        this.request.setContent("{\"method\":\"fail\",\"params\":[],\"id\":2}".getBytes());
+        this.request.addHeader("Content-Type", "application/json-rpc");
+
+        JSONInterceptor interceptor = createInterceptor();
+        interceptor.setEnableSMD(true);
+        interceptor.setDebug(debug);
+        this.invocation.setAction(new SMDActionTestThrowing());
+
+        interceptor.intercept(this.invocation);
+
+        assertFalse(this.invocation.isInvoked());
+        return response.getContentAsString();
     }
 
     public void testSMDNoMethod() throws Exception {

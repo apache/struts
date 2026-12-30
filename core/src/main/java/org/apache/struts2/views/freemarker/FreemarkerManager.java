@@ -23,6 +23,7 @@ import org.apache.struts2.FileManager;
 import org.apache.struts2.FileManagerFactory;
 import org.apache.struts2.inject.Container;
 import org.apache.struts2.inject.Inject;
+import org.apache.struts2.ognl.SecurityMemberAccessConfig;
 import org.apache.struts2.util.ClassLoaderUtil;
 import org.apache.struts2.util.ValueStack;
 import freemarker.cache.ClassTemplateLoader;
@@ -183,6 +184,9 @@ public class FreemarkerManager {
 
     private FileManager fileManager;
     private FreemarkerThemeTemplateLoader themeTemplateLoader;
+    private FreemarkerGuardLevel guardLevel = FreemarkerGuardLevel.COMPATIBLE;
+    private boolean guardLevelReport;
+    private SecurityMemberAccessConfig securityMemberAccessConfig;
 
     @Inject(StrutsConstants.STRUTS_I18N_ENCODING)
     public void setEncoding(String encoding) {
@@ -212,6 +216,30 @@ public class FreemarkerManager {
     @Inject(value = StrutsConstants.STRUTS_FREEMARKER_WHITESPACE_STRIPPING, required = false)
     public void setWhitespaceStripping(String whitespaceStripping) {
         this.whitespaceStripping = BooleanUtils.toBoolean(whitespaceStripping);
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    @Inject(value = StrutsConstants.STRUTS_FREEMARKER_GUARD_LEVEL, required = false)
+    public void setGuardLevel(String guardLevel) {
+        this.guardLevel = FreemarkerGuardLevel.of(guardLevel);
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    @Inject(value = StrutsConstants.STRUTS_FREEMARKER_GUARD_LEVEL_REPORT, required = false)
+    public void setGuardLevelReport(String guardLevelReport) {
+        this.guardLevelReport = BooleanUtils.toBoolean(guardLevelReport);
+    }
+
+    /**
+     * @since 7.6.0
+     */
+    @Inject
+    public void setSecurityMemberAccessConfig(SecurityMemberAccessConfig securityMemberAccessConfig) {
+        this.securityMemberAccessConfig = securityMemberAccessConfig;
     }
 
     @Inject
@@ -353,8 +381,7 @@ public class FreemarkerManager {
         configuration.setLocalizedLookup(false);
         LOG.debug("Whitespace stripping: {}", whitespaceStripping);
         configuration.setWhitespaceStripping(whitespaceStripping);
-        LOG.debug("Sets NewBuiltinClassResolver to TemplateClassResolver.SAFER_RESOLVER");
-        configuration.setNewBuiltinClassResolver(TemplateClassResolver.SAFER_RESOLVER);
+        configuration.setNewBuiltinClassResolver(createNewBuiltinClassResolver());
         LOG.debug("Sets HTML as an output format and escaping policy");
         configuration.setAutoEscapingPolicy(Configuration.ENABLE_IF_DEFAULT_AUTO_ESCAPING_POLICY);
         configuration.setOutputFormat(HTMLOutputFormat.INSTANCE);
@@ -432,7 +459,34 @@ public class FreemarkerManager {
         Version incompatibleImprovements = getFreemarkerVersion(servletContext);
         StrutsBeanWrapper wrapper = new StrutsBeanWrapper(altMapWrapper, incompatibleImprovements);
         wrapper.setUseCache(cacheBeanWrapper);
+        applyGuardLevel(wrapper);
         return wrapper;
+    }
+
+    private void applyGuardLevel(StrutsBeanWrapper wrapper) {
+        if (guardLevel == FreemarkerGuardLevel.COMPATIBLE) {
+            return;
+        }
+        StrutsMemberAccessPolicy policy = new StrutsMemberAccessPolicy(wrapper.getMemberAccessPolicy(), securityMemberAccessConfig);
+        if (guardLevelReport) {
+            wrapper.reportMembersRefusedBy(policy);
+        } else {
+            wrapper.setMemberAccessPolicy(policy);
+        }
+    }
+
+    private TemplateClassResolver createNewBuiltinClassResolver() {
+        if (guardLevel == FreemarkerGuardLevel.COMPATIBLE) {
+            return TemplateClassResolver.SAFER_RESOLVER;
+        }
+        if (!guardLevelReport) {
+            return TemplateClassResolver.ALLOWS_NOTHING_RESOLVER;
+        }
+        return (className, env, template) -> {
+            LOG.warn("Template [{}] creates [{}] with ?new, which FreeMarker guard level [{}] refuses",
+                    template == null ? null : template.getName(), className, guardLevel.configuredName());
+            return TemplateClassResolver.SAFER_RESOLVER.resolve(className, env, template);
+        };
     }
 
 

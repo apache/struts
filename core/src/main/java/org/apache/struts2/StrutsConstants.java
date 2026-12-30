@@ -387,6 +387,20 @@ public final class StrutsConstants {
     public static final String STRUTS_FREEMARKER_WHITESPACE_STRIPPING = "struts.freemarker.whitespaceStripping";
 
     /**
+     * Name of the {@link org.apache.struts2.views.freemarker.FreemarkerGuardLevel} applied to FreeMarker templates
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_FREEMARKER_GUARD_LEVEL = "struts.freemarker.guardLevel";
+
+    /**
+     * Whether what the selected {@link #STRUTS_FREEMARKER_GUARD_LEVEL} refuses is logged and allowed instead of refused
+     *
+     * @since 7.6.0
+     */
+    public static final String STRUTS_FREEMARKER_GUARD_LEVEL_REPORT = "struts.freemarker.guardLevel.report";
+
+    /**
      * Controls whether the compress tag is enabled globally.
      * When disabled, the compress tag will not compress output regardless of other settings.
      *

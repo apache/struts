@@ -108,6 +108,22 @@ public class SecurityMemberAccessConfig implements Initializable {
         excludedPackageExemptClasses = devModeExcludedPackageExemptClasses;
     }
 
+    /**
+     * @return {@code true} if the class itself, its package or the default package it is in is excluded
+     * @since 7.6.0
+     */
+    public boolean isExcluded(Class<?> clazz) {
+        String packageName = SecurityMemberAccess.toPackageName(clazz);
+        return excludedClasses.contains(clazz.getName())
+                || disallowDefaultPackageAccess && packageName.isEmpty()
+                || !excludedPackageExemptClasses.contains(clazz.getName()) && isPackageExcluded(packageName);
+    }
+
+    private boolean isPackageExcluded(String packageName) {
+        return SecurityMemberAccess.isPackageBelongsToPackages(packageName, excludedPackageNames)
+                || excludedPackageNamePatterns.stream().anyMatch(pattern -> pattern.matcher(packageName).matches());
+    }
+
     @Inject(value = StrutsConstants.STRUTS_ALLOW_STATIC_FIELD_ACCESS, required = false)
     void useAllowStaticFieldAccess(String allowStaticFieldAccess) {
         this.allowStaticFieldAccess = BooleanUtils.toBoolean(allowStaticFieldAccess);

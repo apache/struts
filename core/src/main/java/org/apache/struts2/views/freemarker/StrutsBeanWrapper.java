@@ -25,10 +25,19 @@ import freemarker.ext.util.ModelFactory;
 import freemarker.template.SimpleSequence;
 import freemarker.template.TemplateCollectionModel;
 import freemarker.template.TemplateHashModelEx;
+import freemarker.template.TemplateModel;
+import freemarker.template.TemplateModelException;
 import freemarker.template.Version;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Member;
+import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * <!-- START SNIPPET: javadoc -->
@@ -47,11 +56,48 @@ import java.util.Set;
  * <!-- END SNIPPET: javadoc -->
  */
 public class StrutsBeanWrapper extends BeansWrapper {
+    private static final Logger LOG = LogManager.getLogger(StrutsBeanWrapper.class);
+
     private final boolean altMapWrapper;
+    private final Set<String> reported = ConcurrentHashMap.newKeySet();
+    private StrutsMemberAccessPolicy reportedPolicy;
 
     public StrutsBeanWrapper(boolean altMapWrapper, Version incompatibleImprovements) {
         super(incompatibleImprovements);
         this.altMapWrapper = altMapWrapper;
+    }
+
+    /**
+     * Logs each member a template uses that the policy would refuse, once, without refusing it.
+     *
+     * @since 7.6.0
+     */
+    public void reportMembersRefusedBy(StrutsMemberAccessPolicy policy) {
+        this.reportedPolicy = policy;
+    }
+
+    @Override
+    protected TemplateModel invokeMethod(Object object, Method method, Object[] args)
+            throws InvocationTargetException, IllegalAccessException, TemplateModelException {
+        report(object, method);
+        return super.invokeMethod(object, method, args);
+    }
+
+    @Override
+    protected TemplateModel readField(Object object, Field field) throws IllegalAccessException, TemplateModelException {
+        report(object, field);
+        return super.readField(object, field);
+    }
+
+    private void report(Object object, Member member) {
+        if (reportedPolicy == null) {
+            return;
+        }
+        Class<?> contextClass = object == null ? member.getDeclaringClass() : object.getClass();
+        if (!reportedPolicy.permits(contextClass, member) && reported.add(contextClass.getName() + "#" + member.getName())) {
+            LOG.warn("Template uses member [{}] of [{}], which FreeMarker guard level [{}] refuses",
+                    member.getName(), contextClass.getName(), FreemarkerGuardLevel.HARDENED.configuredName());
+        }
     }
 
     @Override

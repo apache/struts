@@ -110,6 +110,10 @@ public class TextProviderSupport implements ResourceBundleTextProvider {
      * class.
      */
     public boolean hasKey(String key) {
+        return hasMessage(key);
+    }
+
+    private boolean hasMessage(String key) {
         String message;
         if (clazz != null) {
             message = localizedTextProvider.findText(clazz, key, getLocale(), null, new Object[0]);
@@ -201,7 +205,7 @@ public class TextProviderSupport implements ResourceBundleTextProvider {
     }
 
     private String keyUnlessItHasAMessage(String key, String text) {
-        return text == null && !hasKey(key) ? key : text;
+        return text == null && !hasMessage(key) ? key : text;
     }
 
     /**

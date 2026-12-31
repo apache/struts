@@ -18,6 +18,7 @@
  */
 package org.apache.struts2.json;
 
+import org.apache.commons.lang3.ClassUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.json.annotations.JSON;
@@ -336,6 +337,24 @@ public class JSONPopulator {
      */
     @SuppressWarnings("unchecked")
     private Object convertPrimitive(Class clazz, Object value, Method method) throws JSONException {
+        Object converted;
+        try {
+            converted = convertPrimitiveValue(clazz, value, method);
+        } catch (IllegalArgumentException | ClassCastException e) {
+            LOG.debug("Unable to convert value to {}", clazz.getName(), e);
+            throw new JSONException("Unable to convert value to " + clazz.getSimpleName());
+        }
+        boolean assignable = converted == null
+                ? !clazz.isPrimitive()
+                : ClassUtils.isAssignable(converted.getClass(), clazz, true);
+        if (!assignable) {
+            throw new JSONException("Unable to convert value to " + clazz.getSimpleName());
+        }
+        return converted;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Object convertPrimitiveValue(Class clazz, Object value, Method method) throws JSONException {
         if (value == null) {
             if (Short.TYPE.equals(clazz) || Short.class.equals(clazz))
                 return (short) 0;

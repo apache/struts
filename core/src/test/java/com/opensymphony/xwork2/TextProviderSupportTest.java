@@ -58,6 +58,32 @@ public class TextProviderSupportTest extends XWorkTestCase {
         assertNull(tp.getText("only.argument", "this is default", Collections.singletonList(null)));
     }
 
+    public void testHasKeyBuiltOnGetTextDoesNotRecurse() {
+        TextProviderSupport provider = new TextProviderSupport(rb, tp.localeProvider, tp.localizedTextProvider) {
+            @Override
+            public boolean hasKey(String key) {
+                return !key.equals(getText(key));
+            }
+        };
+
+        assertEquals("not.in.bundle", provider.getText("not.in.bundle"));
+        assertEquals("not.in.bundle", provider.getText("not.in.bundle", Collections.singletonList("Santa")));
+        assertEquals("not.in.bundle", provider.getText("not.in.bundle", new String[]{"Santa"}));
+        assertFalse(provider.hasKey("not.in.bundle"));
+        assertTrue(provider.hasKey("hello"));
+    }
+
+    public void testOverriddenHasKeyDoesNotDecideGetText() {
+        TextProviderSupport provider = new TextProviderSupport(rb, tp.localeProvider, tp.localizedTextProvider) {
+            @Override
+            public boolean hasKey(String key) {
+                return true;
+            }
+        };
+
+        assertEquals("not.in.bundle", provider.getText("not.in.bundle"));
+    }
+
     public void testDefaultValueIsReadAsAMessageText() {
         assertEquals("it's Santa", tp.getText("not.in.bundle", "it''s {0}", Collections.singletonList("Santa")));
     }

@@ -19,6 +19,7 @@
 package org.apache.struts2.rest;
 
 import org.apache.struts2.ActionInvocation;
+import org.apache.struts2.RequestUtils;
 import org.apache.struts2.config.entities.ActionConfig;
 import org.apache.struts2.inject.Container;
 import org.apache.struts2.inject.Inject;
@@ -110,7 +111,7 @@ public class DefaultContentTypeHandlerManager implements ContentTypeHandlerManag
             }
         }
         if (handler == null) {
-            String extension = findExtension(request.getRequestURI());
+            String extension = findExtension(RequestUtils.getUri(request));
             handler = handlersByExtension.get(extension);
         }
         return handler;
@@ -128,7 +129,7 @@ public class DefaultContentTypeHandlerManager implements ContentTypeHandlerManag
     @Override
     public ContentTypeHandler getHandlerForResponse(HttpServletRequest request, HttpServletResponse res) {
 
-        String extension = getExtensionIfPresent(request.getRequestURI());
+        String extension = getExtensionIfPresent(RequestUtils.getUri(request));
         if (extension == null) {
             extension = defaultExtension;
             final String acceptHeader = request.getHeader("accept") ;

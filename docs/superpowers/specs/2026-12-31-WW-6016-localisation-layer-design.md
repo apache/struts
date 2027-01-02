@@ -31,14 +31,14 @@ Two ideas carry it:
 - An application chooses between the existing text providers and the new layer with one setting. The existing layer stays the default, and its behaviour does not change.
 - After the switch, `getText(...)` in actions and pages keeps working and is answered by the new layer.
 - Existing message files keep their format: the same `.properties` files.
-- The default search is narrow and predictable: the chain of the application's action classes, not the whole class hierarchy.
+- The default search is narrow and predictable: the chain of the application's action classes with their `package.properties` files, not the whole class hierarchy.
 
 **Non-goals**
 
 - Deprecating, adapting or removing `TextProvider`, `LocalizedTextProvider` and their implementations. A later design covers that.
 - Changing how the locale of a request is chosen. The locale stays an input to this layer.
 - A new file format for bundles.
-- A tool that checks or migrates an application. A goal of the Struts Maven Plugin for that is a separate ticket (section 9.4).
+- A tool that checks or migrates an application. Goals of the Struts Maven Plugin for that are [WW-6024](https://issues.apache.org/jira/browse/WW-6024) (section 9.4).
 - Plural and select rules in the first step (section 6.4).
 
 **Anti-goals**
@@ -65,20 +65,19 @@ Derived from how texts are looked up in `core`, the plugins, the theme templates
 | Date and number format patterns | read as messages, so quotes in a pattern are lost | `Message.pattern()`, the text as written |
 | Tiles `I18N:` attributes | `I18NAttributeEvaluator` | `Messages.find` |
 | "Is this a key?" (bean validation) | `hasKey`, which renders the message | `find(...).isPresent()`, nothing rendered |
-| Bundles of the action class and the application's action classes above it | part of the default search | default `BundleSearch` |
-| Bundles of other superclasses, `package.properties` up the package tree | part of the default search | the compatibility `BundleSearch`, on request |
+| Bundles of the action class and the application's action classes above it, and `package.properties` up their package trees | part of the default search | default `BundleSearch` |
+| Bundles of other superclasses and of interfaces | part of the default search | the compatibility `BundleSearch`, on request |
 | Global bundles and the framework's own messages | default search | default `BundleSearch` |
 | A bundle named by `<s:i18n>` | pushed on the value stack as a provider | a place added to the scope |
 | Reload in development mode | cache reset, with container-specific code | bundle snapshots rebuilt once per request |
 
-**Not carried over (proposal).** Each is a behaviour of the current implementation that a lookup should not have, under either search:
+**Not carried over (proposal).** Each is a behaviour of the current implementation that a lookup should not have, under any search:
 
-- bundles of the interfaces a class implements, because their order is ambiguous;
 - the search that turns `person.name` into a lookup in the bundle of `Person` by reading `person` from the value stack, because a lookup must not run application code;
 - `ResourceBundle` objects handed to pages;
 - providers that are `Serializable`.
 
-How many applications rely on the first two is not known. The showcase application does not.
+How many applications rely on the first is not known. The showcase application does not.
 
 ## 4. Principles
 
@@ -179,18 +178,20 @@ A lookup outside a request, such as a mail job, builds a scope itself and calls 
 The default `StrutsBundleSearch` does not walk the whole class hierarchy. It looks in:
 
 1. bundles added to the scope, nearest first;
-2. the action class, then each superclass in turn for as long as it is an action class of the application, that is a class that implements `Action` and is not a class of the framework such as `ActionSupport`;
+2. the action class, then each superclass in turn for as long as it is an action class of the application, that is a class that implements `Action` and is not a class of the framework such as `ActionSupport`. For each of these classes the bundle of the class comes first, then `package.properties` of its package and of each package above it;
 3. the model class of a `ModelDriven` action **(proposal)**;
 4. the bundles of `struts.custom.i18n.resources`;
 5. the framework's own messages.
 
-So for `OrderAction extends ShopAction extends BaseAction extends ActionSupport` the bundles of `OrderAction`, `ShopAction` and `BaseAction` are searched, in that order. Where a message is found does not depend on how deep the class sits, and nothing outside the application's own action classes is read.
+So for `OrderAction extends ShopAction extends BaseAction extends ActionSupport` the bundles of `OrderAction`, `ShopAction` and `BaseAction` are searched, in that order, each followed by the `package.properties` files of its package tree. Where a message is found does not depend on how deep the class sits, and no class outside the application's own action classes is read.
 
-Interfaces and `package.properties` files are not part of the default **(proposal for `package.properties`)**.
+`package.properties` stays in the default because it is the usual way to share messages between the actions of a package. Within step 2 the order is today's, class bundle before package bundles, so that a message defined in both places resolves as it does now.
+
+Bundles of interfaces, and of superclasses that are not action classes of the application, are not part of the default.
 
 Two further policies are supplied:
 
-- **compatible**: today's order, with every superclass and `package.properties` up the package tree, for an application that switches before it has moved its files;
+- **compatible**: today's order, with every superclass and interface, for an application that switches before it has moved its files;
 - **global only**: the bundles of `struts.custom.i18n.resources` and the framework's own messages.
 
 An application selects one of the three, or supplies its own `BundleSearch`.
@@ -317,7 +318,7 @@ The switch is a change of behaviour that an application opts into as a whole. Wh
 
 ### 9.4 Checking and migrating an application
 
-A goal of the Struts Maven Plugin can read a project and report what behaves differently under the new layer: messages that use a form outside section 6.1, bundles that only the compatible search finds, references to keys that do not exist, and the `getText` calls in pages. A second goal can make the mechanical changes. Both are the subject of a separate ticket.
+A goal of the Struts Maven Plugin can read a project and report what behaves differently under the new layer: messages that use a form outside section 6.1, bundles that only the compatible search finds, references to keys that do not exist, and the `getText` calls in pages. A second goal can make the mechanical changes. Both are the subject of [WW-6024](https://issues.apache.org/jira/browse/WW-6024).
 
 ### 9.5 What makes removing the existing layer hard
 
@@ -329,8 +330,8 @@ This belongs to the later design:
 
 ## 10. Open questions
 
-1. **Default search.** Decided: the chain of the application's action classes (section 5.5). Still open: is `package.properties` left to the compatible search, and is the model class part of the default?
-2. **Dropped searches.** Is it acceptable to leave out interface bundles and the `person.name` search under every policy? Should the framework log when an application would have been served by one of them?
+1. **Default search.** Decided: the chain of the application's action classes, each with the `package.properties` files of its package tree (section 5.5). Still open: is the model class part of the default?
+2. **Dropped searches.** Is it acceptable to leave out the `person.name` search under every policy? Should the framework log when an application would have been served by it?
 3. **Broken message.** Does a message that cannot be parsed, or that names an unknown argument, fail with an error that names bundle and key, or log and show the key? The proposal is to fail.
 4. **`<s:i18n>`.** Should a key missing from the named bundle be looked for in the bundles of the action? Today it is not; the scope model does it by default.
 5. **Names.** Is `text` the method for pages and actions? What are the name and the values of the setting of section 9.1?

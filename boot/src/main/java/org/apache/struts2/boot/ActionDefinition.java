@@ -50,6 +50,7 @@ public final class ActionDefinition {
     }
 
     public ActionDefinition method(String methodName) {
+        requireNotBlank("method", methodName);
         this.methodName = methodName;
         return this;
     }
@@ -59,6 +60,7 @@ public final class ActionDefinition {
     }
 
     public ActionDefinition result(String name, String templatePath) {
+        requireNotBlank("result", name);
         if (templatePath == null || !templatePath.endsWith(".ftl")) {
             throw new ConfigurationException("Action '" + this.name + "' result '" + name + "' uses '" + templatePath
                     + "': Struts Boot renders FreeMarker templates only, the path must end with .ftl");
@@ -68,6 +70,7 @@ public final class ActionDefinition {
     }
 
     public ActionDefinition redirectAction(String resultName, String actionName) {
+        requireNotBlank("result", resultName);
         if (actionName == null || actionName.isEmpty()) {
             throw new ConfigurationException("Action '" + name + "' result '" + resultName
                     + "' redirects to an action, so the target action name must not be empty");
@@ -108,5 +111,12 @@ public final class ActionDefinition {
 
     public Optional<String> interceptorStack() {
         return Optional.ofNullable(interceptorStack);
+    }
+
+    private void requireNotBlank(String kind, String value) {
+        if (value == null || value.isBlank()) {
+            throw new ConfigurationException("Action '" + name + "' uses '" + value + "' as a " + kind
+                    + " name, the name must not be blank");
+        }
     }
 }

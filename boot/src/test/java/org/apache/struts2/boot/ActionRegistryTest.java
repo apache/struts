@@ -95,6 +95,31 @@ public class ActionRegistryTest {
     }
 
     @Test
+    public void testBlankMethodNameThrows() {
+        ActionDefinition a = new ActionRegistry().action("save", Object.class);
+        for (String blank : new String[]{null, "", " "}) {
+            assertThatThrownBy(() -> a.method(blank))
+                    .isInstanceOf(ConfigurationException.class)
+                    .hasMessageContaining("save").hasMessageContaining("'" + blank + "'").hasMessageContaining("method name");
+        }
+        assertThat(a.methodName()).isEqualTo("execute");
+    }
+
+    @Test
+    public void testBlankResultNameThrows() {
+        ActionDefinition a = new ActionRegistry().action("save", Object.class);
+        for (String blank : new String[]{null, "", " "}) {
+            assertThatThrownBy(() -> a.result(blank, "form.ftl"))
+                    .isInstanceOf(ConfigurationException.class)
+                    .hasMessageContaining("save").hasMessageContaining("'" + blank + "'").hasMessageContaining("result name");
+            assertThatThrownBy(() -> a.redirectAction(blank, "users"))
+                    .isInstanceOf(ConfigurationException.class)
+                    .hasMessageContaining("save").hasMessageContaining("'" + blank + "'").hasMessageContaining("result name");
+        }
+        assertThat(a.results()).isEmpty();
+    }
+
+    @Test
     public void testFluentCallsAreRecorded() {
         ActionDefinition a = new ActionRegistry().action("save", Object.class)
                 .method("save").httpMethods(HttpMethods.POST)

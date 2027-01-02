@@ -22,11 +22,16 @@ import org.apache.struts2.boot.fixture.BrokenApp;
 import org.apache.struts2.boot.fixture.HelloApp;
 import org.apache.struts2.boot.fixture.UserAction;
 import org.apache.struts2.config.ConfigurationException;
+import org.apache.catalina.Lifecycle;
+import org.apache.catalina.LifecycleListener;
+import org.apache.catalina.startup.Tomcat;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -44,11 +49,13 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.Assume.assumeFalse;
 import static org.junit.Assume.assumeTrue;
 
 public class StrutsBootTomcatTest {
@@ -238,8 +245,62 @@ public class StrutsBootTomcatTest {
     }
 
     @Test
+    public void testCloseDeletesEverythingItCanAndReportsTheRest() throws Exception {
+        assumeDeletionCanBeBlocked();
+        StrutsBootServer other = StrutsBoot.start(HelloApp.class, "--struts.boot.port=0");
+        Thread shutdownHook = shutdownHookOf(other);
+
+        try (UndeletableFile undeletable = new UndeletableFile(other.baseDir())) {
+            assertThatThrownBy(other::close)
+                    .isInstanceOf(ConfigurationException.class)
+                    .hasMessageContaining(other.baseDir().toString())
+                    .satisfies(e -> assertThat(e.getSuppressed()).anyMatch(undeletable::isNamedBy));
+
+            assertThat(filesIn(other.baseDir())).containsExactly(undeletable.file);
+            assertThat(Runtime.getRuntime().removeShutdownHook(shutdownHook)).isFalse();
+        }
+    }
+
+    @Test
+    public void testCloseKeepsTheStopFailureWhenDeletionFailsToo() throws Exception {
+        assumeDeletionCanBeBlocked();
+        StrutsBootServer other = StrutsBoot.start(HelloApp.class, "--struts.boot.port=0");
+        Tomcat tomcat = (Tomcat) extract(other, "tomcat");
+        LifecycleListener failingStop = event -> {
+            if (Lifecycle.BEFORE_STOP_EVENT.equals(event.getType())) {
+                throw new IllegalStateException("stop failed");
+            }
+        };
+        tomcat.getServer().addLifecycleListener(failingStop);
+
+        try (UndeletableFile undeletable = new UndeletableFile(other.baseDir())) {
+            assertThatThrownBy(other::close)
+                    .isInstanceOf(ConfigurationException.class)
+                    .hasMessage("Struts Boot failed to stop Tomcat")
+                    .satisfies(e -> assertThat(e.getSuppressed()).hasSize(1));
+
+            assertThat(Files.exists(undeletable.file)).isTrue();
+        } finally {
+            tomcat.getServer().removeLifecycleListener(failingStop);
+            tomcat.destroy();
+        }
+    }
+
+    @Test
+    public void testShutdownHookDoesNotFailWhenDeletionFails() throws Exception {
+        assumeDeletionCanBeBlocked();
+        StrutsBootServer other = StrutsBoot.start(HelloApp.class, "--struts.boot.port=0");
+
+        try (UndeletableFile undeletable = new UndeletableFile(other.baseDir())) {
+            shutdownHookOf(other).run();
+
+            assertThat(filesIn(other.baseDir())).containsExactly(undeletable.file);
+        }
+    }
+
+    @Test
     public void testBaseDirIsOwnerOnly() throws IOException {
-        assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+        assumeTrue(isPosix());
 
         assertThat(Files.getPosixFilePermissions(server.baseDir()))
                 .isEqualTo(PosixFilePermissions.fromString("rwx------"));
@@ -273,6 +334,30 @@ public class StrutsBootTomcatTest {
         }
     }
 
+    private static boolean isPosix() {
+        return FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
+    }
+
+    private static void assumeDeletionCanBeBlocked() {
+        assumeFalse("root can delete from a read-only directory", isPosix() && "root".equals(System.getProperty("user.name")));
+    }
+
+    private static Thread shutdownHookOf(StrutsBootServer server) {
+        return (Thread) extract(server, "shutdownHook");
+    }
+
+    private static Object extract(StrutsBootServer server, String field) {
+        AtomicReference<Object> value = new AtomicReference<>();
+        assertThat(server).extracting(field).satisfies(value::set);
+        return value.get();
+    }
+
+    private static Set<Path> filesIn(Path dir) throws IOException {
+        try (Stream<Path> paths = Files.walk(dir)) {
+            return paths.filter(Files::isRegularFile).collect(Collectors.toSet());
+        }
+    }
+
     private static Set<Path> bootTempDirs() throws IOException {
         try (Stream<Path> entries = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
             return entries.filter(path -> path.getFileName().toString().startsWith("struts-boot-")).collect(Collectors.toSet());
@@ -287,5 +372,38 @@ public class StrutsBootTomcatTest {
             }
         }
         return messages.build();
+    }
+
+    /** Held open where that blocks deletion (Windows), in a read-only directory elsewhere. */
+    private static final class UndeletableFile implements AutoCloseable {
+
+        private final Path baseDir;
+        private final Path file;
+        private final InputStream open;
+
+        UndeletableFile(Path baseDir) throws IOException {
+            this.baseDir = baseDir;
+            Path dir = Files.createDirectory(baseDir.resolve("zz-undeletable"));
+            file = Files.writeString(dir.resolve("file.txt"), "in use");
+            open = new FileInputStream(file.toFile());
+            if (isPosix()) {
+                Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("r-x------"));
+            }
+        }
+
+        boolean isNamedBy(Throwable failure) {
+            return failure.getMessage().contains(file.toString());
+        }
+
+        @Override
+        public void close() throws IOException {
+            open.close();
+            if (isPosix()) {
+                Files.setPosixFilePermissions(file.getParent(), PosixFilePermissions.fromString("rwx------"));
+            }
+            Files.delete(file);
+            Files.delete(file.getParent());
+            Files.delete(baseDir);
+        }
     }
 }

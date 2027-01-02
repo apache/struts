@@ -53,6 +53,7 @@ public class AnnotationWorkflowInterceptorTest extends XWorkTestCase {
         super.setUp();
         XmlConfigurationProvider provider = new StrutsXmlConfigurationProvider("struts-tests-default.xml");
         container.inject(provider);
+        container.inject(annotationWorkflow);
         loadConfigurationProviders(provider, new MockConfigurationProvider());
     }
 

@@ -468,6 +468,37 @@ public class JasperReport7ResultTest extends StrutsTestCase {
         assertThat(timeZones).extracting(TimeZone::getID).containsExactly("Europe/Warsaw", "America/New_York");
     }
 
+    public void testReportReadsPropertyValuesWhenStackHasOverrides() throws Exception {
+        stack.push(new Object() {
+            public List<Map<String, String>> getDatasource() {
+                return JR_MAP_ARRAY_DATA_SOURCE;
+            }
+
+            public Map<String, Object> getReportParams() {
+                return new HashMap<>();
+            }
+
+            public Connection getConn() {
+                return null;
+            }
+        });
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("datasource", "\"submitted text\"");
+        overrides.put("reportParams", "\"submitted text\"");
+        overrides.put("conn", "\"submitted text\"");
+        overrides.put("firstName", "\"submitted text\"");
+        overrides.put("lastName", "\"submitted text\"");
+        stack.setExprOverrides(overrides);
+
+        result.setDataSource("datasource");
+        result.setReportParameters("reportParams");
+        result.setConnection("conn");
+        result.execute(this.invocation);
+
+        assertThat(response.getContentAsString()).contains("Hello Foo Bar!");
+        assertEquals(overrides, stack.getExprOverrides());
+    }
+
     private MockHttpServletResponse executeWithNewResponse() throws Exception {
         MockHttpServletResponse newResponse = new MockHttpServletResponse();
         ActionContext.getContext().withServletResponse(newResponse);

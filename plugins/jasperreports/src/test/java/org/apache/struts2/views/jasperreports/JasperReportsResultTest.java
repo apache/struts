@@ -354,6 +354,43 @@ public class JasperReportsResultTest extends StrutsTestCase {
         return newResponse;
     }
 
+    public void testReportReadsPropertyValuesWhenStackHasOverrides() throws Exception {
+        stack.push(new Object() {
+            public Map<String, String>[] getDatasource() {
+                return JR_MAP_ARRAY_DATA_SOURCE;
+            }
+
+            public Map<String, Object> getReportParams() {
+                return new HashMap<>();
+            }
+
+            public Map<Object, Object> getExportParams() {
+                return new HashMap<>();
+            }
+
+            public Connection getConn() {
+                return null;
+            }
+        });
+        Map<Object, Object> overrides = new HashMap<>();
+        overrides.put("datasource", "\"submitted text\"");
+        overrides.put("reportParams", "\"submitted text\"");
+        overrides.put("exportParams", "\"submitted text\"");
+        overrides.put("conn", "\"submitted text\"");
+        overrides.put("firstName", "\"submitted text\"");
+        overrides.put("lastName", "\"submitted text\"");
+        stack.setExprOverrides(overrides);
+
+        result.setDataSource("datasource");
+        result.setReportParameters("reportParams");
+        result.setExportParameters("exportParams");
+        result.setConnection("conn");
+        result.execute(this.invocation);
+
+        assertTrue(response.getContentAsString().contains("Hello Foo Bar!"));
+        assertEquals(overrides, stack.getExprOverrides());
+    }
+
     @Override
     protected void setUp() throws Exception {
         super.setUp();

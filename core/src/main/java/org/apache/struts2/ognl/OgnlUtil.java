@@ -71,6 +71,7 @@ public class OgnlUtil {
 
     private boolean devMode;
     private boolean enableExpressionCache = true;
+    private int expressionCacheMaxKeyLength = Integer.MAX_VALUE;
     private boolean enableEvalExpression;
 
     private Container container;
@@ -107,6 +108,24 @@ public class OgnlUtil {
     @Inject(value = StrutsConstants.STRUTS_OGNL_ENABLE_EXPRESSION_CACHE, required = false)
     protected void setEnableExpressionCache(String cache) {
         enableExpressionCache = BooleanUtils.toBoolean(cache);
+    }
+
+    /**
+     * @param maxLength the maximum length of an expression that is stored in the expression cache, empty for no limit
+     * @since 7.6.0
+     */
+    @Inject(value = StrutsConstants.STRUTS_OGNL_EXPRESSION_CACHE_MAX_KEY_LENGTH, required = false)
+    protected void setExpressionCacheMaxKeyLength(String maxLength) {
+        try {
+            int length = maxLength == null || maxLength.isEmpty() ? Integer.MAX_VALUE : Integer.parseInt(maxLength);
+            if (length < 0) {
+                throw new IllegalArgumentException("The maximum length of a cached expression cannot be negative");
+            }
+            expressionCacheMaxKeyLength = length;
+        } catch (IllegalArgumentException e) {
+            LOG.error("Unable to set the maximum length of a cached OGNL expression {}.", maxLength);
+            throw e;
+        }
     }
 
     @Inject(value = StrutsConstants.STRUTS_OGNL_ENABLE_EVAL_EXPRESSION, required = false)
@@ -500,8 +519,9 @@ public class OgnlUtil {
     }
 
     private Object toTree(String expr) throws OgnlException {
+        boolean cacheable = isCacheable(expr);
         Object tree = null;
-        if (enableExpressionCache) {
+        if (cacheable) {
             tree = expressionCache.get(expr);
         }
         if (tree instanceof OgnlException) {
@@ -517,7 +537,7 @@ public class OgnlUtil {
                 }
                 tree = e;
             }
-            if (enableExpressionCache) {
+            if (cacheable) {
                 expressionCache.put(expr, tree);
             }
             if (tree instanceof OgnlException exception) {
@@ -529,6 +549,10 @@ public class OgnlUtil {
             throw new OgnlException("Expression blocked by OgnlGuard: " + expr);
         }
         return tree;
+    }
+
+    private boolean isCacheable(String expr) {
+        return enableExpressionCache && expr.length() <= expressionCacheMaxKeyLength;
     }
 
     private OgnlException withoutExpressionText(OgnlException refusal, String expr) {

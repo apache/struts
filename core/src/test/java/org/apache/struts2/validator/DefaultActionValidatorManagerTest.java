@@ -48,6 +48,8 @@ import org.apache.struts2.validator.validators.VisitorFieldValidator;
 import org.apache.struts2.StrutsException;
 import org.assertj.core.api.Assertions;
 import org.easymock.EasyMock;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.aop.support.AopUtils;
 import org.xml.sax.SAXParseException;
 
 import java.io.IOException;
@@ -336,6 +338,19 @@ public class DefaultActionValidatorManagerTest extends XWorkTestCase {
         } catch (ValidationException ex) {
             fail("Validation error: " + ex.getMessage());
         }
+    }
+
+    public void testValidatesJdkProxiedObjectWithValidatorsOfTargetClass() throws Exception {
+        ValidationOrderAction plain = new ValidationOrderAction();
+        actionValidatorManager.validate(plain, "actionContext");
+
+        ValidationOrderAction target = new ValidationOrderAction();
+        Object proxied = new ProxyFactory(target).getProxy();
+        assertTrue(AopUtils.isJdkDynamicProxy(proxied));
+        actionValidatorManager.validate(proxied, "actionContext");
+
+        assertThat(target.getFieldErrors()).containsEntry("username", List.of("username required"));
+        assertEquals(plain.getFieldErrors(), target.getFieldErrors());
     }
 
     public void testFieldErrorsOrder() throws Exception {

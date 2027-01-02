@@ -54,7 +54,8 @@ public class AnnotationActionValidatorManager extends DefaultActionValidatorMana
         }
 
         Object action = invocation.getAction();
-        boolean validatingActionClass = action != null && clazz.equals(action.getClass());
+        boolean validatingActionClass = action != null
+                && (clazz.equals(action.getClass()) || clazz.equals(proxyService.ultimateTargetClass(action)));
         String configName = config.getName();
         boolean wildcard = configName.contains(ActionConfig.WILDCARD)
                 || (configName.contains("{") && configName.contains("}"));

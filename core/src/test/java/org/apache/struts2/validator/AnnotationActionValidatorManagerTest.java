@@ -44,6 +44,8 @@ import org.apache.struts2.validator.validators.RequiredStringValidator;
 import org.apache.struts2.validator.validators.StringLengthFieldValidator;
 import org.apache.struts2.validator.validators.URLValidator;
 import org.easymock.EasyMock;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.aop.support.AopUtils;
 
 import java.util.List;
 
@@ -136,6 +138,45 @@ public class AnnotationActionValidatorManagerTest extends XWorkTestCase {
         // all resolved names, so the volatile context must NOT be part of the key.
         assertEquals(key1, key2);
         assertEquals(SimpleAnnotationAction.class.getName() + "/packageName/*|execute", key1);
+    }
+
+    public void testBuildValidatorKeyIgnoresContextForJdkProxiedActionClassUnderWildcardAction() {
+        Object action = new ProxyFactory(new SimpleAnnotationAction()).getProxy();
+        assertTrue(AopUtils.isJdkDynamicProxy(action));
+        installInvocation("*", action);
+
+        String key1 = annotationActionValidatorManager.buildValidatorKey(SimpleAnnotationAction.class, "foo");
+        String key2 = annotationActionValidatorManager.buildValidatorKey(SimpleAnnotationAction.class, "bar");
+
+        assertEquals(SimpleAnnotationAction.class.getName() + "/packageName/*|execute", key1);
+        assertEquals(key1, key2);
+    }
+
+    public void testBuildValidatorKeyIgnoresContextForCglibProxiedActionClassUnderWildcardAction() {
+        ProxyFactory factory = new ProxyFactory(new SimpleAnnotationAction());
+        factory.setProxyTargetClass(true);
+        Object action = factory.getProxy();
+        assertTrue(AopUtils.isCglibProxy(action));
+        installInvocation("*", action);
+
+        String key1 = annotationActionValidatorManager.buildValidatorKey(SimpleAnnotationAction.class, "foo");
+        String key2 = annotationActionValidatorManager.buildValidatorKey(SimpleAnnotationAction.class, "bar");
+
+        assertEquals(SimpleAnnotationAction.class.getName() + "/packageName/*|execute", key1);
+        assertEquals(key1, key2);
+    }
+
+    public void testBuildValidatorKeyIgnoresContextForCglibProxyClassUnderWildcardAction() {
+        ProxyFactory factory = new ProxyFactory(new SimpleAnnotationAction());
+        factory.setProxyTargetClass(true);
+        Object action = factory.getProxy();
+        installInvocation("*", action);
+
+        String key1 = annotationActionValidatorManager.buildValidatorKey(action.getClass(), "foo");
+        String key2 = annotationActionValidatorManager.buildValidatorKey(action.getClass(), "bar");
+
+        assertEquals(action.getClass().getName() + "/packageName/*|execute", key1);
+        assertEquals(key1, key2);
     }
 
     public void testBuildsValidatorsForAlias() {

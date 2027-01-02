@@ -24,6 +24,7 @@ import org.apache.struts2.FileManagerFactory;
 import org.apache.struts2.text.TextProviderFactory;
 import org.apache.struts2.inject.Inject;
 import org.apache.struts2.util.ClassLoaderUtil;
+import org.apache.struts2.util.ProxyService;
 import org.apache.struts2.util.ValueStack;
 import org.apache.struts2.validator.validators.ConversionErrorFieldValidator;
 import org.apache.logging.log4j.LogManager;
@@ -54,6 +55,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * specific context).
  * </p>
  *
+ * <p>
+ * For a proxied object the validators are looked up on the class behind the proxy.
+ * </p>
+ *
  * @author Jason Carreira
  * @author Mark Woon
  * @author James House
@@ -76,6 +81,7 @@ public class DefaultActionValidatorManager implements ActionValidatorManager {
     protected boolean reloadingConfigs;
     protected boolean skipValidatorsOnConversionError;
     protected TextProviderFactory textProviderFactory;
+    protected ProxyService proxyService;
 
     @Inject
     public void setValidatorFactory(ValidatorFactory fac) {
@@ -112,6 +118,15 @@ public class DefaultActionValidatorManager implements ActionValidatorManager {
     @Inject
     public void setTextProviderFactory(TextProviderFactory textProviderFactory) {
         this.textProviderFactory = textProviderFactory;
+    }
+
+    /**
+     * @param proxyService used to look up the validators of a proxied object on the class behind the proxy
+     * @since 7.6.0
+     */
+    @Inject
+    public void setProxyService(ProxyService proxyService) {
+        this.proxyService = proxyService;
     }
 
     @Override
@@ -184,7 +199,7 @@ public class DefaultActionValidatorManager implements ActionValidatorManager {
 
     @Override
     public void validate(Object object, String context, ValidatorContext validatorContext, String method) throws ValidationException {
-        List<Validator> validators = getValidators(object.getClass(), context, method);
+        List<Validator> validators = getValidators(proxyService.ultimateTargetClass(object), context, method);
         Set<String> shortcircuitedFields = null;
 
         for (Validator validator : validators) {

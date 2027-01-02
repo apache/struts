@@ -325,6 +325,9 @@ public class RestActionMapper extends DefaultActionMapper {
             }
 
             mapping.setName(cleanupActionName(fullName));
+            if (mapping.getName() == null) {
+                return null;
+            }
         }
         return mapping;
     }

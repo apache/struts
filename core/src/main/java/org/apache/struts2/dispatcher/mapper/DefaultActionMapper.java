@@ -134,6 +134,13 @@ public class DefaultActionMapper implements ActionMapper {
 
     protected Pattern allowedActionNames = Pattern.compile("[a-zA-Z0-9._!/\\-]*");
     protected String defaultActionName = "index";
+    /**
+     * When true, an action name that is not allowed gives no action mapping instead of being replaced by
+     * {@link #defaultActionName}
+     *
+     * @since 7.7.0
+     */
+    protected boolean refuseNotAllowedActionNames = false;
 
     protected Pattern allowedMethodNames = Pattern.compile("[a-zA-Z_]*[0-9]*");
     protected String defaultMethodName = "execute";
@@ -167,6 +174,10 @@ public class DefaultActionMapper implements ActionMapper {
                             }
                         }
                         String actionName = cleanupActionName(name);
+                        if (actionName == null) {
+                            mapping.setName(null);
+                            return;
+                        }
                         if (allowSlashesInActionNames) {
                             if (actionName.startsWith("/")) {
                                 actionName = actionName.substring(1);
@@ -237,6 +248,15 @@ public class DefaultActionMapper implements ActionMapper {
         this.defaultActionName = defaultActionName;
     }
 
+    /**
+     * @param refuseNotAllowedActionNames {@code true} to give no action mapping for an action name that is not allowed
+     * @since 7.7.0
+     */
+    @Inject(value = StrutsConstants.STRUTS_MAPPER_REFUSE_NOT_ALLOWED_ACTION_NAMES, required = false)
+    public void setRefuseNotAllowedActionNames(String refuseNotAllowedActionNames) {
+        this.refuseNotAllowedActionNames = BooleanUtils.toBoolean(refuseNotAllowedActionNames);
+    }
+
     @Inject(value = StrutsConstants.STRUTS_ALLOWED_METHOD_NAMES, required = false)
     public void setAllowedMethodNames(String allowedMethodNames) {
         this.allowedMethodNames = Pattern.compile(allowedMethodNames);
@@ -300,10 +320,13 @@ public class DefaultActionMapper implements ActionMapper {
         }
 
         parseNameAndNamespace(uri, mapping, configManager);
-        if (mapping.getNamespace() == null) {
+        if (mapping.getNamespace() == null || (refuseNotAllowedActionNames && mapping.getName() == null)) {
             return null;
         }
         handleSpecialParameters(request, mapping);
+        if (refuseNotAllowedActionNames && mapping.getName() == null) {
+            return null;
+        }
         extractMethodName(mapping, configManager);
         return parseActionName(mapping);
     }
@@ -438,18 +461,27 @@ public class DefaultActionMapper implements ActionMapper {
     }
 
     /**
-     * Checks action name against allowed pattern if not matched returns default action name
+     * Checks action name against allowed pattern if not matched returns default action name, or {@code null} when
+     * {@link StrutsConstants#STRUTS_MAPPER_REFUSE_NOT_ALLOWED_ACTION_NAMES} is enabled
      *
      * @param rawActionName action name extracted from URI
-     * @return safe action name
+     * @return safe action name, or {@code null} when it is not allowed and the request must not be mapped
      */
     protected String cleanupActionName(final String rawActionName) {
         if (allowedActionNames.matcher(rawActionName).matches()) {
             return rawActionName;
-        } else {
-            LOG.warn("{} did not match allowed action names {} - default action {} will be used!", normalizeSpace(rawActionName), allowedActionNames, defaultActionName);
-            return defaultActionName;
         }
+        if (refuseNotAllowedActionNames) {
+            if (LOG.isWarnEnabled()) {
+                LOG.warn(
+                    "{} did not match allowed action names {} - the request will not be mapped to an action!",
+                    normalizeSpace(rawActionName), allowedActionNames
+                );
+            }
+            return null;
+        }
+        LOG.warn("{} did not match allowed action names {} - default action {} will be used!", normalizeSpace(rawActionName), allowedActionNames, defaultActionName);
+        return defaultActionName;
     }
 
     /**

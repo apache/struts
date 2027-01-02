@@ -25,6 +25,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.apache.struts2.StrutsConstants;
 import org.apache.struts2.action.CspSettingsAware;
+import org.apache.struts2.interceptor.csp.CspNonceReader.NonceValue;
 
 import java.security.SecureRandom;
 import java.util.Base64;
@@ -38,6 +39,10 @@ import static java.lang.String.format;
  * You may extend or replace this class if you wish to customize the default policy further, and use your class
  * by setting the {@link CspInterceptor} defaultCspSettingsClassName parameter. Actions that
  * implement the {@link CspSettingsAware} interface will ignore the defaultCspSettingsClassName parameter.
+ * <p>
+ * This class generates one nonce per request and reuses it for every action that runs in the request, for example an
+ * action run by a page with the action tag.
+ * </p>
  *
  * @see CspSettings
  * @see CspInterceptor
@@ -46,6 +51,7 @@ public class DefaultCspSettings implements CspSettings {
 
     private static final Logger LOG = LogManager.getLogger(DefaultCspSettings.class);
     private static final String NONCE_KEY = "nonce";
+    private static final String REQUEST_NONCE_KEY = "struts.csp.nonce";
 
     private final SecureRandom sRand = new SecureRandom();
 
@@ -86,7 +92,7 @@ public class DefaultCspSettings implements CspSettings {
     private void addCspHeadersWithSession(HttpServletRequest request, HttpServletResponse response) {
         if (isSessionActive(request)) {
             LOG.trace("Session is active, applying CSP settings");
-            String nonceValue = generateNonceValue();
+            String nonceValue = getOrGenerateNonceValue(request);
             request.getSession().setAttribute(NONCE_KEY, nonceValue);
             response.setHeader(cspHeader, createPolicyFormat(nonceValue));
         } else {
@@ -95,9 +101,19 @@ public class DefaultCspSettings implements CspSettings {
     }
 
     private void addCspHeadersWithRequest(HttpServletRequest request, HttpServletResponse response) {
-        String nonceValue = generateNonceValue();
+        String nonceValue = getOrGenerateNonceValue(request);
         request.setAttribute(NONCE_KEY, nonceValue);
         response.setHeader(cspHeader, createPolicyFormat(nonceValue));
+    }
+
+    private String getOrGenerateNonceValue(HttpServletRequest request) {
+        // a NonceValue and not a String, because StrutsRequestWrapper looks up a missing attribute on the value stack
+        if (request.getAttribute(REQUEST_NONCE_KEY) instanceof NonceValue nonce) {
+            return nonce.getNonceValue();
+        }
+        String nonceValue = generateNonceValue();
+        request.setAttribute(REQUEST_NONCE_KEY, NonceValue.ofRequest(nonceValue));
+        return nonceValue;
     }
 
     private boolean isSessionActive(HttpServletRequest request) {

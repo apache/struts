@@ -21,9 +21,13 @@ package org.apache.struts2.interceptor.annotations;
 import org.apache.commons.lang3.reflect.MethodUtils;
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.StrutsException;
+import org.apache.struts2.inject.Inject;
 import org.apache.struts2.interceptor.AbstractInterceptor;
 import org.apache.struts2.interceptor.PreResultListener;
+import org.apache.struts2.util.ProxyService;
 
+import java.lang.annotation.Annotation;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,6 +47,10 @@ import java.util.List;
  * is not guaranteed. However, the annotated methods on the superclass chain are guaranteed to be invoked before the
  * annotated method in the current class in the case of a {@link Before} annotations and after, if the annotations is
  * {@link After}.</p>
+ *
+ * <p>The annotations are read from the class of the action. For an action behind a JDK dynamic proxy of Spring that is
+ * the class behind the proxy, so the annotated methods do not have to be declared on an interface; they are invoked
+ * through the proxy.</p>
  * <!-- END SNIPPET: javadoc -->
  *
  * <pre>
@@ -105,6 +113,17 @@ import java.util.List;
  */
 public class AnnotationWorkflowInterceptor extends AbstractInterceptor implements PreResultListener {
 
+    private ProxyService proxyService;
+
+    /**
+     * @param proxyService finds and invokes the annotated methods of the class behind a proxied action
+     * @since 7.6.0
+     */
+    @Inject
+    public void setProxyService(ProxyService proxyService) {
+        this.proxyService = proxyService;
+    }
+
     /**
      * Discovers annotated methods on the action and calls them according to the workflow
      *
@@ -113,15 +132,14 @@ public class AnnotationWorkflowInterceptor extends AbstractInterceptor implement
     public String intercept(ActionInvocation invocation) throws Exception {
         final Object action = invocation.getAction();
         invocation.addPreResultListener(this);
-        List<Method> methods = new ArrayList<>(MethodUtils.getMethodsListWithAnnotation(action.getClass(), Before.class,
-                true, true));
+        List<Method> methods = getAnnotatedMethods(action, Before.class);
         if (!methods.isEmpty()) {
             // methods are only sorted by priority
             methods.sort((method1, method2) -> comparePriorities(
                     MethodUtils.getAnnotation(method1, Before.class, true, true).priority(),
                     MethodUtils.getAnnotation(method2, Before.class, true, true).priority()));
             for (Method m : methods) {
-                final String resultCode = (String) MethodUtils.invokeMethod(action, true, m.getName());
+                final String resultCode = (String) invokeAnnotatedMethod(action, m);
                 if (resultCode != null) {
                     // shortcircuit execution
                     return resultCode;
@@ -132,7 +150,7 @@ public class AnnotationWorkflowInterceptor extends AbstractInterceptor implement
         String invocationResult = invocation.invoke();
 
         // invoke any @After methods
-        methods = new ArrayList<>(MethodUtils.getMethodsListWithAnnotation(action.getClass(), After.class, true, true));
+        methods = getAnnotatedMethods(action, After.class);
 
         if (!methods.isEmpty()) {
             // methods are only sorted by priority
@@ -140,11 +158,33 @@ public class AnnotationWorkflowInterceptor extends AbstractInterceptor implement
                     MethodUtils.getAnnotation(method1, After.class, true, true).priority(),
                     MethodUtils.getAnnotation(method2, After.class, true, true).priority()));
             for (Method m : methods) {
-                MethodUtils.invokeMethod(action, true, m.getName());
+                invokeAnnotatedMethod(action, m);
             }
         }
 
         return invocationResult;
+    }
+
+    private List<Method> getAnnotatedMethods(Object action, Class<? extends Annotation> annotationClass) {
+        Class<?> actionClass = proxyService.methodLookupClass(action);
+        List<Method> methods = new ArrayList<>(MethodUtils.getMethodsListWithAnnotation(actionClass, annotationClass, true, true));
+        if (actionClass != action.getClass()) {
+            // a proxy can have interfaces that the class behind it does not have, for example from a Spring introduction
+            for (Method method : MethodUtils.getMethodsListWithAnnotation(action.getClass(), annotationClass, true, true)) {
+                if (!method.getDeclaringClass().isAssignableFrom(actionClass)) {
+                    methods.add(method);
+                }
+            }
+        }
+        return methods;
+    }
+
+    private Object invokeAnnotatedMethod(Object action, Method method)
+            throws NoSuchMethodException, IllegalAccessException, InvocationTargetException {
+        if (method.getDeclaringClass().isInstance(action)) {
+            return MethodUtils.invokeMethod(action, true, method.getName());
+        }
+        return proxyService.invokeTargetMethod(action, method);
     }
 
     protected static int comparePriorities(int val1, int val2) {
@@ -158,8 +198,7 @@ public class AnnotationWorkflowInterceptor extends AbstractInterceptor implement
      */
     public void beforeResult(ActionInvocation invocation, String resultCode) {
         Object action = invocation.getAction();
-        List<Method> methods = new ArrayList<>(MethodUtils.getMethodsListWithAnnotation(action.getClass(),
-                BeforeResult.class, true, true));
+        List<Method> methods = getAnnotatedMethods(action, BeforeResult.class);
 
         if (!methods.isEmpty()) {
             // methods are only sorted by priority
@@ -168,7 +207,7 @@ public class AnnotationWorkflowInterceptor extends AbstractInterceptor implement
                     MethodUtils.getAnnotation(method2, BeforeResult.class, true, true).priority()));
             for (Method m : methods) {
                 try {
-                    MethodUtils.invokeMethod(action, true, m.getName());
+                    invokeAnnotatedMethod(action, m);
                 } catch (Exception e) {
                     throw new StrutsException(e);
                 }

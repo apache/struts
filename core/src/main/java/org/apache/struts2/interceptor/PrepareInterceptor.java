@@ -20,6 +20,8 @@ package org.apache.struts2.interceptor;
 
 import org.apache.struts2.ActionInvocation;
 import org.apache.struts2.Preparable;
+import org.apache.struts2.inject.Inject;
+import org.apache.struts2.util.ProxyService;
 
 import java.io.Serial;
 import java.lang.reflect.InvocationTargetException;
@@ -53,6 +55,7 @@ import java.lang.reflect.InvocationTargetException;
  * which is by default true. This allows us to run some logic based on the method
  * name we specify in the {@link org.apache.struts2.ActionProxy}. For example, you can specify a
  * prepareInput() method that will be run before the invocation of the input method.
+ * The method is also found when the action is behind a Spring proxy, whether or not an interface declares it.
  * </p>
  *
  * <!-- END SNIPPET: description -->
@@ -109,6 +112,17 @@ public class PrepareInterceptor extends MethodFilterInterceptor {
     private boolean alwaysInvokePrepare = true;
     private boolean firstCallPrepareDo = false;
 
+    private ProxyService proxyService;
+
+    /**
+     * @param proxyService finds the prefixed method on the class behind a proxied action
+     * @since 7.6.0
+     */
+    @Inject
+    public void setProxyService(ProxyService proxyService) {
+        this.proxyService = proxyService;
+    }
+
     /**
      * Sets if the <code>prepare</code> method should always be executed.
      * <p>
@@ -144,7 +158,7 @@ public class PrepareInterceptor extends MethodFilterInterceptor {
                 } else {
                     prefixes = new String[] {PREPARE_PREFIX, ALT_PREPARE_PREFIX};
                 }
-                PrefixMethodInvocationUtil.invokePrefixMethod(invocation, prefixes);
+                PrefixMethodInvocationUtil.invokePrefixMethod(invocation, prefixes, proxyService);
             }
             catch (InvocationTargetException e) {
                 /*

@@ -18,7 +18,9 @@
  */
 package org.apache.struts2.util;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Member;
+import java.lang.reflect.Method;
 
 /**
  * Service interface for proxy detection and resolution operations.
@@ -48,6 +50,35 @@ public interface ProxyService {
      */
     default Class<?> ultimateTargetClassOf(Class<?> candidateClass) {
         return candidateClass;
+    }
+
+    /**
+     * Determine the class to look up the methods of the given instance on. A JDK dynamic proxy exposes only the
+     * interfaces of its target, so this is the class behind it, if that is known; a proxy that extends its target
+     * class has the methods itself. A method that the instance does not have is invoked with
+     * {@link #invokeTargetMethod(Object, Method)}.
+     *
+     * @param candidate the instance to check (might be a proxy)
+     * @return the class behind a JDK dynamic proxy, if known, otherwise the class of the given instance
+     * @since 7.6.0
+     */
+    default Class<?> methodLookupClass(Object candidate) {
+        return candidate.getClass();
+    }
+
+    /**
+     * Invoke a method without parameters of the class behind a JDK dynamic proxy, which the proxy is no instance of.
+     * The call goes through the proxy, so its advice applies whether or not an interface declares the method.
+     *
+     * @param proxy        the proxy
+     * @param targetMethod the method to invoke, found on the {@link #methodLookupClass(Object)} of the proxy
+     * @return the result of the method
+     * @throws IllegalAccessException    if the method is not accessible
+     * @throws InvocationTargetException if the method, or the advice of the proxy, throws an exception
+     * @since 7.6.0
+     */
+    default Object invokeTargetMethod(Object proxy, Method targetMethod) throws IllegalAccessException, InvocationTargetException {
+        return targetMethod.invoke(proxy);
     }
 
     /**

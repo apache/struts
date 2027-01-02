@@ -296,14 +296,24 @@ public class ExecuteAndWaitInterceptor extends MethodFilterInterceptor {
 
             if ((!executeAfterValidationPass || secondTime) && bp == null) {
                 LOG.trace("BackgroundProcess instance is null (create new instance) - executeAfterValidationPass: {}, secondTime: {}.", executeAfterValidationPass, secondTime);
-                bp = getNewBackgroundProcess(name, actionInvocation, threadPriority).prepare();
-                session.put(bp_SessionKey, bp);
                 if (executor == null || executor.isShutdown()) {
                     LOG.warn("Executor is shutting down (or null), cannot execute a new process, invoke next ActionInvocation step and return.");
                     return actionInvocation.invoke();
                 }
-                executor.execute(bp);
-                performInitialDelay(bp); // first time let some time pass before showing wait page
+                bp = getNewBackgroundProcess(name, actionInvocation, threadPriority).prepare();
+                if (!bp.isDone()) {
+                    session.put(bp_SessionKey, bp);
+                    boolean submitted = false;
+                    try {
+                        executor.execute(bp);
+                        submitted = true;
+                    } finally {
+                        if (!submitted) {
+                            session.remove(bp_SessionKey);
+                        }
+                    }
+                    performInitialDelay(bp); // first time let some time pass before showing wait page
+                }
                 secondTime = false;
             }
 
@@ -432,9 +442,11 @@ public class ExecuteAndWaitInterceptor extends MethodFilterInterceptor {
     @Override
     public void destroy() {
         try {
-          executor.shutdown();
+            if (executor != null) {
+                executor.shutdown();
+            }
         } finally {
-          super.destroy();
+            super.destroy();
         }
     }
 }

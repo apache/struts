@@ -35,6 +35,7 @@ import org.apache.tiles.request.locale.URLApplicationResource;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -42,6 +43,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.easymock.EasyMock.createMock;
 import static org.easymock.EasyMock.expect;
@@ -404,5 +408,115 @@ public class CachingLocaleUrlDefinitionDAOTest extends TestCase {
             2, definitionDao.locale2definitionMap.size());
         assertEquals("Evicted locales must be removed from the pattern resolver in lockstep",
             Arrays.asList(Locale.US, Locale.FRENCH), evicted);
+    }
+
+    /**
+     * A subclass may put a map into {@link CachingLocaleUrlDefinitionDAO#locale2definitionMap} itself. Lookups must
+     * then return the definition the resolver finds, and leave the map of the subclass as it is.
+     */
+    public void testDefinitionsPublishedDirectlyBySubclass() throws Exception {
+        CachingLocaleUrlDefinitionDAO publishingDao = new CachingLocaleUrlDefinitionDAO(applicationContext) {
+            @Override
+            protected Map<String, Definition> cacheDefinitions(Locale locale, Map<String, Definition> definitions) {
+                locale2definitionMap.put(locale, definitions);
+                return definitions;
+            }
+        };
+        useWildcardDefinitions(publishingDao);
+
+        Definition resolved = getDefinitionWithTimeout(publishingDao, "test.defName.subLayered");
+
+        assertEquals("/testName.jsp", resolved.getTemplateAttribute().getValue());
+        assertNull(getDefinitionWithTimeout(publishingDao, "no.such.definition"));
+        assertFalse("A definition without a locale cache must not be cached",
+            publishingDao.getDefinitions(Locale.US).containsKey("test.defName.subLayered"));
+    }
+
+    /**
+     * A subclass may also hand out its own view of the definitions, which is never the map this DAO tracks.
+     */
+    public void testDefinitionsWrappedBySubclass() throws Exception {
+        CachingLocaleUrlDefinitionDAO wrappingDao = new CachingLocaleUrlDefinitionDAO(applicationContext) {
+            @Override
+            public Map<String, Definition> getDefinitions(Locale customizationKey) {
+                return Collections.unmodifiableMap(super.getDefinitions(customizationKey));
+            }
+        };
+        useWildcardDefinitions(wrappingDao);
+
+        Definition resolved = getDefinitionWithTimeout(wrappingDao, "test.defName.subLayered");
+
+        assertEquals("/testName.jsp", resolved.getTemplateAttribute().getValue());
+    }
+
+    /**
+     * {@link CachingLocaleUrlDefinitionDAO#cacheDefinitions} is open to subclasses, so it takes the DAO lock itself
+     * instead of relying on its caller to hold it.
+     */
+    public void testCacheDefinitionsHoldsTheLock() {
+        List<Boolean> lockHeld = new ArrayList<>();
+        WildcardDefinitionPatternMatcherFactory factory = new WildcardDefinitionPatternMatcherFactory();
+        definitionDao.setPatternDefinitionResolver(new BasicPatternDefinitionResolver<Locale>(factory, factory) {
+            @Override
+            public void removePatternPaths(Locale customizationKey) {
+                lockHeld.add(Thread.holdsLock(definitionDao));
+                super.removePatternPaths(customizationKey);
+            }
+        });
+        definitionDao.setMaxCachedLocales(1);
+
+        definitionDao.cacheDefinitions(Locale.US, new HashMap<>());
+        definitionDao.cacheDefinitions(Locale.FRENCH, new HashMap<>());
+
+        assertEquals(Collections.singletonList(true), lockHeld);
+    }
+
+    /**
+     * Evicting a locale also drops its patterns. A lookup that loses that race must load the locale again instead of
+     * reporting an existing definition as missing.
+     */
+    public void testLocaleEvictedDuringLookup() {
+        List<Locale> lookups = new ArrayList<>();
+        WildcardDefinitionPatternMatcherFactory factory = new WildcardDefinitionPatternMatcherFactory();
+        useWildcardDefinitions(definitionDao);
+        definitionDao.setMaxCachedLocales(1);
+        definitionDao.setPatternDefinitionResolver(new BasicPatternDefinitionResolver<Locale>(factory, factory) {
+            @Override
+            public Definition resolveDefinition(String name, Locale customizationKey) {
+                lookups.add(customizationKey);
+                if (lookups.size() == 1) {
+                    definitionDao.cacheDefinitions(Locale.FRENCH, new HashMap<>());
+                }
+                return super.resolveDefinition(name, customizationKey);
+            }
+        });
+
+        Definition resolved = definitionDao.getDefinition("test.defName.subLayered", Locale.US);
+
+        assertNotNull("The evicted locale must be loaded again", resolved);
+        assertEquals("/testName.jsp", resolved.getTemplateAttribute().getValue());
+        assertEquals(Arrays.asList(Locale.US, Locale.US), lookups);
+        assertSame("The definition must be cached for the reloaded locale", resolved,
+            definitionDao.getDefinitions(Locale.US).get("test.defName.subLayered"));
+    }
+
+    private void useWildcardDefinitions(CachingLocaleUrlDefinitionDAO dao) {
+        WildcardDefinitionPatternMatcherFactory factory = new WildcardDefinitionPatternMatcherFactory();
+        dao.setPatternDefinitionResolver(new BasicPatternDefinitionResolver<>(factory, factory));
+        dao.setSources(Collections.singletonList(urlWildcard));
+        dao.setReader(new DigesterDefinitionsReader());
+    }
+
+    private Definition getDefinitionWithTimeout(CachingLocaleUrlDefinitionDAO dao, String name) throws Exception {
+        ExecutorService executor = Executors.newSingleThreadExecutor(task -> {
+            Thread thread = new Thread(task, "tiles-definition-lookup");
+            thread.setDaemon(true);
+            return thread;
+        });
+        try {
+            return executor.submit(() -> dao.getDefinition(name, Locale.US)).get(10, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+        }
     }
 }

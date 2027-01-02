@@ -40,6 +40,13 @@ import javax.xml.transform.TransformerException;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.URIResolver;
 import javax.xml.transform.stream.StreamSource;
+import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.net.URLConnection;
+import java.net.URLStreamHandler;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -47,6 +54,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -343,6 +351,117 @@ public class XSLTResultTest extends StrutsTestCase {
                 cached, stillCached);
     }
    
+    public void testStylesheetStreamIsClosedAfterCompiling() throws Exception {
+        final AtomicBoolean closed = new AtomicBoolean(false);
+        final byte[] stylesheet;
+        try (InputStream in = ClassLoaderUtil.getResourceAsStream("XSLTResultTest.xsl", getClass())) {
+            stylesheet = in.readAllBytes();
+        }
+        URLStreamHandler handler = new URLStreamHandler() {
+            @Override
+            protected URLConnection openConnection(URL url) {
+                return new URLConnection(url) {
+                    @Override
+                    public void connect() {
+                    }
+
+                    @Override
+                    public InputStream getInputStream() {
+                        return new FilterInputStream(new ByteArrayInputStream(stylesheet)) {
+                            @Override
+                            public void close() throws IOException {
+                                closed.set(true);
+                                super.close();
+                            }
+                        };
+                    }
+                };
+            }
+        };
+        final URL resource = new URL(null, "tracked:stylesheet.xsl", handler);
+        servletContext = new MockServletContext() {
+            @Override
+            public URL getResource(String path) {
+                return resource;
+            }
+        };
+        ActionContext.getContext().put(ServletActionContext.SERVLET_CONTEXT, servletContext);
+
+        // a factory that reads the stream but does not close it: closing is
+        // getTemplates()' job, whichever TransformerFactory is in use
+        result = new XSLTResult() {
+            @Override
+            protected TransformerFactory createTransformerFactory() {
+                return new TransformerFactory() {
+                    @Override
+                    public Templates newTemplates(Source source) throws TransformerConfigurationException {
+                        try {
+                            byte[] bytes = ((StreamSource) source).getInputStream().readAllBytes();
+                            return TransformerFactory.newInstance()
+                                    .newTemplates(new StreamSource(new ByteArrayInputStream(bytes)));
+                        } catch (IOException e) {
+                            throw new TransformerConfigurationException(e);
+                        }
+                    }
+
+                    @Override
+                    public Transformer newTransformer() {
+                        throw new UnsupportedOperationException();
+                    }
+
+                    @Override
+                    public Transformer newTransformer(Source source) {
+                        throw new UnsupportedOperationException();
+                    }
+
+                    @Override
+                    public Source getAssociatedStylesheet(Source source, String media, String title, String charset) {
+                        throw new UnsupportedOperationException();
+                    }
+
+                    @Override
+                    public void setAttribute(String name, Object value) {
+                    }
+
+                    @Override
+                    public Object getAttribute(String name) {
+                        return null;
+                    }
+
+                    @Override
+                    public void setFeature(String name, boolean value) {
+                    }
+
+                    @Override
+                    public boolean getFeature(String name) {
+                        return false;
+                    }
+
+                    @Override
+                    public void setErrorListener(ErrorListener listener) {
+                    }
+
+                    @Override
+                    public ErrorListener getErrorListener() {
+                        return null;
+                    }
+
+                    @Override
+                    public void setURIResolver(URIResolver resolver) {
+                    }
+
+                    @Override
+                    public URIResolver getURIResolver() {
+                        return null;
+                    }
+                };
+            }
+        };
+        result.setNoCache("true");
+        TestCase.assertNotNull(result.getTemplates("stylesheet.xsl"));
+        TestCase.assertTrue("Stylesheet stream should be closed after compiling", closed.get());
+    }
+
     public void testTransform4WithBadDocumentInclude() {
         result = new XSLTResult(){
             protected URIResolver getURIResolver() {

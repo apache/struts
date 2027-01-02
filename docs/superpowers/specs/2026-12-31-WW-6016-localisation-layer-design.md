@@ -13,7 +13,7 @@ A Struts application needs one thing from this layer: to show a text in the lang
 
 Today that job is spread over two layers of interfaces with twenty-two methods between them, three provider classes that each implement the same nine overloads, and helper classes that exist to cover gaps in the others. WW-5952 and WW-6015 corrected the rule for a key that has no message in one class after another.
 
-This design does not rearrange that layer. It describes a new mechanism, designed from what the framework and applications need, that can live beside the existing one and replace it in a later major version. Deprecating or removing the existing layer is not part of this design.
+This design does not rearrange that layer. It describes a new mechanism, designed from what the framework and applications need. An application uses either the existing text providers or the new layer, chosen by one setting, and the new layer can replace the existing one in a later major version. Deprecating or removing the existing layer is not part of this design.
 
 Two ideas carry it:
 
@@ -28,14 +28,17 @@ Two ideas carry it:
 - "No message for this key" is distinguishable from "the message renders as nothing".
 - A message text can be written by a translator, or kept outside the application, without being able to run anything.
 - Message bundles can be checked when the application starts: every locale uses the same argument names, every reference points to an existing key.
-- Existing message files keep working: the same `.properties` files, found in the same places by default.
-- The new mechanism can be added in a 7.x release without changing the behaviour of the existing layer.
+- An application chooses between the existing text providers and the new layer with one setting. The existing layer stays the default, and its behaviour does not change.
+- After the switch, `getText(...)` in actions and pages keeps working and is answered by the new layer.
+- Existing message files keep their format: the same `.properties` files.
+- The default search is narrow and predictable: the chain of the application's action classes, not the whole class hierarchy.
 
 **Non-goals**
 
 - Deprecating, adapting or removing `TextProvider`, `LocalizedTextProvider` and their implementations. A later design covers that.
 - Changing how the locale of a request is chosen. The locale stays an input to this layer.
 - A new file format for bundles.
+- A tool that checks or migrates an application. A goal of the Struts Maven Plugin for that is a separate ticket (section 9.4).
 - Plural and select rules in the first step (section 6.4).
 
 **Anti-goals**
@@ -62,12 +65,13 @@ Derived from how texts are looked up in `core`, the plugins, the theme templates
 | Date and number format patterns | read as messages, so quotes in a pattern are lost | `Message.pattern()`, the text as written |
 | Tiles `I18N:` attributes | `I18NAttributeEvaluator` | `Messages.find` |
 | "Is this a key?" (bean validation) | `hasKey`, which renders the message | `find(...).isPresent()`, nothing rendered |
-| Bundles of the action class and its superclasses, `package.properties` | default search | default `BundleSearch` |
+| Bundles of the action class and the application's action classes above it | part of the default search | default `BundleSearch` |
+| Bundles of other superclasses, `package.properties` up the package tree | part of the default search | the compatibility `BundleSearch`, on request |
 | Global bundles and the framework's own messages | default search | default `BundleSearch` |
 | A bundle named by `<s:i18n>` | pushed on the value stack as a provider | a place added to the scope |
 | Reload in development mode | cache reset, with container-specific code | bundle snapshots rebuilt once per request |
 
-**Not carried over (proposal).** Each is a behaviour of the current implementation that a lookup should not have:
+**Not carried over (proposal).** Each is a behaviour of the current implementation that a lookup should not have, under either search:
 
 - bundles of the interfaces a class implements, because their order is ambiguous;
 - the search that turns `person.name` into a lookup in the bundle of `Person` by reading `person` from the value stack, because a lookup must not run application code;
@@ -172,16 +176,24 @@ A lookup outside a request, such as a mail job, builds a scope itself and calls 
 
 ### 5.5 Search order
 
-The default `StrutsBundleSearch` keeps today's order, because existing message files depend on it **(proposal)**:
+The default `StrutsBundleSearch` does not walk the whole class hierarchy. It looks in:
 
 1. bundles added to the scope, nearest first;
-2. the owner class and its superclasses;
-3. the model class;
-4. `package.properties` up the package tree;
-5. the bundles of `struts.custom.i18n.resources`;
-6. the framework's own messages.
+2. the action class, then each superclass in turn for as long as it is an action class of the application, that is a class that implements `Action` and is not a class of the framework such as `ActionSupport`;
+3. the model class of a `ModelDriven` action **(proposal)**;
+4. the bundles of `struts.custom.i18n.resources`;
+5. the framework's own messages.
 
-A second, smaller policy searches the global bundles only. An application selects it, or supplies its own `BundleSearch`.
+So for `OrderAction extends ShopAction extends BaseAction extends ActionSupport` the bundles of `OrderAction`, `ShopAction` and `BaseAction` are searched, in that order. Where a message is found does not depend on how deep the class sits, and nothing outside the application's own action classes is read.
+
+Interfaces and `package.properties` files are not part of the default **(proposal for `package.properties`)**.
+
+Two further policies are supplied:
+
+- **compatible**: today's order, with every superclass and `package.properties` up the package tree, for an application that switches before it has moved its files;
+- **global only**: the bundles of `struts.custom.i18n.resources` and the framework's own messages.
+
+An application selects one of the three, or supplies its own `BundleSearch`.
 
 ### 5.6 Caches and reload
 
@@ -278,23 +290,50 @@ A page reaches this layer through `Texts` only. The framework registers `Texts` 
 
 Because `Texts` returns only strings and booleans, an expression cannot walk from it to a bundle, a class or the service.
 
-## 9. Beside the existing layer
+## 9. Choosing the layer
 
-The new service can be added in a 7.x release as an independent, opt-in mechanism that reads the same files. Neither layer is built on the other at first, so that the several rules the existing layer has for a missing key do not carry over.
+### 9.1 One setting
 
-What makes replacing the existing layer hard, and so belongs to the later design:
+A constant selects the layer for the whole application **(proposal for the name: `struts.text.layer`, values `providers` and `messages`)**. `providers`, the existing layer, is the default, so an application that does not set it sees no change.
+
+The choice is per application, not per action: tags, validators and interceptors of one request must agree on where a text comes from.
+
+### 9.2 One seam inside the framework
+
+The framework's own callers, that is the tags, the validators, conversion errors and the interceptors, ask one internal lookup for a text. Depending on the setting it is served
+
+- by the existing text providers, with exactly today's calls and results, or
+- by `Messages` and the current scope.
+
+Without that seam every tag would carry two code paths. With it, the existing layer is not rebuilt on the new one and keeps its behaviour, including its rules for a key that has no message.
+
+### 9.3 `getText` after the switch
+
+With the new layer selected, the `TextProvider` an action gets from the `TextProviderFactory` is a bridge to `Messages`. `ActionSupport.getText(...)` and `getText(...)` in a page keep working and follow the rules of the new layer: a key with no message comes back as written, and nothing in a message is evaluated as an expression.
+
+An application can therefore switch first and move its calls to `text(...)` later, or leave them.
+
+The switch is a change of behaviour that an application opts into as a whole. What differs is listed by the check of 9.4 before the switch is made.
+
+### 9.4 Checking and migrating an application
+
+A goal of the Struts Maven Plugin can read a project and report what behaves differently under the new layer: messages that use a form outside section 6.1, bundles that only the compatible search finds, references to keys that do not exist, and the `getText` calls in pages. A second goal can make the mechanical changes. Both are the subject of a separate ticket.
+
+### 9.5 What makes removing the existing layer hard
+
+This belongs to the later design:
 
 1. `getText(...)` in page expressions is found only at run time.
 2. `ActionSupport` exposes the existing methods, and `ValidatorContext` extends `TextProvider`, so custom validators and plugins compile against them.
-3. An application can replace the beans behind `struts.textProvider` and `struts.localizedTextProvider`. No automatic bridge covers every such replacement.
+3. An application can replace the beans behind `struts.textProvider` and `struts.localizedTextProvider`. With the new layer selected those beans are not asked; the framework says so at start-up when it finds one **(proposal)**.
 
 ## 10. Open questions
 
-1. **Default search.** Is the class and package search the default of the new layer, or only a compatibility policy beside a global-only default?
-2. **Dropped searches.** Is it acceptable to leave out interface bundles and the `person.name` search? Should the framework log when an application would have been served by one of them?
+1. **Default search.** Decided: the chain of the application's action classes (section 5.5). Still open: is `package.properties` left to the compatible search, and is the model class part of the default?
+2. **Dropped searches.** Is it acceptable to leave out interface bundles and the `person.name` search under every policy? Should the framework log when an application would have been served by one of them?
 3. **Broken message.** Does a message that cannot be parsed, or that names an unknown argument, fail with an error that names bundle and key, or log and show the key? The proposal is to fail.
 4. **`<s:i18n>`.** Should a key missing from the named bundle be looked for in the bundles of the action? Today it is not; the scope model does it by default.
-5. **Names.** Is `text` the method for pages and actions?
+5. **Names.** Is `text` the method for pages and actions? What are the name and the values of the setting of section 9.1?
 6. **Forms inside `${...}`.** Named argument and `getText('literal')` are decided. Is `${getText(name)}`, a reference whose key is the value of an argument, a third form? It occurs in the tests of this repository. How is a named argument formatted?
 7. **Dotted names.** May an argument be a path such as `${user.name}` read from a supplied object, or only a plain name? A path reads a property of an application object while rendering.
 8. **Checking at start.** Is a bundle check at start-up on by default, and does a failed check stop the application?

@@ -44,6 +44,7 @@ import java.io.Writer;
  * <ul>
  *      <li>default (String) - The default value to be used if <u>value</u> attribute is null</li>
  *      <li>escapeCsv (Boolean) - Escape CSV. Defaults to false</li>
+ *      <li>escaper (String) - Literal name of a TagEscaper bean for this tag. Defaults to struts.tag.escaper. Unknown names are rejected</li>
  *      <li>escapeHtml (Boolean) - Escape HTML. Defaults to true. When false the value is emitted as raw HTML, an XSS risk unless the value is trusted</li>
  *      <li>escapeJavaScript (Boolean) - Escape for a JavaScript string literal, applied after HTML escaping and before XML escaping when those are set (escapeXml replaces HTML escaping). Escapes / as \/, so &lt;/b&gt; becomes &lt;\/b&gt;. Defaults to false</li>
  *      <li>escapeXml (Boolean) - Escape XML, replacing HTML escaping. Defaults to false</li>
@@ -101,6 +102,7 @@ public class Property extends Component {
     private boolean escapeCsv = false;
 
     private TagEscaper tagEscaper;
+    private String escaper;
 
     @StrutsTagAttribute(description="The default value to be used if <u>value</u> attribute is null")
     public void setDefault(String defaultValue) {
@@ -138,6 +140,7 @@ public class Property extends Component {
 
     public boolean start(Writer writer) {
         boolean result = super.start(writer);
+        TagEscaper selected = TagEscaperSelector.resolve(this, tagEscaper, escaper);
 
         String actualValue;
 
@@ -155,9 +158,9 @@ public class Property extends Component {
 
         try {
             if (actualValue != null) {
-                writer.write(prepare(actualValue));
+                writer.write(prepare(actualValue, selected));
             } else if (defaultValue != null) {
-                writer.write(prepare(defaultValue));
+                writer.write(prepare(defaultValue, selected));
             }
         } catch (IOException e) {
             LOG.info("Could not print out value '{}'", value, e);
@@ -174,13 +177,22 @@ public class Property extends Component {
         this.tagEscaper = tagEscaper;
     }
 
-    private String prepare(String value) {
+    /**
+     * @param escaper the literal name of a registered {@link TagEscaper} for this tag
+     * @since 7.6.0
+     */
+    @StrutsTagAttribute(description="Literal name of a TagEscaper bean for this tag. Defaults to struts.tag.escaper. Unknown names are rejected")
+    public void setEscaper(String escaper) {
+        this.escaper = escaper;
+    }
+
+    private String prepare(String value, TagEscaper selected) {
         EscapeConfig config = EscapeConfig.builder(TagOrigin.PROPERTY)
                 .html(escapeHtml)
                 .javaScript(escapeJavaScript)
                 .xml(escapeXml)
                 .csv(escapeCsv)
                 .build();
-        return tagEscaper.escape(config, value);
+        return selected.escape(config, value);
     }
 }

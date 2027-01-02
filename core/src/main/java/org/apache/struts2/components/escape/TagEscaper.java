@@ -24,8 +24,9 @@ package org.apache.struts2.components.escape;
  * {@code actionmessage}, {@code actionerror} and {@code fielderror} tags and by the inline field errors of the form
  * tags ({@link EscapeConfig#origin()} tells them apart).
  * <p>
- * The instance is selected with {@link org.apache.struts2.StrutsConstants#STRUTS_TAG_ESCAPER}; replacing the
- * default {@link StrutsTagEscaper} makes the application responsible for the safety of the rendered output.
+ * The application selects the default instance with {@link org.apache.struts2.StrutsConstants#STRUTS_TAG_ESCAPER}.
+ * The {@code property} and {@code text} tags can instead name a registered bean with the literal {@code escaper}
+ * attribute. Applications supplying a custom escaper are responsible for the safety of the rendered output.
  */
 public interface TagEscaper {
 

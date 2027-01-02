@@ -140,6 +140,37 @@ public class PropertyTest extends StrutsInternalTestCase {
         assertPropertyOutput("x\\'; alert(1); \\/\\/\\\\ &lt;b&gt;", property);
     }
 
+    public void testEscaperBoundAfterInjectionAppliesToDefault() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        stack.push(new FooBar(null, "bar"));
+        Property property = newProperty(stack);
+        property.setTagEscaper(new RecordingTagEscaper());
+        property.setValue("foo");
+        property.setDefault("<b>");
+        property.copyAttributes(Map.of("escaper", "struts"));
+        assertPropertyOutput("&lt;b&gt;", property);
+    }
+
+    public void testInvalidEscaperFailsAtRender() {
+        ValueStack stack = ActionContext.getContext().getValueStack();
+        Component parent = new Component(stack);
+        int depth = parent.getComponentStack().size();
+        for (String invalid : new String[]{"missing-escaper", " ", "%{'struts'}", "${struts}"}) {
+            Property property = newProperty(stack);
+            property.setEscaper(invalid);
+            StringWriter out = new StringWriter();
+            try {
+                property.start(out);
+                fail("Invalid escaper was accepted");
+            } catch (IllegalArgumentException expected) {
+                assertEquals("", out.toString());
+            }
+            assertEquals(depth, parent.getComponentStack().size());
+            assertSame(parent, parent.getComponentStack().peek());
+        }
+        parent.end(new StringWriter(), "");
+    }
+
     private Property newProperty(ValueStack stack) {
         Property property = new Property(stack);
         container.inject(property);

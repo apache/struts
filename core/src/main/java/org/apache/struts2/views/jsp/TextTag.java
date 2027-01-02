@@ -35,6 +35,7 @@ public class TextTag extends ContextBeanTag {
     private static final long serialVersionUID = -3075088084198264581L;
 
     protected String name;
+    private String escaper;
     private boolean escapeHtml = false;
     private boolean escapeJavaScript = false;
     private boolean escapeXml = false;
@@ -52,6 +53,7 @@ public class TextTag extends ContextBeanTag {
 
         Text text = (Text) component;
         text.setName(name);
+        text.setEscaper(escaper);
         text.setEscapeHtml(escapeHtml);
         text.setEscapeJavaScript(escapeJavaScript);
         text.setEscapeXml(escapeXml);
@@ -63,6 +65,11 @@ public class TextTag extends ContextBeanTag {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    /** @since 7.6.0 */
+    public void setEscaper(String escaper) {
+        this.escaper = escaper;
     }
 
     public void setEscapeHtml(boolean escapeHtml) {
@@ -103,6 +110,7 @@ public class TextTag extends ContextBeanTag {
         }
         super.clearTagStateForTagPoolingServers();
         this.name = null;
+        this.escaper = null;
         this.escapeHtml = false;
         this.escapeJavaScript = false;
         this.escapeXml = false;
